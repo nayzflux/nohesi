@@ -27,14 +27,31 @@ function save() {
 }
 
 const audio = engine()
-let departure = 0
-let game = createGame(settings.best, settings)
+let departure = 500
+let game = createGame(settings.best, settings, departure)
 game.streaming = true
 const timeline = flashback()
 timeline.reset(game)
 let rewinding = false
 let started = false
 let dirty = true
+let orbit
+const world = get('world')
+world.addEventListener('pointerdown', e => {
+  if (orbit) world.setPointerCapture(e.pointerId)
+})
+world.addEventListener('pointermove', e => {
+  if (!orbit || !world.hasPointerCapture(e.pointerId)) return
+  orbit.angle -= e.movementX * .007
+  orbit.tilt = Math.min(1.48, Math.max(.22, orbit.tilt + e.movementY * .006))
+  dirty = true
+})
+world.addEventListener('wheel', e => {
+  if (!orbit) return
+  orbit.range = Math.min(380, Math.max(25, orbit.range * Math.exp(e.deltaY * .001)))
+  dirty = true
+})
+get('backToCar').onclick = () => action('explore')
 let toastTime = 0
 let view
 try {
@@ -69,6 +86,12 @@ function tab(name) {
 
 function action(name) {
   dirty = true
+  if (orbit || name === 'explore') {
+    orbit = orbit ? null : {angle: .52, tilt: .69, range: 235}
+    document.body.classList.toggle('exploring', !!orbit)
+    get('backToCar').hidden = !orbit
+    if (name === 'explore') return
+  }
   if ((name === 'pause' || name === 'atlas') && !menu.open) {
     get('stats').textContent = (game.distance / 1000).toFixed(2).replace('.', ',') + ' km parcourus · ' + game.score.total + ' points'
     tab(name === 'atlas' ? 'city' : 'ride')
@@ -137,7 +160,8 @@ function frame(now) {
   const dt = Math.min(0.06, Math.max(0, (now - previous) / 1000))
   previous = now
   const input = poll()
-  if (!menu.open) {
+  if (!get('liveTransit').hidden && !orbit && !menu.open) dirty = true
+  if (!menu.open && !orbit) {
     if (input.gas || input.brake || input.steer) started = true
     rewinding = started && input.rewind
     if (rewinding) {
@@ -155,7 +179,7 @@ function frame(now) {
     toastTime -= dt
     if (toastTime <= 0 && get('toast').textContent) get('toast').textContent = ''
   }
-  audio.update(game, menu.open || !settings.sound ? 0 : settings.volume, rewinding)
+  audio.update(game, orbit || menu.open || !settings.sound ? 0 : settings.volume, rewinding)
   if (dirty && !menu.open) {
     document.body.classList.toggle('rewinding', rewinding)
     if (rewinding) {
@@ -169,7 +193,7 @@ function frame(now) {
     const cockpit = settings.camera === 3
     document.body.classList.toggle('inside', cockpit)
     updateHud(game, started)
-    view.render(game, settings.camera, dt, rewinding)
+    view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit)
     get('loading').style.display = 'none'
     dirty = false
   }

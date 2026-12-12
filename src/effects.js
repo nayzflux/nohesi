@@ -83,7 +83,7 @@ function tyreContact(car, index) {
   const z = index < 2 ? -1.39 : 1.34
   return new T.Vector3(
     car.x + x * Math.cos(car.yaw) - z * Math.sin(car.yaw),
-    0.026,
+    car.y + 0.046 - z * car.grade,
     car.z + x * Math.sin(car.yaw) + z * Math.cos(car.yaw)
   )
 }
@@ -126,7 +126,7 @@ export function effects(scene, player) {
       velocity.x += Math.sin(car.yaw) * car.speed * 0.13
       velocity.z -= Math.cos(car.yaw) * car.speed * 0.13
       const origin = point.clone()
-      origin.y = 0.29
+      origin.y += 0.29
       Object.assign(cloud.userData, { origin, velocity, intensity })
       cloud.material.rotation = Math.random() * Math.PI
     }
@@ -136,7 +136,7 @@ export function effects(scene, player) {
   function emitImpact(impact) {
     const power = clamp(impact.severity / 10, 0, 1)
     if (power < 0.035) return
-    const origin = new T.Vector3(impact.x, 0.42, impact.z)
+    const origin = new T.Vector3(impact.x, impact.y + 0.42, impact.z)
     for (let i = 0; i < 8 + power * 35; i++) {
       const spark = sparks.add(impact.time, 0.18 + Math.random() * 0.48)
       const velocity = new T.Vector3(Math.random() - 0.5, Math.random() * 0.65, Math.random() - 0.5)
@@ -174,7 +174,7 @@ export function effects(scene, player) {
     sparks.update(elapsed, (spark, age, fraction) => {
       const { origin, velocity } = spark.userData
       spark.position.copy(origin).addScaledVector(velocity, age)
-      spark.position.y = Math.max(0.035, spark.position.y - age * age * 8)
+      spark.position.y = Math.max(origin.y - 0.39, spark.position.y - age * age * 8)
       spark.material.opacity = 1 - fraction ** 2
     })
   }

@@ -1,184 +1,233 @@
 import { clamp } from './physics.js'
-import { routes } from './lyon.js'
+import { unpack, tileId } from './lyon.js'
+import data from './map/streets.js'
 
-// Use a separate range of distances per axis. The first is a closed peripheral
-// route. A spatial index lets the driver leave it and join any intersecting road.
 const stride = 100000
 const grid = new Map()
-const cell = 64
-const key = (x, z) => Math.floor(x / cell) * 10000 + Math.floor(z / cell)
+const cell = 32
 const mix = (a, b, t) => a + (b - a) * t
-const distance = (a, b) => Math.hypot(b.x - a.x, b.z - a.z)
+export const network = []
+export const roadTiles = new Map()
+export const chunks = []
 
-function interpolate(a, b, t) {
-  return { x: mix(a.x, b.x, t), z: mix(a.z, b.z, t) }
+function insert(map, key, item) {
+  if (!map.has(key)) map.set(key, [])
+  map.get(key).push(item)
 }
 
-function buildRoute(sections, id) {
+function buildRoute(parts, loop) {
+  const id = network.length
   const start = id * stride
-  const loop = id === 0
-  const controls = sections.flatMap(([name, ...points]) => points.map(([x, z]) => ({ x, z, name })))
-  const points = [controls[0]]
-  const names = []
-  for (let i = 1; i < controls.length - 1; i++) {
-    const p = controls[i]
-    const prev = controls[i - 1]
-    const next = controls[i + 1]
-    const radius = Math.min(id === 0 ? 85 : 12, distance(p, prev) * 0.44, distance(p, next) * 0.44)
-    const a = interpolate(p, prev, radius / distance(p, prev))
-    const b = interpolate(p, next, radius / distance(p, next))
-    points.push({ ...a, name: p.name })
-    for (let j = 1; j <= 6; j++) {
-      const t = j / 6
-      const pt = interpolate(interpolate(a, p, t), interpolate(p, b, t), t)
-      points.push({ ...pt, name: t <= 0.5 ? p.name : next.name })
-    }
-  }
-  points.push(controls.at(-1))
-  const segments = []
+  const samples = [], segments = []
   let s = start
-  let nextSample = s
-  const samples = []
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    const len = distance(a, b)
-    if (!len) continue
-    if (names.at(-1)?.name !== b.name) names.push({ name: b.name, s })
-    while (nextSample < s + len) {
-      samples.push(interpolate(a, b, (nextSample - s) / len))
-      nextSample += 2
+  let a
+  for (const [name, w, flags, lanes, pts] of parts) {
+    for (let i = 0; i < pts.length; i += 3) {
+      const p = { x: pts[i] / 10, z: pts[i + 1] / 10, y: pts[i + 2] / 10 }
+      if (!a) {
+        samples.push(a = p)
+        continue
+      }
+      const from = a
+      const length = Math.hypot(p.x - a.x, p.z - a.z)
+      if (length < 0.05 || (loop && length < .6)) continue
+      const count = Math.ceil(length / (loop ? 5 : 20))
+      const dx = (p.x - a.x) / length, dz = (p.z - a.z) / length
+      for (let j = 1; j <= count; j++) {
+        const t = j / count
+        const b = j === count ? p : { x: mix(from.x,p.x,t), z: mix(from.z,p.z,t), y: mix(from.y,p.y,t) }
+        const seg = {
+          id, s, a, b, dx, dz, len: length / count, name, lanes,
+          width: w / 10, yaw: Math.atan2(dx,-dz), one: !!(flags & 1), fast: !!(flags & 2),
+          bridge: !!(flags & 4), tunnel: !!(flags & 8), major: !!(flags & 16), private: !!(flags & 32)
+        }
+        segments.push(seg)
+        samples.push(b)
+        s += seg.len
+        a = b
+      }
     }
-    s += len
   }
-  samples.push(controls.at(-1))
-  const end = s
-  const route = { id, start, end, size: end - start, names, samples, segments, loop }
-  for (let i = 0; i < samples.length - 1; i++) {
-    const a = samples[i]
-    const b = samples[i + 1]
-    const len = distance(a, b)
-    const dx = (b.x - a.x) / len
-    const dz = (b.z - a.z) / len
-    const s = start + i * 2
-    const name = names.findLast(section => section.s <= s).name
-    const fast = /^(M[67]|A[47]|Périphérique|Tunnel|Viaduc)/.test(name)
-    const segment = {
-      id, a, b, dx, dz, len, s, name, fast,
-      yaw: Math.atan2(dx, -dz), width: fast ? 12.3 : 8.5,
-      tunnel: name.startsWith('Tunnel')
+  if (!segments.length) return
+  const route = { id, start, end: s, size: s - start, samples, segments, loop }
+  network.push(route)
+  for(let i=0;i<segments.length;i++){
+    const prev=i?segments[i-1]:loop?segments.at(-1):segments[i]
+    const q=segments[i],node=q.a
+    node.half=(prev.width+q.width)/2
+    // Intersect the two offset lines. Limit the miter on hairpins and
+    // very short links so the outer curb cannot fold across the next one.
+    const denom=1+prev.dx*q.dx+prev.dz*q.dz
+    const stretch=Math.abs(prev.dx*q.dz-prev.dz*q.dx)*node.half
+    if(denom>.6 && stretch<denom*.49*Math.min(prev.len,q.len)){
+      node.nx=-(prev.dz+q.dz)/denom
+      node.nz=(prev.dx+q.dx)/denom
     }
-    segments.push(segment)
-    const bucket = key(a.x, a.z)
-    if (!grid.has(bucket)) grid.set(bucket, [])
-    grid.get(bucket).push(segment)
   }
-  return route
+  if(loop)Object.assign(samples.at(-1),{half:samples[0].half,nx:samples[0].nx,nz:samples[0].nz})
+  // Limit isolated spikes in the source profile, preserving graph nodes whenever possible.
+  for (let pass = 0; pass < 2; pass++) {
+    for (let i = 1; i < samples.length - 1; i++) {
+      const left = segments[i-1], right = segments[i]
+      const y = mix(left.a.y, right.b.y, left.len / (left.len + right.len))
+      const margin = Math.min(left.len,right.len) * (left.fast ? 0.018 : 0.06)
+      samples[i].y = clamp(samples[i].y, y-margin, y+margin)
+    }
+  }
+  for (const seg of segments) {
+    const x = (seg.a.x + seg.b.x) / 2, z = (seg.a.z + seg.b.z) / 2
+    seg.grade = (seg.b.y - seg.a.y) / seg.len
+    insert(grid, Math.floor(x / cell) * 10000 + Math.floor(z / cell), seg)
+    insert(roadTiles,tileId(x,z),seg)
+  }
+  if (route.size > 85 && !segments[0].private) {
+    for (let pos = start; pos < s; pos += 120) {
+      const end = Math.min(pos + 120, s)
+      const p = segments.find(seg => seg.s + seg.len >= (pos + end) / 2)
+      if (p && (p.major || route.size > 170)) chunks.push({ start: pos, end, x: p.a.x, z: p.a.z })
+    }
+  }
 }
 
-export const network = routes.map(buildRoute)
-export const length = network[0].size
-export const totalLength = network.reduce((sum, r) => sum + r.size, 0)
-export const axis = s => network[Math.round(s / stride)] ?? network[0]
+function buildNetwork() {
+  const [ways, ring] = unpack(data)
+  const used = new Set(ring.map(([id]) => id))
+  const parts = ring.map(([id, direction]) => {
+    const way = ways[id]
+    if (direction > 0) return way
+    const points = []
+    for (let i = way[4].length-3; i >= 0; i -= 3) points.push(...way[4].slice(i,i+3))
+    return [...way.slice(0,4), points]
+  })
+  buildRoute(parts, true)
+  // Join consecutive named ways for traffic without joining across different decks.
+  const starts = new Map(), ends = new Map()
+  const key = (w, i) => [w[0], w[2]&1, w[4].at(i), w[4].at(i+1), w[4].at(i+2)].join('/')
+  for (let i = 0; i < ways.length; i++) {
+    if (used.has(i)) continue
+    insert(starts,key(ways[i],0),i)
+    insert(ends,key(ways[i],-3),i)
+  }
+  for (let i = 0; i < ways.length; i++) {
+    if (used.has(i)) continue
+    const chain = [ways[i]]
+    used.add(i)
+    for (const forward of [true,false]) {
+      while (chain.length < 200) {
+        const k = forward ? key(chain.at(-1),-3) : key(chain[0],0)
+        if (starts.get(k)?.length !== 1 || ends.get(k)?.length !== 1) break
+        const next = (forward ? starts : ends).get(k)[0]
+        if (used.has(next)) break
+        used.add(next)
+        if (forward) chain.push(ways[next])
+        else chain.unshift(ways[next])
+      }
+    }
+    buildRoute(chain,false)
+  }
+}
+buildNetwork()
 
+export const length = network[0].size
+export const totalLength = network.reduce((sum,r) => sum+r.size,0)
+export const axis = s => network[Math.round(s/stride)] ?? network[0]
 export function wrap(s) {
   const r = axis(s)
-  if (r.loop) return (s % length + length) % length
-  return clamp(s, r.start, r.end)
+  return r.loop ? (s%length+length)%length : clamp(s,r.start,r.end)
 }
-
-export function delta(to, from) {
+export function delta(to,from) {
   if (axis(to) !== axis(from)) return Infinity
-  if (axis(from).loop) return wrap(to - from + length / 2) - length / 2
-  return to - from
+  return axis(to).loop ? wrap(to-from+length/2)-length/2 : to-from
 }
-
 export function segmentAt(s) {
-  const r = axis(s)
-  const index = Math.floor((wrap(s) - r.start) / 2)
-  return r.segments[Math.min(index, r.segments.length - 1)]
+  const { segments } = axis(s)
+  s = wrap(s)
+  let lo = 0, hi = segments.length
+  while (lo+1 < hi) {
+    const m = (lo+hi)>>1
+    if (segments[m].s <= s) lo = m
+    else hi = m
+  }
+  return segments[lo]
 }
-
 export const zone = s => segmentAt(s).name
 export const highway = s => segmentAt(s).fast
 export const tunnel = s => segmentAt(s).tunnel
 export const width = s => segmentAt(s).width
-export const lanes = [1.9, 5.7, 9.5]
-export const bounds = (s, offset, margin) => clamp(offset, margin - width(s), width(s) - margin)
-
-export function road(s, offset = 0) {
-  const segment = segmentAt(s)
-  const { a, dx, dz, yaw } = segment
-  const advance = wrap(s) - segment.s
-  return { x: a.x + dx * advance - dz * offset, z: a.z + dz * advance + dx * offset, yaw }
+export const bounds = (s, offset, margin) => {
+  const limit = Math.max(0,width(s)-margin)
+  return clamp(offset,-limit,limit)
+}
+export function laneCount(s) {
+  const q = segmentAt(s)
+  return q.one ? q.lanes : Math.max(1,Math.floor(q.lanes/2))
+}
+export function laneOffset(s,lane,direction=1) {
+  const q = segmentAt(s), n = laneCount(s)
+  if (q.lanes === 1) return 0
+  const k = (Math.min(lane,n-1)+0.5)/n
+  return q.width * (q.one ? 2*k-1 : direction*k)
+}
+export function road(s,offset=0) {
+  const {a,dx,dz,yaw,grade,s:start,len} = segmentAt(s)
+  const d = clamp(wrap(s)-start,0,len)
+  return {x:a.x+dx*d-dz*offset, z:a.z+dz*d+dx*offset, y:a.y+d*grade, yaw, grade}
 }
 
-function nearby(x, z, range) {
-  const candidates = []
-  for (let i = Math.floor((x - range) / cell); i <= Math.floor((x + range) / cell); i++) {
-    for (let j = Math.floor((z - range) / cell); j <= Math.floor((z + range) / cell); j++) {
-      const bucket = grid.get(i * 10000 + j)
-      if (bucket) candidates.push(...bucket)
-    }
-  }
-  return candidates
-}
-
-export function nearest(x, z, except = -1, range = 60, only = -1) {
-  let best = Infinity
-  let result
-  for (const segment of nearby(x, z, range)) {
-    if (segment.id === except || (only >= 0 && segment.id !== only)) continue
-    const { a, dx, dz, len } = segment
-    const advance = clamp((x - a.x) * dx + (z - a.z) * dz, 0, len)
-    const square = (x - a.x - dx * advance) ** 2 + (z - a.z - dz * advance) ** 2
-    if (square < best) {
-      best = square
-      const offset = (z - a.z) * dx - (x - a.x) * dz
-      result = { segment, s: segment.s + advance, offset, yaw: segment.yaw, distance: Math.sqrt(best) }
+export function nearest(x,z,except=-1,range=60,only=-1,level,filter) {
+  let best = range*range, result
+  const r = range+10
+  for (let i=Math.floor((x-r)/cell); i<=Math.floor((x+r)/cell); i++) {
+    for (let j=Math.floor((z-r)/cell); j<=Math.floor((z+r)/cell); j++) {
+      const bucket = grid.get(i*10000+j)
+      if (!bucket) continue
+      for (const segment of bucket) {
+        if (segment.id===except || (only>=0 && segment.id!==only) || (filter && !filter(segment))) continue
+        const {a,dx,dz,len,grade} = segment
+        const along = clamp((x-a.x)*dx+(z-a.z)*dz,0,len)
+        const square = (x-a.x-dx*along)**2+(z-a.z-dz*along)**2
+        if (square>=best) continue
+        const y = a.y + grade*along
+        if (level!==undefined && Math.abs(y-level)>1.65) continue
+        best = square
+        result = {segment, s:segment.s+along, offset:(z-a.z)*dx-(x-a.x)*dz,
+          yaw:segment.yaw, distance:Math.sqrt(best), y}
+      }
     }
   }
   return result
 }
 
 export function locate(car, previous) {
-  // Stay on the same road while going straight across a junction.
-  // Switching on proximity alone briefly rotates the contact frame by 90°.
-  const current = nearest(car.x, car.z, -1, 24, axis(previous).id)
-  const aligned = current && Math.abs(Math.cos(car.yaw - current.yaw)) > 0.79
-  const onRoad = aligned && current.distance < current.segment.width - 0.7
-  const closest = onRoad ? current : nearest(car.x, car.z)
-  if (!closest) return { s: previous, offset: 0, yaw: road(previous).yaw }
-  return { s: closest.s, offset: closest.offset, yaw: closest.yaw }
+  const prevY=road(previous).y
+  const current = nearest(car.x,car.z,-1,22,axis(previous).id,prevY)
+  const aligned = current && Math.abs(Math.cos(car.yaw-current.yaw))>0.79
+  const interior = current && current.distance<current.segment.width-.5
+  const end = current && Math.abs(current.offset)+.15<current.distance
+  const p = aligned && interior && !end ? current :
+    nearest(car.x,car.z,-1,18,-1,current?.y ?? prevY) ?? current
+  if (!p) return {s:previous,offset:0,yaw:road(previous).yaw}
+  return {s:p.s,offset:p.offset,yaw:p.yaw}
 }
 
-// An opening in the kerb must correspond to a real strip of intersecting asphalt.
-export function crossing(x, z, s, margin = 0) {
-  const next = nearest(x, z, axis(s).id, 28)
-  return next && next.distance < next.segment.width + margin ? next : null
+export function crossing(x,z,s,margin=0) {
+  const next=nearest(x,z,axis(s).id,22,-1,road(s).y)
+  return next && next.distance<next.segment.width+margin ? next : null
 }
-
-export function inNetwork(x, z, margin) {
-  const point = nearest(x, z, -1, 32)
-  return point && point.distance < point.segment.width + margin
-}
-
-// Coarse samples for streaming nearby scenery and entering traffic.
-export const chunks = network.flatMap(route => {
-  const list = []
-  for (let start = route.start; start < route.end; start += 120) {
-    const end = Math.min(start + 120, route.end)
-    list.push({ start, end, ...road((start + end) / 2) })
-  }
-  return list
-})
 
 export const destinations = [
-  ['Perrache', -680, 1756], ['Place Bellecour', -170, -96],
-  ['Quai du Rhône', -138, 804], ['Cours Gambetta', 644, 238],
-  ['Avenue Jean Jaurès', 828, 942], ['Rue Garibaldi', 1328, -1140],
-  ['Boulevard des Belges', 1015, -1969], ['Boulevard Stalingrad', 1960, -1643],
-  ['Périphérique Est', 5740, 886], ['Périphérique Nord', 2900, -3780],
-  ['Fourvière', -1100, 500], ['A43 · Mermoz', 4840, 3170],
-  ['M7 · La Mulatière', -1343, 3380], ['A42 · Croix-Luizet', 5000, -3086]
-].map(([label, x, z]) => ({ label, s: nearest(x, z, -1, 140).s }))
+  ['Perrache',-680,1756,/M7/], ['Place Bellecour',-170,-96,/Bellecour/],
+  ['Quai du Rhône',-138,804,/Gailleton/], ['Cours Gambetta',644,238,/Gambetta/],
+  ['Avenue Jean Jaurès',828,942,/Jaurès/], ['Rue Garibaldi',1328,-1140,/Garibaldi/],
+  ['Boulevard des Belges',1015,-1969,/Belges/], ['Boulevard Stalingrad',1960,-1643,/Stalingrad/],
+  ['Périphérique Est',5740,886,/Bonnevay/], ['Périphérique Nord',2900,-3780,/Périphérique/],
+  ['Fourvière',-921,-542,/Place de Fourvière/], ['A43 · Mermoz',4840,3170,/A43|Mermoz/],
+  ['M7 · La Mulatière',-1343,3380,/M7/], ['A42 · Croix-Luizet',5000,-3086,/A42/],
+  ['Confluence',-1239,2627,/Charlemagne/], ['Part-Dieu',1357,-391,/Dunoir/],
+  ['Croix-Rousse',-325,-2260,/Croix-Rousse/], ['Vieux Lyon',-514,-174,/Romain Rolland|Adolphe Max|Saône/],
+  ['Terreaux · Opéra',140,-1140,/Puits Gaillot|Joseph Serlin|République/],
+  ['Tunnel de Fourvière',-1600,12,/Tunnel de Fourvière/]
+].map(([label,x,z,re]) => {
+  const point=nearest(x,z,-1,240,-1,undefined,q=>re.test(q.name)&&!q.private) ?? nearest(x,z)
+  return {label,s:point.s}
+})

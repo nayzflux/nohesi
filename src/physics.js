@@ -99,7 +99,7 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     power -= (1 - car.throttle) * (190 + car.rpm * 0.067) * Math.min(1, car.speed / 4)
   }
 
-  let longitudinal = -0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
+  let longitudinal = -mass * gravity * (car.grade || 0) - 0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
   let lateral = 0
   let torque = 0
   car.tcActive = false

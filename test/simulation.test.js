@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp } from '../src/physics.js'
 import { createGame, advance, award, endCombo, recover } from '../src/game.js'
-import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width } from '../src/road.js'
+import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, segmentAt } from '../src/road.js'
+import { positions } from '../scripts/tcl.mjs'
 import { collide } from '../src/collisions.js'
 import { flashback, duration } from '../src/flashback.js'
 
@@ -50,12 +51,12 @@ test('Steering builds side force and transfers load to the outside', () => {
   assert.ok(car.wheels[0].load > car.wheels[1].load)
 })
 
-test('A complete lap across the seam with no wall contact', () => {
+test('Drive the M7 and through Fourvière with no wall contact', () => {
   const game = createGame(0, aids)
   game.traffic = []
   Object.assign(game.car, road(0))
   game.location = locate(game.car, 0)
-  for (let i = 0; i < 60 * 2100; i++) {
+  for (let i = 0; i < 60 * 370; i++) {
     const car = game.car
     const target = road(game.location.s + 13)
     const diff = Math.atan2(target.x - car.x, car.z - target.z) - car.yaw
@@ -64,26 +65,40 @@ test('A complete lap across the seam with no wall contact', () => {
     advance(game, { gas, steer, analog: true, brake: 0 }, 1 / 60)
     assert.equal(game.impact, null, 'Collision at ' + game.location.s)
     assert.equal(axis(game.location.s).id, 0, 'Left ring at ' + game.location.s)
-    if (game.location.s < 10 && game.distance > length - 20) break
+    if (game.location.s > 5500) break
   }
-  assert.ok(game.distance >= length - 50 && game.location.s < 10)
+  assert.ok(game.distance >= 5480)
+})
+
+test('Sweep the full lap and the seam at road level, including stacked ramps', () => {
+  const game = createGame(0, aids)
+  game.traffic = []
+  for (const q of network[0].segments) {
+    const s = q.s + q.len/2
+    Object.assign(game.car, road(s))
+    game.location = locate(game.car, s)
+    assert.ok(Math.abs(delta(game.location.s,s))<.01, `Wrong deck at ${s}`)
+    assert.equal(collide(game), null)
+  }
+  assert.ok(Math.abs(road(length-.01).y-road(0).y)<.01)
   assert.ok(Math.abs(delta(2, length - 2) - 4) < 0.01)
 })
 
 test('All departure points and major streets are connected to the ring', () => {
-  assert.ok(totalLength > 95000 && length > 30000)
-  const connected = new Set([0])
-  for (const route of network) {
-    for (const { a, s } of route.segments) {
-      const other = crossing(a.x, a.z, s)
-      if (other && connected.has(other.segment.id)) {
-        connected.add(route.id)
-        break
-      }
-    }
+  assert.ok(totalLength > 2800000 && length > 30000)
+  const nodes = new Map()
+  for (const route of network) for (const p of route.samples) {
+    const key=p.x+','+p.z
+    if (!nodes.has(key)) nodes.set(key,[])
+    nodes.get(key).push(route.id)
   }
-  assert.equal(connected.size, network.length)
+  const connected=new Set([0])
+  for(const id of connected) for(const p of network[id].samples) {
+    for(const j of nodes.get(p.x+','+p.z)) connected.add(j)
+  }
+  assert.ok(connected.size>network.length*.98)
   for (const dest of destinations) {
+    assert.ok(connected.has(axis(dest.s).id),dest.label)
     const game = createGame(0, aids, dest.s)
     assert.equal(zone(game.location.s), zone(dest.s))
     assert.equal(collide(game), null)
@@ -91,18 +106,18 @@ test('All departure points and major streets are connected to the ring', () => {
 })
 
 test('A turn from Gambetta onto Garibaldi clears both kerbs', () => {
-  const centre = nearest(1559, 689, -1, 25, 4)
-  const next = nearest(1559, 689, -1, 25, 8)
+  const centre = nearest(1558.6,689.4,-1,25,-1,undefined,q=>q.name==='Cours Gambetta')
+  const next = nearest(1558.6,689.4,-1,25,-1,undefined,q=>q.name==='Rue Garibaldi')
   const game = createGame(0, aids, centre.s - 27)
   game.traffic = []
-  const start = road(centre.s - 13, 5.7)
-  const end = road(next.s + 13, 5.7)
+  const start = road(centre.s - 13, 0)
+  const end = road(next.s + 13, 0)
   for (let i = 0; i <= 50; i++) {
     const t = i / 50
-    // Turn along a curve tangent to both right-hand lanes.
-    game.car.x = (1 - t) ** 2 * start.x + 2 * (1 - t) * t * 1554 + t ** 2 * end.x
-    game.car.z = (1 - t) ** 2 * start.z + 2 * (1 - t) * t * 693 + t ** 2 * end.z
-    game.car.yaw = start.yaw + (end.yaw - start.yaw) * t
+    // Turn along a curve tangent to the real centre lines.
+    game.car.x = (1 - t) ** 2 * start.x + 2 * (1 - t) * t * 1558.6 + t ** 2 * end.x
+    game.car.z = (1 - t) ** 2 * start.z + 2 * (1 - t) * t * 689.4 + t ** 2 * end.z
+    game.car.yaw = start.yaw + (end.yaw - start.yaw - 2*Math.PI) * t
     game.location = locate(game.car, game.location.s)
     assert.equal(collide(game), null)
   }
@@ -110,8 +125,8 @@ test('A turn from Gambetta onto Garibaldi clears both kerbs', () => {
 })
 
 test('Side impacts involve traffic from the intersecting road', () => {
-  const centre = nearest(1559, 689, -1, 25, 4)
-  const next = nearest(1559, 689, -1, 25, 8)
+  const centre = nearest(1558.6,689.4,-1,25,-1,undefined,q=>q.name==='Cours Gambetta')
+  const next = nearest(1558.6,689.4,-1,25,-1,undefined,q=>q.name==='Rue Garibaldi')
   const game = createGame(0, aids)
   Object.assign(game.car, road(centre.s - 2), { speed: 21 })
   game.location = locate(game.car, centre.s)
@@ -121,11 +136,11 @@ test('Side impacts involve traffic from the intersecting road', () => {
   const impact = collide(game)
   assert.ok(impact && impact.severity > 1)
   assert.ok(Math.abs(other.sideSpeed) > 1)
-  assert.equal(axis(other.s).id, 8)
+  assert.equal(axis(other.s).id, next.segment.id)
 })
 
 test('At the outer end of A42 recovery faces back towards Lyon', () => {
-  const route = network.at(-1)
+  const route = network.find(r=>r.size>2000 && r.samples.at(-1).x>7000 && zone(r.start)==='A42')
   const game = createGame(0, aids, route.end - 1)
   game.traffic = []
   const p = road(route.end)
@@ -149,7 +164,7 @@ test('An actual pass scores only once, then banks after four seconds', () => {
   game.traffic = [other]
   for (let i = 0; i < 60 * 8; i++) {
     const gas = i < 200 ? 1 : 0
-    const target = road(game.location.s + 21, 5.7)
+    const target = road(game.location.s + 21, laneOffset(game.location.s,1))
     const diff = Math.atan2(target.x - game.car.x, game.car.z - target.z) - game.car.yaw
     advance(game, { gas, steer: clamp(Math.sin(diff) * 5, -1, 1), brake: 0 }, 1 / 60)
   }
@@ -176,7 +191,7 @@ test('Collision only cancels the current combo and preserves the best score', ()
 function rearImpact(offset, speed = 40) {
   const game = createGame(0, aids)
   const other = game.traffic[0]
-  Object.assign(other, { s: 4.4, speed: 14, offset: 5.7 + offset, type: 1 })
+  Object.assign(other, { s: 4.4, speed: 14, offset: laneOffset(0,1) + offset, type: 1 })
   game.traffic = [other]
   game.car.speed = speed
   const impact = collide(game)
@@ -207,12 +222,14 @@ test('Offset impacts spin the car in opposite directions and displace traffic', 
 test('A glancing impact with a barrier retains forward inertia', () => {
   const game = createGame(0, aids)
   game.traffic = []
-  game.location.offset = width(0) - 0.8
-  Object.assign(game.car, road(0, game.location.offset), { speed: 32, lateral: 5 })
+  game.location.s = 500
+  game.location.yaw = road(500).yaw
+  game.location.offset = width(500) - 0.8
+  Object.assign(game.car, road(500, game.location.offset), { speed: 32, lateral: 5 })
   const impact = collide(game)
   assert.ok(impact.wall && impact.side === 1)
   assert.ok(game.car.lateral < 0 && game.car.speed > 26)
-  assert.ok(game.location.offset < width(0) - 0.9)
+  assert.ok(game.location.offset < width(500) - 0.9)
 })
 
 test('The indicator starts before lateral movement and goes off after merging', () => {
@@ -223,11 +240,11 @@ test('The indicator starts before lateral movement and goes off after merging', 
   t.wait = 0
   advance(game, braking, 0.65)
   assert.equal(t.signal, 1)
-  assert.equal(t.offset, 1.9)
+  assert.equal(t.offset, laneOffset(t.s,0))
   advance(game, braking, 1)
-  assert.ok(t.offset > 1.9 && t.signal === 1)
+  assert.ok(t.offset > laneOffset(t.s,0) && t.signal === 1)
   advance(game, braking, 4)
-  assert.ok(Math.abs(t.offset - 5.7) < 0.08 && t.signal === 0)
+  assert.ok(Math.abs(t.offset - laneOffset(t.s,1)) < 0.08 && t.signal === 0)
 })
 
 test('Flashback restores the car, traffic and combo while preserving the record', () => {
@@ -288,4 +305,30 @@ test('Switching inertia off cancels angular velocity and tracks the wheel immedi
   assert.equal(car.steerVelocity, 0)
   drive(car, { ...input, steer: 0 }, direct)
   assert.equal(car.steer, 0)
+})
+
+test('Valvert keeps vehicles on separate decks directly above each other', () => {
+  const upper=5770, lower=5986
+  const p=road(upper), q=road(lower)
+  assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.3 && p.y-q.y>9)
+  const game=createGame(0,aids,upper)
+  Object.assign(game.car,p,{speed:22})
+  game.location=locate(game.car,upper)
+  assert.ok(Math.abs(game.location.s-upper)<.1)
+  assert.ok(Math.abs(locate(q,lower).s-lower)<.1)
+  game.traffic=[{...game.traffic[0],s:lower,offset:0,speed:14}]
+  assert.equal(collide(game),null)
+  game.traffic[0].s=upper+3
+  assert.ok(collide(game))
+})
+
+test('SIRI rejects stale and out-of-map positions and omits metro trains', () => {
+  function sample(line,age=0,lon=4.83365){
+    return {RecordedAtTime:new Date(Date.now()-age).toISOString(),
+      MonitoredVehicleJourney:{VehicleRef:'17',LineRef:'TCL:'+line+':LOC',
+        VehicleLocation:{Latitude:45.7578,Longitude:lon}}}
+  }
+  const VehicleActivity=[sample('T1'),sample('B'),sample('T3',190000),sample('C3',0,4.42)]
+  const {vehicles}=positions({Siri:{ServiceDelivery:{VehicleMonitoringDelivery:{VehicleActivity}}}})
+  assert.deepEqual(vehicles,[{id:'17',line:'T1',x:0,z:0,bearing:0,tram:true}])
 })

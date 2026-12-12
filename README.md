@@ -1,6 +1,6 @@
 # Rhône Rush
 
-Jeu de conduite solo sur environ 96 km de grands axes lyonnais, dont une boucle de 30,5 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.
+Jeu de conduite solo sur une carte de Lyon et des communes voisines de 174 km², avec une boucle de 32,75 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.
 
 ## Jouer
 
@@ -14,6 +14,7 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 | Changer de vue | C | Y |
 | Entrer dans le cockpit ou revenir en poursuite | V | Y pour faire défiler les vues |
 | Ouvrir le plan de Lyon | T | Icône du plan à l’écran |
+| Vue aérienne en pause | B, glisser pour tourner, molette pour zoomer | Icône appareil photo |
 | Rembobiner | Maintenir F | Maintenir LB |
 | Replacer la voiture | R | X |
 | Pause et réglages | Échap ou P | Start |
@@ -21,11 +22,13 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 
 ## Explorer Lyon
 
-**T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur un des 14 repères ou son nom démarre une nouvelle session à cet endroit et conserve le record. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
+**T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur un des 20 repères ou son nom démarre une nouvelle session à cet endroit et conserve le record. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
 
 La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
 
-Les axes sont adaptés des [tracés de la Métropole de Lyon](https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de-lyon), projetés en mètres et simplifiés. Le relief est plat. Les carrefours, les bretelles et les tunnels sont adaptés au jeu. Les chaussées sont bidirectionnelles, y compris dans certaines rues à sens unique en réalité. Les voies secondaires sont omises. Les bâtiments, les berges et les monuments sont stylisés. Voir les [crédits cartographiques](public/licences/lyon.txt).
+Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades et le mobilier sont stylisés. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
+
+Pour afficher les positions TCL disponibles, exécuter `npm run build` puis `npm run live` avec la configuration locale décrite dans la fiche de reprise. Le ZIP fonctionne hors ligne avec des trams simulés.
 
 ## Conduite et score
 
@@ -47,14 +50,14 @@ Dans **Pause → Réglages**, on peut couper l’ABS ou l’antipatinage et réd
 
 Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir l’URL locale indiquée par Vite.
 
-- `npm test` vérifie la dynamique, une boucle complète, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos.
+- `npm test` vérifie la dynamique, la géométrie de la boucle et la conduite sur une partie du parcours, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos.
 - `npm run build` génère le jeu hors ligne dans `dist`.
 - `npm run test:browser` teste le jeu compilé dans Chrome installé sur le PC. Les données de manette et de volant sont simulées.
 
 ## Organisation
 
-- `src/physics.js` calcule la dynamique à 240 Hz, le patinage, les transferts de charge, les suspensions et les aides. Le modèle est une approximation sur route plane et reste à affiner par essais de conduite.
-- `src/lyon.js` contient les coordonnées et `src/atlas.js` dessine le plan et la mini-carte.
+- `src/physics.js` calcule la dynamique à 240 Hz, le patinage, les transferts de charge, les suspensions et les aides. Le modèle tient compte de la pente longitudinale et reste à affiner par essais de conduite.
+- `src/lyon.js` décode les tuiles de `src/map/` et `src/atlas.js` dessine le plan et la mini-carte.
 - `src/cockpit.js` affiche l’habitacle dans une seconde scène Three.js et le reflet de la caméra arrière. `src/driver.js` anime le volant et les bras du pilote. `src/instruments.js` alimente les écrans du tableau de bord.
 - `src/road.js` définit le tracé et les limites des voies. `src/game.js` gère les véhicules civils et le score.
 - `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
@@ -62,4 +65,4 @@ Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir 
 - `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène.
 - `src/main.js` relie la simulation aux commandes, au son et aux instruments.
 
-Les [crédits audio](public/licences/audio.txt) et les avis de licence de Three.js et des polices Barlow sont dans `public/licences`. Dans le jeu compilé, ils sont regroupés dans `licences`.
+Les [crédits audio](public/licences/audio.txt) et les avis de licence de Three.js, de fflate et des polices Barlow sont dans `public/licences`. Dans le jeu compilé, ils sont regroupés dans `licences`.

@@ -1,0 +1,195 @@
+import models from './map/models.js'
+import monuments from './map/monuments.js'
+import { unpack, tileId } from './lyon.js'
+import { ground } from './terrain.js'
+import { polygon } from './map-mesh.js'
+import { nearest } from './road.js'
+import { wallLayout, clad, trim } from './facades.js'
+
+const stone=[0xfff6e8,0xebb589,0xffddb4,0xecc697,0xf2c8a9,0xffe6c6,0xe6d7c3]
+const tiles=[0xa9624d,0xc37851,0xa45640,0xb16c50,0x97594b]
+const glass=[0x92adbb,0xb8cdda,0x98b1c2,0xd1d7da]
+const hash=(x,z)=>Math.abs(Math.floor(x*43+z*79))
+const detailed=unpack(monuments).map(([id,p,idx])=>{
+  const coords=[]
+  let x=0,z=0
+  for(let i=0;i<p.length;i+=3) {
+    x+=p[i]/10
+    z+=p[i+2]/10
+    coords.push([p[i]/10,p[i+1]/10,p[i+2]/10])
+  }
+  x/=coords.length
+  z/=coords.length
+  const tower=[62,64,66,123].includes(id)
+  return {id,coords,idx,x,z,key:tileId(x,z),tower}
+})
+function namedBuilding(x,z) {
+  if(Math.hypot(x+1215,z-2798)<70) return 'museum'
+  if(Math.hypot(x+863,z+499)<50) return 'basilica'
+  if(Math.hypot(x-220,z+111)<65) return 'hotel'
+  if(Math.hypot(x-228,z+1111)<23) return 'opera'
+  if(Math.hypot(x-1564,z+362)<55) return 'pencil'
+  if(Math.hypot(x-1350,z+615)<16) return 'incity'
+  return ''
+}
+
+export function architecture(tile,batch,materials,far=false) {
+  const {business,church,hall}=materials
+  for(const {id,key,coords,idx,tower} of detailed) {
+    if(key!==tile.key||far&&!tower&&![16,27,45,311].includes(id))continue
+    const sacred=[6,13,16,55,56,57,58,297].includes(id)
+    const eave=({16:334,297:263,56:200,27:192,25:196,46:186,6:196})[id]??190
+    const layout=![3,60,61,68].includes(id)?wallLayout(coords,idx):null
+    for(let i=0;i<idx.length;i+=3) {
+      const a=coords[idx[i]],b=coords[idx[i+1]],c=coords[idx[i+2]]
+      const y=(a[1]+b[1]+c[1])/3
+      if(id===61||id===68){
+        const q=nearest((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3,-1,14)
+        if(q&&q.distance<q.segment.width+.6&&y>q.y-.65)continue
+      }
+      const roof=y>eave
+      const color=id===16?(y>348?0xf9c761:roof?0x507578:0xfff1d3):
+        id===3?(y<170.5?0x969088:0x49695d):
+        id===60?0x9c4635:id===61||id===68?0xa29785:roof?(id===45?0x425669:0x607a7d):0xe6ca9d
+      const wall=layout?.faces[i/3]
+      if(id===311){
+        // The crystal faces the forecourt. The folded metal cloud extends south.
+        const crystal=(a[2]+b[2]+c[2])/3<2764
+        const tint=crystal?0x86bdd1:y<175?0x697e89:wall?0x96a8b7:0xd1dadd
+        if(crystal&&wall)clad(batch,a,b,c,wall,tint,business,true,id)
+        else batch.face(a,b,c,null,tint)
+      } else if(tower||[5,7,87,69,299,300,309].includes(id)) {
+        const tint=id===300?0xabca42:id===69?0x95afb2:id===62?0xc27d5c:id===123?0xa9d1da:id===64?0x95c1d2:0xbcc4cc
+        if(wall && !(id===62&&y>306))clad(batch,a,b,c,wall,tint,business,true,id)
+        else batch.face(a,b,c,null,id===62&&y>306?0x90999e:tint)
+      }
+      else if(wall&&!roof)clad(batch,a,b,c,wall,color,sacred?church:hall,false,id,sacred)
+      else batch.face(a,b,c,null,color)
+    }
+  }
+  // CityGML triangles: project the facade texture in metres along each wall.
+  // All triangles in a plane share the same UV origin, including cut-out walls.
+  if(models[tile.key]) for(const [bridge,xyz,indices] of unpack(models[tile.key])){
+    let x=0,z=0,base=Infinity,top=-Infinity
+    const points=[]
+    for(let i=0;i<xyz.length;i+=3) {
+      const p=[xyz[i]/10,xyz[i+1]/10,xyz[i+2]/10]
+      points.push(p)
+      x+=p[0];z+=p[2]
+      base=Math.min(base,p[1]);top=Math.max(top,p[1])
+    }
+    x/=points.length;z/=points.length
+    if(detailed.some(d=>Math.hypot(d.x-x,d.z-z)<(bridge?28:20)))continue
+    const special=namedBuilding(x,z)
+    if(special==='basilica'||special==='museum'||special==='hotel'||special==='opera')continue
+    if(Math.hypot(x+879,z+678)<30 && top>360)continue
+    if(far && !special && top-base<52) continue
+    const modern=(!['basilica','hotel','pencil','opera'].includes(special) &&
+      (top-base>40 || x>1320 && x<2250 && z>-740 && z<400 || z>1390 && x<-860))
+    const seed=hash(x,z)
+    const classic=materials.stone[seed%4]
+    const layout=far||bridge?null:wallLayout(points,indices)
+    if(layout&&!special)for(const wall of layout.groups.values())trim(batch,wall,seed,modern)
+    const facade=modern?glass[seed%glass.length]:stone[seed%stone.length]
+    const roof=modern?0x8795a1:tiles[seed%tiles.length]
+    for(let i=0;i<indices.length;i+=3) {
+      const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+      const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2]
+      const acx=c[0]-a[0],acy=c[1]-a[1],acz=c[2]-a[2]
+      const nx=aby*acz-abz*acy,ny=abz*acx-abx*acz,nz=abx*acy-aby*acx
+      const horizontal=Math.hypot(nx,nz)
+      const wall=Math.abs(ny)<horizontal*.38
+      // Some old city tiles combine towers with the shopping centre below.
+      // Keep the shared podium, replacing only the tower by its dedicated mesh.
+      if(top>220 && Math.max(a[1],b[1],c[1])>205 &&
+         detailed.some(d=>d.tower && Math.hypot(d.x-a[0],d.z-a[2])<53))continue
+      if (bridge) {
+        const mx=(a[0]+b[0]+c[0])/3, mz=(a[2]+b[2]+c[2])/3
+        const road=nearest(mx,mz,-1,12)
+        if(road && road.distance<road.segment.width+.6 && Math.max(a[1],b[1],c[1])>road.y-.2) continue
+        batch.face(a,b,c,null,wall?0x8e8073:0xb8aa98)
+      } else if(!wall || far) {
+        let color=wall?facade:roof
+        if(special==='pencil'&&a[1]>295) color=0x9ba6ac
+        batch.face(a,b,c,null,color)
+      } else {
+        const glassWall=modern || special==='pencil'&&a[1]>210
+        const color=special==='pencil'?0xc38261:facade
+        clad(batch,a,b,c,layout.faces[i/3],color,glassWall?business:classic,glassWall,seed)
+      }
+    }
+  }
+
+  for(const [height,style,pitched,rings,name] of tile.buildings) {
+    if(far && height<530)continue
+    const outline=rings[0]
+    const x=outline[0]/10,z=outline[1]/10
+    const seed=hash(x,z),h=height/10
+    const classic=materials.stone[seed%4]
+    const base=ground(x,z)
+    const top=base+h
+    const eave=top-(pitched?Math.min(2,h*.2):0)
+    const tint=style?glass[seed%4]:stone[seed%stone.length]
+    const roof=style?0x889299:tiles[seed%5]
+    // Preserve interior courtyards. On small gabled blocks, use a pitched cap.
+    const cap=pitched && rings.length===1 && outline.length===8
+    for(const ring of rings)for(let i=0;i<ring.length;i+=2){
+      const j=(i+2)%ring.length
+      const ax=ring[i]/10,az=ring[i+1]/10,bx=ring[j]/10,bz=ring[j+1]/10
+      const len=Math.hypot(ax-bx,az-bz)
+      const A=[ax,eave,az],B=[bx,eave,bz]
+      const bottom=Math.min(base,ground(ax,az),ground(bx,bz))-2
+      const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
+      const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
+      const v=(bottom-base)/(eave-base)*floors/4
+      batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far||len<1.22?undefined:style?business:classic,1,1,
+        [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
+      if(!far&&len>=6)trim(batch,{left:0,right:len,base,top:eave,dx:(bx-ax)/len,dz:(bz-az)/len,
+        plane:(az*bx-ax*bz)/len,origin:[ax,az]},seed,style)
+      if(cap){
+        batch.face(A,B,[(ring[0]+ring[4])/20,top,(ring[1]+ring[5])/20],null,roof)
+      } else if(eave<top){
+        batch.face(A,B,[bx,top,bz],[ax,top,az],roof)
+      }
+    }
+    if(!cap)polygon(rings,(a,b,c)=>batch.face([a.x,top,a.y],[b.x,top,b.y],[c.x,top,c.y],null,roof))
+  }
+}
+
+export function landmarks({prop}) {
+  // Gilded details on Fourvière and the metallic tower's antenna.
+  for(const [x,z] of [[-898.6,-516.9],[-901.8,-490.4],[-841.4,-510.7],[-844.4,-484.1]]){
+    for (const y of [309,321,329,334])prop(x,y,z,12.6,.7,12.6,0xe7d9bb,0,'drum')
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6
+      prop(x+5.85*Math.cos(a),326,z+5.85*Math.sin(a),.58,14,.58,0xfff0ce,a,'drum')
+    }
+  }
+  // Open lattice above the belvedere, tapering to the antenna.
+  const metal=0x5c5754
+  for(let i=0;i<12;i++){
+    const r=1.1+8*(1-i/12)**2,y=290+i*6
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2, x=-879-r*Math.sin(a),z=-678+r*Math.cos(a)
+      prop(x,y+3,z,2*r,.28,.28,metal,a)
+      for(const s of [-1,1])prop(x,y+3,z,.29,Math.hypot(2*r,6),.29,metal,a,'box',0,s*Math.atan(r/3))
+    }
+  }
+  prop(-879,309,-678,14,1.7,14,metal)
+  prop(-879,360,-678,5,3,5,metal)
+  prop(-879,369,-678,1,19,1,0x626678)
+  prop(1350,351,-615,1,30,1,0xcfdbda)
+  // Louis XIV and the stone plinth on Place Bellecour.
+  const x=-126,z=15,y=ground(x,z)
+  const bronze=0x38504a
+  for(let i=0;i<3;i++)prop(x,y+.22+i*.4,z,10-i,.48,6-i,0xc6b09b,.37)
+  prop(x,y+3.1,z,6,4,3.8,0x96826c,.37)
+  prop(x,y+5.25,z,6.6,.4,4.2,0xdcc6ac,.37)
+  prop(x,y+7.5,z,4.6,1.9,1.45,bronze,.37,'dome')
+  for(const side of [-1,1]) for(const end of [-1,1])prop(x+end*1.35,y+6.6,z+side*.4+end*.47,.35,2.4,.34,bronze,.37,'box',0,end*.13)
+  prop(x+1.7,y+8.65,z+.6,.86,2.4,.9,bronze,.37,'drum',0,-.35)
+  prop(x+2.35,y+9.54,z+.85,1.6,.8,.82,bronze,.37,'dome')
+  prop(x,y+9.2,z,1.1,2.5,1.2,bronze,0,'drum')
+  prop(x,y+10.75,z,.9,1,.86,bronze,0,'crown')
+  prop(x+.85,y+9.8,z+.3,1.8,.34,.33,bronze,.37)
+}

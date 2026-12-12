@@ -1,6 +1,6 @@
 import { collide } from './collisions.js'
 import { createCar, drive, step, clamp } from './physics.js'
-import { road, lanes, wrap, axis, chunks, delta, locate, highway, crossing } from './road.js'
+import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing } from './road.js'
 
 export function newScore(record = 0) {
   return { total: 0, record, pending: 0, multiplier: 1, time: 0, message: '', flash: 0 }
@@ -30,7 +30,7 @@ export function endCombo(score, hit) {
 
 function vehicle(s, lane, direction, randomValue) {
   return {
-    s, lane, direction, offset: direction * lanes[lane], speed: highway(s) ? 24 : 11,
+    s, lane, direction, offset: laneOffset(s,lane,direction), speed: highway(s) ? 24 : 11,
     type: Math.floor(randomValue * 8), factor: 1.12 - 0.12 * lane + randomValue * 0.16,
     angle: 0, spin: 0, sideSpeed: 0, stun: 0, signal: 0, signalTime: 0,
     wait: 4 + randomValue * 16, brake: false, lastGap: 0, cross: null
@@ -41,21 +41,24 @@ function vehicle(s, lane, direction, randomValue) {
 function populate(game, initial) {
   const { car, traffic } = game
   for (const chunk of chunks) {
+    if (traffic.length>=64) break
     const distance = Math.hypot(chunk.x - car.x, chunk.z - car.z)
     if (distance > 525 || (!initial && distance < 360)) continue
     for (const direction of [-1, 1]) {
       const s = chunk.start + (chunk.end - chunk.start) * (0.25 + 0.5 * random(game))
       if (traffic.some(t => t.direction === direction && Math.abs(delta(t.s, s)) < 87)) continue
-      const lane = Math.floor(random(game) * (highway(s) ? 3 : 2))
-      const p = road(s, lanes[lane] * direction)
-      if (Math.hypot(p.x - car.x, p.z - car.z) < 70 || crossing(p.x, p.z, s, 9)) continue
+      if (direction < 0 && segmentAt(s).one) continue
+      if (!segmentAt(s).major && random(game)>.34) continue
+      const lane = Math.floor(random(game) * laneCount(s))
+      const p = road(s, laneOffset(s,lane,direction))
+      if (Math.hypot(p.x - car.x, p.z - car.z) < 70 || crossing(p.x, p.z, s, 1)) continue
       traffic.push(vehicle(s, lane, direction, random(game)))
     }
   }
 }
 
 export function createGame(record, aids, start = 0) {
-  const pose = road(start, lanes[1])
+  const pose = road(start, laneOffset(start, 1))
   const game = {
     car: Object.assign(createCar(), pose),
     location: locate(pose, start),
@@ -66,12 +69,12 @@ export function createGame(record, aids, start = 0) {
   }
   for (const [gap, lane, direction, paint] of [[24, 0, 1, 0.16], [68, 1, 1, 0.08], [39, 0, -1, 0.78]]) {
     const s = wrap(start + gap)
-    if (delta(s, start) < gap - 1) continue
+    if ((direction < 0 && segmentAt(s).one) || lane >= laneCount(s) || delta(s, start) < gap - 1) continue
     const t = vehicle(s, lane, direction, paint)
     if (gap === 68) t.wait = 1.8
     game.traffic.push(t)
   }
-  if (highway(start)) game.traffic.push(vehicle(wrap(start + 39), 2, 1, 0.85))
+  if (highway(start) && laneCount(start) >= 3 && delta(wrap(start + 39), start) >= 38) game.traffic.push(vehicle(wrap(start + 39), 2, 1, 0.85))
   populate(game, true)
   return game
 }
@@ -82,13 +85,13 @@ export function recover(game) {
   let direction = Math.cos(game.car.yaw - game.location.yaw) < 0 ? -1 : 1
   if (!route.loop && (s < route.start + 10 || s > route.end - 10)) {
     direction = s < route.start + 10 ? 1 : -1
-    s += direction * 13
+    s = wrap(s + direction * Math.min(13, route.size / 2))
   }
-  const available = lanes.slice(0, highway(s) ? 3 : 2)
+  const available = Array.from({ length: laneCount(s) }, (_, i) => laneOffset(s,i,direction))
   const lane = available.find(x => game.traffic.every(t => {
-    return Math.abs(delta(t.s, s)) > 12 || Math.abs(t.offset - x * direction) > 2
+    return Math.abs(delta(t.s, s)) > 12 || Math.abs(t.offset - x) > 2
   }))
-  game.car = Object.assign(createCar(), road(s, direction * (lane ?? 0)))
+  game.car = Object.assign(createCar(), road(s, lane ?? 0))
   if (direction < 0) game.car.yaw += Math.PI
   game.location = locate(game.car, s)
   game.impact = null
@@ -108,21 +111,23 @@ function planTraffic(game) {
     let desired = (highway(t.s) ? 28 : 13.5) * t.factor
     const playerGap = delta(game.location.s, t.s) * t.direction
     let clear = t.wait <= 0 && !t.signal && !t.stun && Math.abs(playerGap) > 27
-    if (!highway(t.s + t.direction * 100) && t.lane > 1) {
-      t.lane = 1
+    const count = Math.min(laneCount(t.s), laneCount(t.s+t.direction*55))
+    if (t.lane >= count) {
+      t.lane = count - 1
       t.signal = -1
       t.signalTime = 0
       clear = false
     }
-    const canMoveOut = highway(t.s + t.direction * 120) && highway(t.s)
-    const nextLane = t.lane === 1 ? (canMoveOut && random(game) < 0.5 ? 2 : 0) : 1
+    if (count < 2) clear = false
+    const nextLane = t.lane === 0 ? Math.min(1,count-1) :
+      t.lane+1 < count && random(game)<0.5 ? t.lane+1 : t.lane-1
     let gap = Infinity
     let leader = 0
     for (const other of game.traffic) {
       if (other === t) continue
       if (t.direction !== other.direction) continue
       const d = delta(other.s, t.s) * t.direction
-      if (Math.abs(d) < 32 && (other.lane === nextLane || Math.abs(other.offset - t.direction * lanes[nextLane]) < 3)) {
+      if (Math.abs(d) < 32 && (other.lane === nextLane || Math.abs(other.offset - laneOffset(t.s,nextLane,t.direction)) < 3)) {
         clear = false
       }
       if (d > 0 && d < gap && (other.lane === t.lane || Math.abs(other.offset - t.offset) < 2)) {
@@ -160,7 +165,7 @@ function moveTraffic(game, dt) {
     t.stun = Math.max(0, t.stun - dt)
     if (t.signal) t.signalTime += dt
     const waiting = t.signal && t.signalTime < 1.25
-    const remaining = lanes[t.lane] * t.direction - t.offset
+    const remaining = laneOffset(t.s,t.lane,t.direction) - t.offset
     if (!waiting && Math.abs(remaining) < 0.08) t.signal = 0
     const target = waiting || t.stun ? 0 : clamp(remaining * 2.1, -1.72, 1.72)
     const correction = (target - t.sideSpeed) * (t.stun ? 1.7 : 5)
@@ -176,6 +181,7 @@ function moveTraffic(game, dt) {
     t.offset += t.sideSpeed * dt
     const next = t.s + t.direction * t.speed * dt
     t.s = wrap(next)
+    t.offset = clamp(t.offset, -segmentAt(t.s).width + 1, segmentAt(t.s).width - 1)
     if (!axis(t.s).loop && Math.abs(next - t.s) > 0.001) {
       t.leaving = true
     }
@@ -223,12 +229,14 @@ function simulate(game, input, dt) {
     game.planning += 0.1
   }
   moveTraffic(game, dt)
+  game.car.grade = segmentAt(game.location.s).grade * Math.cos(game.car.yaw - game.location.yaw)
   drive(game.car, input, game.aids)
   drive(game.car, input, game.aids)
   game.distance += Math.abs(game.car.speed) * dt
   game.location = locate(game.car, game.location.s)
   game.cooldown -= dt
   const impact = collide(game)
+  game.car.y = road(game.location.s).y
   if (impact) {
     if (game.cooldown <= 0 || game.score.pending) {
       endCombo(game.score, true)
