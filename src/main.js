@@ -274,9 +274,8 @@ function frame(now) {
     document.body.classList.toggle('inside', cockpit)
     updateHud(game, started, route, nav)
     get('hourText').textContent = String(Math.floor(clock)).padStart(2, '0') + ' h ' + String(Math.floor(clock % 1 * 60)).padStart(2, '0')
-    view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, fx: settings.speedFx, input })
+    dirty = view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, fx: settings.speedFx, input })
     get('loading').style.display = 'none'
-    dirty = false
   }
   requestAnimationFrame(frame)
 }

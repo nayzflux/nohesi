@@ -15,6 +15,9 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 | Entrer dans le cockpit ou revenir en poursuite | V | Y pour faire défiler les vues |
 | Ouvrir le plan de Lyon | T | Icône du plan à l’écran |
 | Vue aérienne en pause | B, glisser pour tourner, molette pour zoomer | Icône appareil photo |
+| Orienter la caméra | Glisser la souris, X pour regarder derrière | Stick droit |
+| Appel de phares | E | RB |
+| Klaxon | Maintenir H | A |
 | Rembobiner | Maintenir F | Maintenir LB |
 | Replacer la voiture | R | X |
 | Pause et réglages | Échap ou P | Start |
@@ -22,7 +25,9 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 
 ## Explorer Lyon
 
-**T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur un des 20 repères ou son nom démarre une nouvelle session à cet endroit et conserve le record. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
+**T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur le nom d’un des 21 repères démarre une nouvelle session à cet endroit et conserve le record. La session s’ouvre par défaut au parking du Jardin des Curiosités. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
+
+Le plan se zoome à la molette et se déplace en le faisant glisser. Un clic n’importe où choisit la rue la plus proche. **S’y téléporter** y démarre une session. **Guider (GPS)** calcule un itinéraire qui respecte les sens uniques : un ruban fléché apparaît sur la chaussée, le tracé s’affiche sur la mini-carte et la prochaine direction est annoncée sous celle-ci. L’itinéraire est recalculé si on le quitte. **Arrêter le guidage** l’efface.
 
 La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
 
@@ -46,11 +51,24 @@ Dans **Pause → Réglages → Inertie du volant**, laisser la case cochée pour
 
 Dans **Pause → Réglages**, on peut couper l’ABS ou l’antipatinage et réduire la qualité graphique. Pour le volant, sélectionner le périphérique, repérer les axes qui réagissent, puis associer direction, accélérateur et frein. Centrer le volant, relâcher les pédales, lancer le calibrage, parcourir toute la course de chaque axe puis enregistrer. La pédale de frein maintient la voiture à l’arrêt. Utiliser S pour reculer au clavier. Le navigateur doit exposer les trois axes du même appareil. Le retour de force est hors de cette première version.
 
+## Circulation, aides et ambiance
+
+Les véhicules civils gardent leurs distances, se rabattent, cèdent le passage à droite ou à l’axe principal, s’arrêtent aux feux rouges et aux stops, et poursuivent leur route aux carrefours avec le clignotant. Un appel de phares (**E**) ou un coup de klaxon (**H**) demande au véhicule de devant de se rabattre ; sur une voie unique, il serre le trottoir. Les civils klaxonnent quand on les frôle, qu’on leur coupe la route, qu’on arrive à contresens ou après un choc.
+
+Dans **Pause → Réglages** :
+
+- **Antipatinage et stabilité** corrige aussi le lacet au-delà d’un certain angle de dérive. **Aide au contre-braquage** oriente les roues avant vers la trajectoire dès que l’arrière décroche, au clavier et à la manette. Les deux cochées, une glissade se rattrape presque seule. Sans l’antipatinage, la voiture dérive largement avant de revenir. Sans aucune des deux, elle part en tête-à-queue.
+- **Densité du trafic** va de la ville vide au double de la circulation normale.
+- **Cycle jour / nuit** fait défiler une journée en vingt minutes ; **Heure** fixe le moment. La nuit allume les lampadaires, les fenêtres et les phares.
+- **Effets de vitesse** étire les bords de l’image, ajoute des filets d’air et assombrit les coins à haute vitesse.
+
+Les suspensions réagissent au revêtement, aux bordures, aux bosses et aux creux du profil de la route. Un freinage appuyé laisse des traces de pneus, plus sombres si l’ABS est coupé.
+
 ## Développement
 
 Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir l’URL locale indiquée par Vite.
 
-- `npm test` vérifie la dynamique, la géométrie de la boucle et la conduite sur une partie du parcours, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos.
+- `npm test` vérifie la dynamique, la géométrie de la boucle et la conduite sur une partie du parcours, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos, ainsi que le rattrapage des glissades, les suspensions, le GPS, les feux, les appels de phares, les klaxons et la tenue du trafic.
 - `npm run build` génère le jeu hors ligne dans `dist`.
 - `npm run test:browser` teste le jeu compilé dans Chrome installé sur le PC. Les données de manette et de volant sont simulées.
 
@@ -59,10 +77,12 @@ Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir 
 - `src/physics.js` calcule la dynamique à 240 Hz, le patinage, les transferts de charge, les suspensions et les aides. Le modèle tient compte de la pente longitudinale et reste à affiner par essais de conduite.
 - `src/lyon.js` décode les tuiles de `src/map/` et `src/atlas.js` dessine le plan et la mini-carte.
 - `src/cockpit.js` affiche l’habitacle dans une seconde scène Three.js et le reflet de la caméra arrière. `src/driver.js` anime le volant et les bras du pilote. `src/instruments.js` alimente les écrans du tableau de bord.
-- `src/road.js` définit le tracé et les limites des voies. `src/game.js` gère les véhicules civils et le score.
+- `src/road.js` définit le tracé, les limites des voies et l’index des carrefours. `src/game.js` gère les véhicules civils et le score. `src/signals.js` rattache les feux, stops et cédez-le-passage aux rues et donne la couleur de chaque feu. `src/gps.js` calcule les itinéraires et `src/guide.js` les dessine sur la route.
 - `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
 - `src/flashback.js` conserve les états récents de la simulation. Les particules de `src/effects.js` ont une durée de vie indépendante de cet historique.
 - `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène.
 - `src/main.js` relie la simulation aux commandes, au son et aux instruments.
+
+Les rasters LiDAR lus par `scripts/lyon_dem.py` et les maquettes CityGML lues par `scripts/lyon_monuments.py` s’obtiennent avec `python scripts/geo/fetch_dem.py` et `python scripts/geo/fetch_citygml.py --full`. Ils écrivent dans `F:/lyon-lidar` et `F:/lyon-citygml`, ou dans les dossiers donnés par `LYON_LIDAR` et `LYON_CITYGML`.
 
 Les [crédits audio](public/licences/audio.txt) et les avis de licence de Three.js, de fflate et des polices Barlow sont dans `public/licences`. Dans le jeu compilé, ils sont regroupés dans `licences`.

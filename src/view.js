@@ -272,6 +272,8 @@ export function createView(canvas) {
       eye.set(offset + 0.35, camera.position.y - base.y - 1.15, back)
       renderCabin(renderer, scene, camera, game, eye)
     }
+    // More frames are needed while map tiles are still being built.
+    return daylight.pending
   }
   function quality(high) {
     resolution = high ? 1.5 : 0.8

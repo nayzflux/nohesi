@@ -13,9 +13,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-from common import WORK, LIDAR, X0, X1, Z0, Z1, E0, N0
+from common import WORK, CITYGML, X0, X1, Z0, Z1, E0, N0
 
-TARGET = LIDAR.parent / 'lyon-citygml'
+TARGET = CITYGML
 INDEX = ('https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature'
          '&typename=metropole-de-lyon:ima_gestion_images.imaliencitygml2018&outputFormat=application/json'
          '&SRSNAME=EPSG:2154')

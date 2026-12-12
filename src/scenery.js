@@ -48,7 +48,7 @@ const palette = {
   lowDay: tone(0xb9d8f2), lowDusk: tone(0xff995e), lowNight: tone(0x0d1428),
   cloudDay: tone(0xffffff), cloudDusk: tone(0xffa97a), cloudNight: tone(0x1a2238),
   sunDay: tone(0xfff3df), sunDusk: tone(0xffb070), moon: tone(0x8ea6ff),
-  fogDay: tone(0xcfdfee), fogDusk: tone(0xffdfc5), fogNight: tone(0x0b1020)
+  fogDay: tone(0xcfdfee), fogDusk: tone(0xffdfc5), fogNight: tone(0x161d36)
 }
 
 // Position of the sun and the colours of the sky for an hour of the day.
@@ -110,7 +110,8 @@ function sky(scene) {
         float density = smoothstep(.49,.69,cloud) * smoothstep(.04,.21,h);
         // Stars and the moon come out as the sun goes below the horizon.
         vec2 cell = floor(d.xz / (d.y + .35) * 190.);
-        float star = step(.9965, hash(cell)) * smoothstep(.05, .3, d.y) * night * (.6 + .4 * hash(cell + 3.));
+        float spark = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+        float star = step(.9972, spark) * smoothstep(.05, .3, d.y) * night * (.5 + .5 * fract(spark * 91.7));
         c += vec3(.9, .95, 1.) * star * (1. - density);
         float moon = length(d + sun);
         c += vec3(.75, .82, 1.) * night * (1. - smoothstep(.045, .05, moon) + .25 * exp(-moon * 9.));
@@ -230,6 +231,8 @@ export function buildWorld(scene) {
   return (camera,s,time,orbit,clock=17.5) => {
     const {x,z}=camera.position
     if(Math.hypot(x-lastX,z-lastZ)>12) {
+      // After a teleport the whole neighbourhood is built at once, like on the first frame.
+      if(Math.hypot(x-lastX,z-lastZ)>300)first=true
       lastX=x
       lastZ=z
       for(const map of [details,loaded]) for(const [key,obj] of map){
@@ -275,9 +278,10 @@ export function buildWorld(scene) {
       u.night.value = light.night
       const moon = light.height < -0.04
       sun.color.copy(moon ? palette.moon : light.light)
-      sun.intensity = moon ? 0.32 * light.night : 2.6 * ramp(-0.04, 0.22, light.height)
-      ambient.color.set(0xfff5ff).lerp(tone(0x7f93d6), light.night)
-      ambient.groundColor.set(0xc3acbd).lerp(tone(0x39375a), light.night)
+      sun.intensity = moon ? 0.75 * light.night : 2.6 * ramp(-0.04, 0.22, light.height)
+      // The city never gets fully dark: its own lights tint the night.
+      ambient.color.set(0xfff5ff).lerp(tone(0x9aa9e6), light.night)
+      ambient.groundColor.set(0xc3acbd).lerp(tone(0x6a5f78), light.night)
       lampGlow.opacity = ramp(0.25, 0.75, light.night + light.dusk * 0.45) * 0.7
       for (const wall of walls) wall.emissiveIntensity = ramp(0.2, 0.8, light.night + light.dusk * 0.3) * 0.95
       scene.environmentIntensity = 0.12 + 0.3 * light.day
@@ -305,10 +309,11 @@ export function buildWorld(scene) {
     above.y = Math.max(above.y, 0.18)
     sun.position.copy(camera.position).addScaledVector(above.normalize(), 95)
     const inside = !orbit && tunnel(s)
-    ambient.intensity = inside ? 0.94 : 0.5 + 1.12 * (1 - light.night) - 0.2 * light.dusk
+    ambient.intensity = inside ? 0.94 : 0.95 + 0.67 * (1 - light.night) - 0.15 * light.dusk
     scene.fog.density = inside ? 0.008 : orbit ? 0.00265 : 0.0019
     if (inside) scene.fog.color.set(0x504747)
     else scene.fog.color.copy(light.fog)
+    light.pending=queue.length>0
     return light
   }
 }
