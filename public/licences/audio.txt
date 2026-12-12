@@ -1,0 +1,22 @@
+Rhône Rush — crédits des effets sonores
+
+Moteur en charge et haut régime (load.wav, redline.wav)
+Porsche 911 GT3 RS — engine and exhaust sound, Supercars67, 2018.
+https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_RS_-_engine_and_exhaust_sound_(YouTube_1t2wz1iLHJ4).opus
+https://www.youtube.com/watch?v=1t2wz1iLHJ4
+
+Ralenti (idle.wav)
+Porsche 991 — engine and exhaust sound, ThePetrolHeart, 2020.
+https://commons.wikimedia.org/wiki/File:Porsche_991_-_engine_and_exhaust_sound_(YouTube_dIqHpt2gySA).opus
+https://www.youtube.com/watch?v=dIqHpt2gySA
+
+Les deux enregistrements sont publiés sous Creative Commons Attribution 3.0 Unported.
+https://creativecommons.org/licenses/by/3.0/
+Modifications pour le jeu : sélection d’extraits, filtrage, conversion mono 24 kHz, stabilisation de hauteur, raccords de boucles, niveau et vitesse de lecture variables.
+
+Chocs, tôles et verre
+Kenney, Impact Sounds, CC0 1.0.
+https://kenney.nl/assets/impact-sounds
+https://creativecommons.org/publicdomain/zero/1.0/
+Copie des fichiers OGG : https://github.com/Mcamento8/open-game-sfx-index/tree/main/audio/impact-sounds
+impactMetal_heavy_001, impactPunch_heavy_002, impactGlass_heavy_000, impactPlate_heavy_002.

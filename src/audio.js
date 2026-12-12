@@ -1,0 +1,167 @@
+import idle from './sounds/idle.wav?inline'
+import load from './sounds/load.wav?inline'
+import redline from './sounds/redline.wav?inline'
+import clang from './sounds/impactMetal_heavy_001.ogg?inline'
+import dent from './sounds/impactPlate_heavy_002.ogg?inline'
+import glass from './sounds/impactGlass_heavy_000.ogg?inline'
+import thump from './sounds/impactPunch_heavy_002.ogg?inline'
+import { clamp } from './physics.js'
+import { tunnel, road } from './road.js'
+
+const samples = { idle, load, redline, clang, dent, glass, thump }
+const unit = value => clamp(value, 0, 1)
+
+export function engine() {
+  let context
+  let master
+  let motor
+  let echo
+  let noise
+  let lastImpact
+  let lastGear = 1
+  let wasRewinding = false
+  let ready = false
+  const clips = {}
+  const layers = {}
+
+  function layer(name, buffer, destination, kind, frequency, q) {
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    const gain = context.createGain()
+    gain.gain.value = 0
+    const filter = context.createBiquadFilter()
+    filter.type = kind
+    filter.frequency.value = frequency
+    filter.Q.value = q
+    source.connect(filter).connect(gain).connect(destination)
+    source.start(0, Math.random() * buffer.duration)
+    layers[name] = { source, gain, filter }
+  }
+
+  async function start() {
+    if (context) {
+      if (context.state === 'suspended') context.resume()
+      return
+    }
+    context = new AudioContext()
+    const limiter = context.createDynamicsCompressor()
+    limiter.threshold.value = -10
+    limiter.ratio.value = 6
+    master = context.createGain()
+    master.gain.value = 0
+    master.connect(limiter).connect(context.destination)
+    motor = context.createBiquadFilter()
+    motor.type = 'lowpass'
+    motor.connect(master)
+    const delay = context.createDelay()
+    delay.delayTime.value = 0.119
+    echo = context.createGain()
+    echo.gain.value = 0
+    motor.connect(delay).connect(echo).connect(master)
+    echo.connect(delay)
+
+    noise = context.createBuffer(1, context.sampleRate * 3, context.sampleRate)
+    const data = noise.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+    layer('asphalt', noise, master, 'lowpass', 480, 1.3)
+    layer('wind', noise, master, 'bandpass', 890, 0.63)
+    layer('rubber', noise, master, 'bandpass', 980, 22)
+    layer('squeal', noise, master, 'bandpass', 1840, 76)
+    layer('pads', noise, master, 'bandpass', 3080, 95)
+    layer('rewind', noise, master, 'bandpass', 770, 4)
+    layer('pass', noise, master, 'bandpass', 465, 2.4)
+
+    // Vite embeds local samples as data URLs so file:// works without a server.
+    await Promise.all(Object.entries(samples).map(async ([name, url]) => {
+      try {
+        const response = await fetch(url)
+        clips[name] = await context.decodeAudioData(await response.arrayBuffer())
+      } catch {
+        console.warn('Lecture audio indisponible pour ' + name)
+      }
+    }))
+    for (const name of ['idle', 'load', 'redline']) {
+      if (clips[name]) layer(name, clips[name], motor, 'highpass', 38, 0.6)
+    }
+    ready = true
+  }
+
+  function mix(name, level, rate, frequency) {
+    const track = layers[name]
+    if (!track) return
+    const time = context.currentTime
+    track.gain.gain.setTargetAtTime(level, time, 0.035)
+    track.source.playbackRate.setTargetAtTime(rate, time, 0.025)
+    if (frequency) track.filter.frequency.setTargetAtTime(frequency, time, 0.04)
+  }
+
+  function play(name, level, pitch, pan = 0, wait = 0) {
+    if (!clips[name]) return
+    const source = context.createBufferSource()
+    const gain = context.createGain()
+    const stereo = context.createStereoPanner()
+    stereo.pan.value = pan
+    source.buffer = clips[name]
+    source.playbackRate.value = pitch
+    gain.gain.value = level
+    source.connect(gain).connect(stereo).connect(master)
+    source.start(context.currentTime + wait)
+  }
+
+  function update(game, volume, rewinding) {
+    if (!ready) return
+    const { car, impact, location } = game
+    const speed = unit(Math.hypot(car.speed, car.lateral) / 80)
+    const time = context.currentTime
+    const rpm = car.rpm
+    const throttle = car.throttle
+    const high = unit((rpm - 5600) / 2400)
+    const low = unit((3500 - rpm) / 1900)
+    const drive = rewinding ? 0.09 : 1
+    const loadGain = (0.32 + throttle * 0.48) * drive * (car.shiftTime > 0 ? 0.42 : 1)
+    master.gain.setTargetAtTime(volume * 1.45, time, 0.025)
+    echo.gain.setTargetAtTime(tunnel(location.s) ? 0.4 : 0, time, 0.18)
+    motor.frequency.setTargetAtTime(900 + rpm * (0.24 + 0.68 * throttle), time, 0.04)
+    mix('idle', low * (0.42 + throttle * 0.3) * drive, clamp(rpm / 1100, 0.82, 2.8))
+    mix('load', loadGain * Math.sqrt((1 - low) * (1 - high)), Math.max(0.26, rpm / 6240))
+    mix('redline', loadGain * Math.sqrt(high), Math.max(0.5, rpm / 8200))
+
+    const scrub = Math.max(...car.wheels.map(w => w.scrub)) * drive
+    const braking = car.brakePressure * unit(speed * 8) * drive
+    const modulation = Math.sin(time * 17) * 55 + Math.cos(time * 24) * 27
+    mix('asphalt', Math.sqrt(speed) * 0.34 * drive, 1, 260 + speed * 285)
+    mix('wind', speed ** 2 * 0.29 * drive, 1, 400 + speed * 620)
+    mix('rubber', scrub * 1.65 + braking * 0.12, 1, 840 + speed * 470 + modulation)
+    mix('squeal', scrub * 1.25, 1, 1500 + 500 * scrub + modulation * 1.7)
+    mix('pads', braking * (0.26 + 0.64 * car.brakeHeat), 1, 2450 + speed * 1300)
+    mix('rewind', rewinding ? 0.62 : 0, 1, 490 + 390 * Math.sin(time * 5) ** 2)
+    let passing = 0
+    for (const t of game.traffic) {
+      const other = road(t.s, t.offset)
+      const gap = Math.hypot(car.x - other.x, car.z - other.z)
+      if (gap >= 12) continue
+      const closing = car.speed - t.direction * t.speed * Math.cos(car.yaw - other.yaw)
+      passing = Math.max(passing, (1 - gap / 12) * unit(Math.abs(closing) / 32))
+    }
+    mix('pass', passing * 0.67 * drive, 1, 310 + 370 * passing)
+
+    if (!rewinding && !wasRewinding && volume) {
+      if (lastGear !== car.gear && car.shiftTime > 0) play('thump', 0.27, 1.6)
+      if (impact && lastImpact !== impact && game.elapsed - impact.time < 0.12) {
+        const force = unit(impact.severity / 8)
+        const pan = impact.side * 0.57
+        play('thump', 2.3 * force, 0.79, pan)
+        play(impact.wall ? 'clang' : 'dent', 2.2 * Math.sqrt(force), 0.94 - force * 0.34, pan)
+        if (force > 0.45) {
+          play('glass', force * 0.85, 0.93, pan, 0.04)
+          play('clang', force * 0.64, 0.55, pan, 0.095)
+        }
+      }
+    }
+    lastImpact = impact
+    lastGear = car.gear
+    wasRewinding = rewinding
+  }
+  return { start, update }
+}

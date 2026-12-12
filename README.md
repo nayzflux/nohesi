@@ -1,0 +1,65 @@
+# Rhône Rush
+
+Jeu de conduite solo sur environ 96 km de grands axes lyonnais, dont une boucle de 30,5 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.
+
+## Jouer
+
+Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le dossier `assets` à côté. Avec l’archive ZIP, extraire tout le dossier avant d’ouvrir le fichier.
+
+| Action | Clavier | Manette standard |
+| --- | --- | --- |
+| Accélérer | Z, W ou ↑ | RT |
+| Freiner puis reculer à l’arrêt | S ou ↓ | LT |
+| Tourner | Q, A, D ou ← → | Stick gauche |
+| Changer de vue | C | Y |
+| Entrer dans le cockpit ou revenir en poursuite | V | Y pour faire défiler les vues |
+| Ouvrir le plan de Lyon | T | Icône du plan à l’écran |
+| Rembobiner | Maintenir F | Maintenir LB |
+| Replacer la voiture | R | X |
+| Pause et réglages | Échap ou P | Start |
+| Couper le son | M | Bouton à l’écran |
+
+## Explorer Lyon
+
+**T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur un des 14 repères ou son nom démarre une nouvelle session à cet endroit et conserve le record. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
+
+La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
+
+Les axes sont adaptés des [tracés de la Métropole de Lyon](https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de-lyon), projetés en mètres et simplifiés. Le relief est plat. Les carrefours, les bretelles et les tunnels sont adaptés au jeu. Les chaussées sont bidirectionnelles, y compris dans certaines rues à sens unique en réalité. Les voies secondaires sont omises. Les bâtiments, les berges et les monuments sont stylisés. Voir les [crédits cartographiques](public/licences/lyon.txt).
+
+## Conduite et score
+
+**V** active le cockpit 3D. Le volant, les mains et les avant-bras suivent la direction. Le braquage visible est limité pour conserver les mains sur la jante. Le rétroviseur central montre le trafic derrière la voiture. Le cadran central montre le régime, le rapport et la vitesse. Les deux cadrans latéraux indiquent le freinage, l’accélération, les aides, les forces en G et la distance. La console de droite affiche la rue actuelle et le GPS.
+
+Enchaîner les dépassements pour monter jusqu’à ×10. Un dépassement vaut 100 points, un passage serré 250 et le passage entre deux véhicules 500. Après quatre secondes sans dépassement, les points sont ajoutés au score. Un choc fait perdre le combo en cours. Les réglages et le record restent dans le stockage local du navigateur si celui-ci l’autorise. Changer d’adresse ou de navigateur peut changer le profil de sauvegarde.
+
+Maintenir **F** pour revenir jusqu’à huit secondes en arrière à vitesse double. Relâcher pour reprendre la conduite. La position des véhicules, les mouvements des roues, les clignotants, le score et le combo sont restaurés. Le record personnel reste acquis. Replacer la voiture ou démarrer une session efface l’historique.
+
+En bas de l’écran, le point indique la direction dans laquelle le corps du pilote est entraîné. Il devient orange en cas de glissement important. Les deux barres représentent la pression de freinage et l’accélérateur. Masquer cet affichage dans **Pause → Réglages → Forces et pédales**.
+
+Les véhicules civils annoncent leurs changements de file 1,25 seconde à l’avance et allument leurs feux de détresse après un choc significatif. Le freinage intense peut entraîner des traces et de la fumée, notamment si les roues se bloquent après avoir coupé l’ABS.
+
+Dans **Pause → Réglages → Inertie du volant**, laisser la case cochée pour un braquage progressif et un retour amorti au centre. Décocher pour transmettre immédiatement les commandes à la direction. Ce réglage s’applique au clavier, à la manette et au volant. Il est sauvegardé localement. Les limites de braquage à haute vitesse au clavier et à la manette restent actives dans les deux modes.
+
+Dans **Pause → Réglages**, on peut couper l’ABS ou l’antipatinage et réduire la qualité graphique. Pour le volant, sélectionner le périphérique, repérer les axes qui réagissent, puis associer direction, accélérateur et frein. Centrer le volant, relâcher les pédales, lancer le calibrage, parcourir toute la course de chaque axe puis enregistrer. La pédale de frein maintient la voiture à l’arrêt. Utiliser S pour reculer au clavier. Le navigateur doit exposer les trois axes du même appareil. Le retour de force est hors de cette première version.
+
+## Développement
+
+Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir l’URL locale indiquée par Vite.
+
+- `npm test` vérifie la dynamique, une boucle complète, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos.
+- `npm run build` génère le jeu hors ligne dans `dist`.
+- `npm run test:browser` teste le jeu compilé dans Chrome installé sur le PC. Les données de manette et de volant sont simulées.
+
+## Organisation
+
+- `src/physics.js` calcule la dynamique à 240 Hz, le patinage, les transferts de charge, les suspensions et les aides. Le modèle est une approximation sur route plane et reste à affiner par essais de conduite.
+- `src/lyon.js` contient les coordonnées et `src/atlas.js` dessine le plan et la mini-carte.
+- `src/cockpit.js` affiche l’habitacle dans une seconde scène Three.js et le reflet de la caméra arrière. `src/driver.js` anime le volant et les bras du pilote. `src/instruments.js` alimente les écrans du tableau de bord.
+- `src/road.js` définit le tracé et les limites des voies. `src/game.js` gère les véhicules civils et le score.
+- `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
+- `src/flashback.js` conserve les états récents de la simulation. Les particules de `src/effects.js` ont une durée de vie indépendante de cet historique.
+- `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène.
+- `src/main.js` relie la simulation aux commandes, au son et aux instruments.
+
+Les [crédits audio](public/licences/audio.txt) et les avis de licence de Three.js et des polices Barlow sont dans `public/licences`. Dans le jeu compilé, ils sont regroupés dans `licences`.

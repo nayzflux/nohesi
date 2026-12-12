@@ -1,0 +1,7 @@
+Tronçons de la trame viaire de la Métropole de Lyon
+Producteur : Métropole de Lyon, extraction du 12 décembre 2026.
+https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de-lyon
+Couche géographique adr_voie_lieu.adraxevoie, service WFS de data.grandlyon.com.
+Licence Ouverte 2.0 – https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+Adaptation pour Rhône Rush : sélection et simplification des axes, projection locale, regroupement des chaussées, lissage et raccordements de jeu. Le nombre de voies, les sens de circulation, les bretelles, les extrémités, les berges et les décors sont interprétés. Carte de jeu impropre à la navigation réelle.

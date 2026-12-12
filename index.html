@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#141622">
+  <title>Rhône Rush — Lyon</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="world" aria-label="Jeu de conduite sur les quais de Lyon"></canvas>
+  <div id="hud">
+    <header>
+      <div class="brand"><i></i><i></i><i></i>RHÔNE<span>RUSH</span></div>
+      <div id="scorePanel">
+        <div><small>SCORE</small><strong id="score">0</strong></div>
+        <div><small>RECORD</small><strong id="best">0</strong></div>
+      </div>
+      <nav>
+        <button id="atlas" title="Plan de Lyon (T)" aria-label="Plan de Lyon">
+          <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3Z M9 2v17 M15 5v17"/></svg>
+        </button>
+        <button id="sound" title="Son moteur (M)" aria-label="Son moteur">
+          <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/><path id="mute" d="m16 10 5 5m0-5-5 5"/></svg>
+        </button>
+        <button id="camera" title="Changer de vue (C)" aria-label="Changer de vue">
+          <svg viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>
+        </button>
+        <button id="pause" title="Pause et réglages (Échap)" aria-label="Pause et réglages">
+          <svg viewBox="0 0 24 24" class="solid"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
+        </button>
+      </nav>
+    </header>
+    <div id="combo"><b id="message"></b><div id="pending"></div><div id="timer"></div></div>
+    <div id="gps">
+      <canvas id="map" width="380" height="380"></canvas>
+      <div class="place">
+        <svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></svg>
+        <span id="zone">Quais du Rhône</span>
+      </div>
+    </div>
+    <div id="hints">
+      <span><kbd>Z</kbd> Accélérer</span><span><kbd>Q</kbd><kbd>D</kbd> Tourner</span><span><kbd>S</kbd> Freiner</span>
+    </div>
+    <div id="dial">
+      <canvas id="tach" width="540" height="540"></canvas>
+      <div class="reading">
+        <div id="gear">1</div>
+        <div id="speed">0</div><small>KM/H</small>
+        <div id="assists"><span id="absLight">ABS</span><span id="tcLight">TC</span></div>
+      </div>
+    </div>
+    <div id="retry" hidden><kbd>F</kbd> Maintenir pour rembobiner</div>
+    <canvas id="telemetry" width="510" height="172" hidden aria-label="Forces d’inertie, frein et accélérateur"></canvas>
+    <div id="flashback">
+      <div>◀◀ &nbsp; FLASHBACK <span id="remaining"></span></div>
+      <div class="track"><div id="progress"></div></div>
+      <small>RELÂCHER POUR REPRENDRE</small>
+    </div>
+    <div id="toast" role="status"></div>
+  </div>
+  <dialog id="menu">
+    <div class="menuHead"><h1>Pause</h1><button id="close" aria-label="Reprendre">×</button></div>
+    <div class="tabs">
+      <button data-tab="ride" class="active">Session</button>
+      <button data-tab="city">Plan</button>
+      <button data-tab="setup">Réglages</button>
+      <button data-tab="controls">Commandes</button>
+    </div>
+    <section id="ride">
+      <h2>Porsche 911 GT3 RS</h2>
+      <p id="stats"></p>
+      <button id="resume" class="primary">Reprendre la route</button>
+      <button id="recover">Replacer la voiture</button>
+      <button id="restart">Nouvelle session</button>
+    </section>
+    <section id="city" hidden>
+      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position.</p>
+      <div class="cityGrid">
+        <canvas id="overview" width="960" height="960" aria-label="Plan de Lyon"></canvas>
+        <div id="departures"></div>
+      </div>
+    </section>
+    <section id="setup" hidden>
+      <label>ABS<input type="checkbox" id="abs" checked></label>
+      <label>Antipatinage<input type="checkbox" id="tc" checked></label>
+      <label>Inertie du volant<input type="checkbox" id="steeringInertia" checked aria-describedby="steerHelp"></label>
+      <p id="steerHelp">Active le braquage progressif et le retour amorti au centre. Décoche pour une direction immédiate.</p>
+      <label>Forces et pédales<input type="checkbox" id="telemetryEnabled" checked></label>
+      <label>Ombres et haute résolution<input type="checkbox" id="quality" checked></label>
+      <label>Volume du jeu<input type="range" min="0" max="1" step=".05" value=".5" id="volume"></label>
+      <h2>Volant et pédalier</h2>
+      <select id="device" aria-label="Périphérique"></select>
+      <p id="deviceHint"></p>
+      <div id="bindings" hidden>
+        <label>Direction<select id="steer"></select></label>
+        <label>Accélérateur<select id="gas"></select></label>
+        <label>Frein<select id="brake"></select></label>
+        <p id="values"></p>
+        <button id="calibrate">Calibrer les axes</button>
+      </div>
+    </section>
+    <section id="controls" hidden>
+      <p>Clavier AZERTY, QWERTY ou flèches directionnelles.</p>
+      <label>Accélérer <b>Z / W / ↑</b></label>
+      <label>Freiner, puis reculer <b>S / ↓</b></label>
+      <label>Tourner <b>Q / A / ← &nbsp; D / →</b></label>
+      <label>Cockpit · Plan de Lyon <b>V · T</b></label>
+      <label>Caméra · Son <b>C · M</b></label>
+      <label>Replacer · Pause <b>R · Échap</b></label>
+      <label>Flashback · maintenir <b>F / LB</b></label>
+      <p>Manette Xbox ou équivalent — stick gauche, RT pour accélérer, LT pour freiner, Y pour la vue, X pour replacer et Start pour la pause.</p>
+      <p>Enchaîne les dépassements. Après 4 secondes sans dépassement, les points sont validés. Un choc annule le combo en cours.</p>
+    </section>
+  </dialog>
+  <div id="loading">Chargement des quais…</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
