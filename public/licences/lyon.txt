@@ -1,7 +1,43 @@
+Rhône Rush · Lyon 3D · décembre 2026
+
+Base cartographique adaptée fournie sous ODbL 1.0 dans src/map/ de l’archive des sources.
+© les contributeurs d’OpenStreetMap, extrait Lyon BBBike, décembre 2026.
+https://www.openstreetmap.org/copyright
+https://opendatacommons.org/licenses/odbl/1-0/
+https://download.bbbike.org/osm/bbbike/Lyon/
+Emprises, voies piétonnes, berges, rails, eau, espaces verts, commerces et mobilier.
+
+Données publiques sous Licence Ouverte 2.0
+https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+
+IGN · BD TOPO 3.5 Rhône du 15 septembre 2026 et RGE ALTI 5 m du 10 août 2023
+https://geoservices.ign.fr/bdtopo
+https://geoservices.ign.fr/rgealti
+Tronçons routiers, altimétrie, hauteurs complémentaires du bâti.
+
+Métropole de Lyon · maquettes 3D texturées 2018, géométrie seule.
+Conversion 3D Tiles par le LIRIS et modèles particuliers extraits des archives CityGML.
+https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon
+https://dataset-dl.liris.cnrs.fr/three-d-tiles-lyon-metropolis/2018/
+https://download.data.grandlyon.com/files/grandlyon/imagerie/2018/maquette/
+
+Métropole de Lyon, CRAIG, Sintégra, FEDER · modèles de terrain et de surface 2023
+https://drive.opendata.craig.fr/s/opendata?path=/altimetrie/2023_grand_lyon
+https://www.data.gouv.fr/datasets/modele-numerique-de-terrain-2023-de-la-metropole-de-lyon
+
+Métropole de Lyon · arbres d’alignement, WFS abr_arbres_alignement.abrarbre, décembre 2026
+https://data.grandlyon.com/
+
 Tronçons de la trame viaire de la Métropole de Lyon
 Producteur : Métropole de Lyon, extraction du 12 décembre 2026.
 https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de-lyon
 Couche géographique adr_voie_lieu.adraxevoie, service WFS de data.grandlyon.com.
 Licence Ouverte 2.0 – https://www.etalab.gouv.fr/licence-ouverte-open-licence/
 
-Adaptation pour Rhône Rush : sélection et simplification des axes, projection locale, regroupement des chaussées, lissage et raccordements de jeu. Le nombre de voies, les sens de circulation, les bretelles, les extrémités, les berges et les décors sont interprétés. Carte de jeu impropre à la navigation réelle.
+Le tracé historique sert de guide pour calculer la boucle sur le réseau IGN.
+Adaptations du jeu par projection locale, simplification, échantillonnage, lissage et compression.
+Les matériaux, le trafic, les raccords et certaines altitudes sont interprétés. Ne pas utiliser pour naviguer.
+
+Option locale hors archive · données de positions TCL, SYTRAL Mobilités via data.grandlyon.com
+https://data.grandlyon.com/siri-lite/2.0/vehicle-monitoring.json
+Aucune position temps réel ou donnée de compte n’est incluse dans les archives.

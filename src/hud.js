@@ -27,7 +27,7 @@ function minimap(game) {
   map.rotate(-car.yaw)
   map.scale(0.82, 0.82)
   map.translate(-car.x, -car.z)
-  drawStreets(map, s, car)
+  drawStreets(map, s)
   map.fillStyle = '#313744'
   for (const t of game.traffic) {
     const p = road(t.s, t.offset)

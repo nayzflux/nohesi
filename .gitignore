@@ -2,3 +2,5 @@ node_modules/
 dist/
 .tests/
 *.log
+.geo/
+__pycache__/

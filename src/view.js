@@ -6,6 +6,7 @@ import { smooth, clamp } from './physics.js'
 import { texture } from './graphics.js'
 import { createCockpit } from './cockpit.js'
 import { effects } from './effects.js'
+import { ground } from './terrain.js'
 
 function reflections() {
   const map = texture(512, 256, ctx => {
@@ -32,7 +33,7 @@ export function createView(canvas) {
   const scene = new T.Scene()
   scene.environment = reflections()
   scene.environmentIntensity = 0.39
-  const camera = new T.PerspectiveCamera(54, 1, 0.08, 2600)
+  const camera = new T.PerspectiveCamera(54, 1, 0.09, 2400)
   const updateWorld = buildWorld(scene)
   const player = porsche()
   const fx = effects(scene, player)
@@ -48,8 +49,6 @@ export function createView(canvas) {
   let push = 0
   let sway = 0
   let lean = 0
-  let slope = 0
-  let altitude
 
   function resize() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, resolution))
@@ -61,14 +60,13 @@ export function createView(canvas) {
   window.addEventListener('resize', resize)
   resize()
 
-  function render(game, mode, dt, rewinding = false) {
+  function render(game, mode, dt, rewinding = false, orbit) {
     const { car, location } = game
     const speed = clamp(Math.abs(car.speed) / 78, 0, 1)
-    player.root.position.set(car.x, car.y, car.z)
-    player.root.rotation.set(Math.atan(car.grade), -car.yaw, 0, 'YXZ')
-    // The camera eases over crests and dips instead of copying every station.
-    slope = smooth(slope, Math.atan(car.grade), 7, dt)
-    altitude = smooth(altitude ?? car.y, car.y, 22, dt)
+    const base = road(location.s)
+    const pitch = Math.atan(base.grade * Math.cos(car.yaw - base.yaw))
+    player.root.position.set(car.x, base.y + 0.025, car.z)
+    player.root.rotation.set(pitch, -car.yaw, 0, 'YXZ')
     player.root.visible = mode < 2
     fx.update(game, rewinding)
     const [fl, fr, rl, rr] = car.wheels
@@ -99,8 +97,10 @@ export function createView(canvas) {
       }
       const { model, brake, left, right } = traffic.get(i)
       model.visible = true
-      model.position.set(p.x, p.y, p.z)
-      model.rotation.set(Math.atan(p.grade) * t.direction, -p.yaw - t.angle + (t.direction < 0 ? Math.PI : 0), 0, 'YXZ')
+      model.position.set(p.x, p.y + 0.025, p.z)
+      model.rotation.order = 'YXZ'
+      model.rotation.x = Math.atan(p.grade * t.direction)
+      model.rotation.y = -p.yaw - t.angle + (t.direction < 0 ? Math.PI : 0)
       brake.visible = t.brake
       const flash = (t.stun ? game.elapsed : t.signalTime) % 0.66 < 0.34
       left.visible = flash && (t.stun > 0 || t.signal === -1)
@@ -127,26 +127,36 @@ export function createView(canvas) {
     const vibration = (car.absActive ? 0.012 : 0.004 * speed) * Math.sin(game.elapsed * 79)
     camera.position.set(
       car.x - Math.sin(yaw) * back + Math.cos(yaw) * offset,
-      altitude + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) - Math.sin(slope) * back,
+      base.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1),
       car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
     )
     const tilt = cockpit ? -0.122 : first ? -0.035 : far ? -0.199 : -0.133
-    camera.rotation.set(tilt + slope + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
+    camera.rotation.set(tilt + pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
     const baseFov = cockpit ? interiorFov + speed * 4 : 54 + speed * 14 + narrow * 23
     const targetFov = baseFov + push * 1.8 + (rewinding ? 8 : 0)
     fov = smooth(fov ?? targetFov, targetFov, 5, dt)
     camera.fov = fov
+    if (orbit) {
+      const {range,angle,tilt}=orbit
+      const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-126,15,4],[97,-1095,16]]
+        .find(([x,z])=>Math.hypot(car.x-x,car.z-z)<235)
+      const [x,z,height]=focus ?? [car.x,car.z,3]
+      const y=ground(x,z)+height
+      const radius=range*Math.cos(tilt)
+      camera.position.set(x+Math.sin(angle)*radius,y+range*Math.sin(tilt),z+Math.cos(angle)*radius)
+      camera.lookAt(x,y,z)
+      camera.fov=55
+    }
     camera.updateProjectionMatrix()
-    const loading = updateWorld(camera, location.s, car, dt)
+    updateWorld(camera, location.s, game.elapsed, orbit)
     renderer.render(scene, camera)
     if (cockpit) {
       renderCabin ??= createCockpit(scene.environment)
-      eye.set(offset + 0.35, camera.position.y - altitude - 1.15, back)
+      eye.set(offset + 0.35, camera.position.y - base.y - 1.15, back)
       renderCabin(renderer, scene, camera, game, eye)
     }
-    return loading
   }
   function quality(high) {
     resolution = high ? 1.5 : 0.8
@@ -155,7 +165,6 @@ export function createView(canvas) {
   }
   function reset() {
     heading = undefined
-    altitude = undefined
     fov = undefined
     push = sway = lean = 0
     fx.reset()

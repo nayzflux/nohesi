@@ -20,6 +20,7 @@ export function controls(settings, save, action) {
       return
     }
     if (get('menu').open) return
+    if (e.code === 'KeyB') action('explore')
     if (e.code === 'KeyV') action('cockpit')
     keys.add(e.code)
     if (e.code === 'KeyC') action('camera')

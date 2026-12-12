@@ -99,9 +99,10 @@ function barrier(b, s) {
 // Project cars from both streets into one frame at a junction.
 function trafficBody(t, origin) {
   const pose = road(t.s, t.offset)
+  if (Math.abs(pose.y - origin.y) > 1.65) return null
   const dx = pose.x - origin.x
   const dz = pose.z - origin.z
-  if (dx * dx + dz * dz > 65 ** 2 || Math.abs(pose.y - origin.y) > 3) return null
+  if (dx * dx + dz * dz > 65 ** 2) return null
   const x = dx * Math.cos(origin.yaw) + dz * Math.sin(origin.yaw)
   const z = dx * Math.sin(origin.yaw) - dz * Math.cos(origin.yaw)
   const turn = pose.yaw - origin.yaw

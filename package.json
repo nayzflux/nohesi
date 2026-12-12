@@ -6,13 +6,14 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview",
+    "live": "vite preview --mode tcl --host 127.0.0.1 --port 4178 --strictPort --open /?tcl=1",
     "test": "node --test test/simulation.test.js",
     "test:browser": "node scripts/browser-test.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "5.2.6",
     "@fontsource/barlow-condensed": "5.2.6",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "three": "0.180.0"
   },
   "devDependencies": {

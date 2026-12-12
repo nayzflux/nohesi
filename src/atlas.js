@@ -1,131 +1,111 @@
-import { rivers } from './lyon.js'
-import { network, axis, road, destinations, chunksNear, section, PX, PZ } from './road.js'
+import { unpack, tileId, size } from './lyon.js'
+import water from './map/water.js'
+import { liveVehicles } from './tram.js'
+import { network, axis, road, destinations } from './road.js'
 
 const lime = '#d3ff39'
-// Line width in metres and colour for each class of street.
-const widths = [30, 26, 20, 16, 13, 9, 8]
-const tints = ['#f2b962', '#f2b962', '#e9d6a8', '#c9d2de', '#a9b5c6', '#8492a6', '#8492a6']
-const paths = new Map()
-
-function pathOf(route) {
-  let path = paths.get(route.id)
-  if (!path) {
-    path = new Path2D()
-    const last = route.first + route.count - 1
-    for (let g = route.first; g < last; g += 3) path.lineTo(PX[g], PZ[g])
-    path.lineTo(PX[last], PZ[last])
-    paths.set(route.id, path)
+const mapTiles = new Map()
+const waterPath = new Path2D()
+for (const polygon of unpack(water)) {
+  for (const ring of polygon) {
+    waterPath.moveTo(ring[0]/10, ring[1]/10)
+    for (let i=2;i<ring.length;i+=2) waterPath.lineTo(ring[i]/10,ring[i+1]/10)
+    waterPath.closePath()
   }
-  return path
 }
-
-const rank = route => section(route.first + (route.count >> 1)).kind
-const waterways = rivers.map(river => {
-  const path = new Path2D()
-  for (const [x, z] of river.points) path.lineTo(x, z)
-  return { path, width: river.width }
-})
-
-function water(ctx) {
-  ctx.lineJoin = 'round'
+for (const route of network) {
+  for (const { a,b,major } of route.segments) {
+    const key = tileId(a.x,a.z)
+    if (!mapTiles.has(key)) mapTiles.set(key,[new Path2D(),new Path2D(),new Path2D()])
+    const path = mapTiles.get(key)[route.loop ? 2 : major ? 1 : 0]
+    path.moveTo(a.x,a.z)
+    path.lineTo(b.x,b.z)
+  }
+}
+export function drawStreets(ctx, selected) {
+  const overview = selected === undefined
   ctx.lineCap = 'round'
-  ctx.strokeStyle = '#255170'
-  for (const river of waterways) {
-    ctx.lineWidth = river.width
-    ctx.stroke(river.path)
+  ctx.fillStyle = '#255170'
+  ctx.fill(waterPath,'evenodd')
+  const visible = []
+  if (overview) visible.push(...mapTiles.values())
+  else {
+    const p = road(selected)
+    for (let x=-2;x<=2;x++) for (let z=-2;z<=2;z++) {
+      const tile = mapTiles.get(tileId(p.x+x*size,p.z+z*size))
+      if (tile) visible.push(tile)
+    }
   }
-}
-
-// Streets around the car for the rotating mini-map, the current one highlighted.
-export function drawStreets(ctx, selected, car) {
-  water(ctx)
-  const nearby = new Set()
-  for (const chunk of chunksNear(car.x, car.z, 300)) nearby.add(axis(chunk.start))
-  const routes = [...nearby].sort((a, b) => rank(b) - rank(a))
-  for (const route of routes) {
-    const k = rank(route)
-    ctx.strokeStyle = tints[k]
-    ctx.lineWidth = widths[k]
-    ctx.stroke(pathOf(route))
+  for (let i=0;i<3;i++) {
+    ctx.strokeStyle = ['#49566a','#a9b5c6','#f2b962'][i]
+    ctx.lineWidth = (overview ? [7,20,40] : [5,10,12])[i]
+    for (const paths of visible) ctx.stroke(paths[i])
   }
-  ctx.strokeStyle = lime
-  ctx.lineWidth = 6
-  ctx.stroke(pathOf(axis(selected)))
+  if (!overview) {
+    ctx.strokeStyle = lime
+    ctx.lineWidth = 5
+    ctx.beginPath()
+    for (const p of axis(selected).samples) ctx.lineTo(p.x,p.z)
+    ctx.stroke()
+  }
 }
 
 const canvas = document.getElementById('overview')
 const ctx = canvas.getContext('2d')
-const scale = 0.0721
-const origin = [74 + 4608 * scale, 6144 * scale]
+const scale = 0.068
 const pins = destinations.map(({ s }) => project(road(s)))
 const buttons = []
-let plan
 
 function project({ x, z }) {
-  return [origin[0] + x * scale, origin[1] + z * scale]
-}
-
-// The whole network is drawn once; later openings only add the pins.
-function background() {
-  if (plan) return plan
-  plan = document.createElement('canvas')
-  plan.width = plan.height = 960
-  const c = plan.getContext('2d')
-  c.fillStyle = '#101621'
-  c.fillRect(0, 0, 960, 960)
-  c.save()
-  c.translate(origin[0], origin[1])
-  c.scale(scale, scale)
-  water(c)
-  c.fillStyle = '#131a27'
-  for (let k = 6; k >= 0; k--) {
-    c.strokeStyle = tints[k]
-    c.lineWidth = [44, 40, 30, 22, 17, 11, 11][k]
-    for (const route of network) if (rank(route) === k) c.stroke(pathOf(route))
-  }
-  c.restore()
-  return plan
+  return [430 + x * scale, 411 + z * scale]
 }
 
 function label(text, x, y, color, size) {
-  ctx.lineWidth = 5
-  ctx.strokeStyle = '#101621'
   ctx.fillStyle = color
   ctx.font = 'bold ' + size + 'px Barlow, sans-serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.strokeText(text, x, y)
   ctx.fillText(text, x, y)
 }
 
 export function overview(game, focus = -1) {
-  ctx.drawImage(background(), 0, 0)
-  for (const [name, x, z, size] of [
-    ['VILLEURBANNE', 3600, -1750, 21], ['LYON', -300, 420, 30], ['GERLAND', 250, 3900, 19],
-    ['CROIX-ROUSSE', -350, -2350, 17], ['VAISE', -2500, -2500, 17], ['BRON', 5700, 2500, 19],
-    ['CALUIRE', 500, -3900, 17], ['OULLINS', -2100, 5200, 17]
-  ]) label(name, ...project({ x, z }), '#93a6c0', size)
-  label('N ↑', 905, 46, '#fff', 27)
-  label('1 km', 106, 912, '#abbcd2', 21)
+  ctx.fillStyle = '#101621'
+  ctx.fillRect(0, 0, 960, 960)
+  ctx.fillStyle = '#1a2230'
+  for (let i = 0; i < 960; i += 79) {
+    ctx.fillRect(i, 0, 1, 960)
+    ctx.fillRect(0, i, 960, 1)
+  }
+  ctx.save()
+  ctx.translate(430, 411)
+  ctx.scale(scale, scale)
+  drawStreets(ctx)
+  for (const v of liveVehicles) {
+    ctx.fillStyle=v.tram?'#ff5977':'#4de3d5'
+    ctx.fillRect(v.x-45,v.z-45,90,90)
+    label(v.line,v.x,v.z-60,'white',155)
+  }
+  ctx.restore()
+  label('VILLEURBANNE', 701, 195, '#8294ad', 23)
+  label('LYON', 215, 390, '#8294ad', 33)
+  label('GERLAND', 497, 585, '#8294ad', 22)
+  label('N ↑', 891, 59, '#fff', 29)
+  label('1 km', 104, 882, '#abbcd2', 23)
   ctx.fillStyle = '#abbcd2'
-  ctx.fillRect(70, 932, 72, 4)
+  ctx.fillRect(65, 909, 68, 4)
   const [x, y] = project(game.car)
   ctx.beginPath()
-  ctx.arc(x, y, 24, 0, Math.PI * 2)
-  ctx.lineWidth = 6
+  ctx.arc(x, y, 29, 0, Math.PI * 2)
+  ctx.lineWidth = 7
   ctx.strokeStyle = lime
   ctx.stroke()
   pins.forEach(([px, py], index) => {
     const active = index === focus
     ctx.beginPath()
-    ctx.arc(px, py, active ? 21 : 15, 0, Math.PI * 2)
+    ctx.arc(px, py, active ? 25 : 19, 0, Math.PI * 2)
     ctx.fillStyle = active ? lime : '#f6f7fa'
     ctx.fill()
-    ctx.fillStyle = '#101621'
-    ctx.font = 'bold 18px Barlow, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(index + 1, px, py + 1)
+    label(index + 1, px, py, '#101621', 23)
   })
   buttons.forEach((button, index) => button.classList.toggle('selected', focus === index))
 }
@@ -142,7 +122,7 @@ export function bindMap(currentGame, start) {
   })
   function findPin(event) {
     const factor = canvas.width / canvas.clientWidth
-    return pins.findIndex(([x, y]) => Math.hypot(event.offsetX * factor - x, event.offsetY * factor - y) < 19)
+    return pins.findIndex(([x, y]) => Math.hypot(event.offsetX * factor - x, event.offsetY * factor - y) < 23)
   }
   canvas.onmousemove = event => {
     const index = findPin(event)

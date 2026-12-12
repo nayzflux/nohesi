@@ -10,6 +10,7 @@
 </head>
 <body>
   <canvas id="world" aria-label="Jeu de conduite sur les quais de Lyon"></canvas>
+  <button id="backToCar" hidden>Glisser pour tourner · Molette pour zoomer · <kbd>B</kbd> Reprendre</button>
   <div id="hud">
     <header>
       <div class="brand"><i></i><i></i><i></i>RHÔNE<span>RUSH</span></div>
@@ -59,6 +60,7 @@
       <small>RELÂCHER POUR REPRENDRE</small>
     </div>
     <div id="toast" role="status"></div>
+    <small id="liveTransit" hidden></small>
   </div>
   <dialog id="menu">
     <div class="menuHead"><h1>Pause</h1><button id="close" aria-label="Reprendre">×</button></div>
@@ -76,7 +78,7 @@
       <button id="restart">Nouvelle session</button>
     </section>
     <section id="city" hidden>
-      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position.</p>
+      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position. <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> · IGN · Métropole de Lyon · CRAIG</small></p>
       <div class="cityGrid">
         <canvas id="overview" width="960" height="960" aria-label="Plan de Lyon"></canvas>
         <div id="departures"></div>
@@ -107,6 +109,7 @@
       <label>Freiner, puis reculer <b>S / ↓</b></label>
       <label>Tourner <b>Q / A / ← &nbsp; D / →</b></label>
       <label>Cockpit · Plan de Lyon <b>V · T</b></label>
+      <label>Vue aérienne <b>B</b></label>
       <label>Caméra · Son <b>C · M</b></label>
       <label>Replacer · Pause <b>R · Échap</b></label>
       <label>Flashback · maintenir <b>F / LB</b></label>

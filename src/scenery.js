@@ -1,17 +1,42 @@
 import * as T from 'three'
-import { mesh } from './graphics.js'
-import { fetchChunk } from './data.js'
-import { tunnel, chunkTiles, chunksNear, tileKey, section, PX, PZ, HW } from './road.js'
-import { buildStreets } from './streets.js'
+import { texture, mesh } from './graphics.js'
+import { tunnel } from './road.js'
+import { size } from './lyon.js'
+import { terrain, evict, streets, surface, paths } from './terrain.js'
+import { architecture, landmarks } from './architecture.js'
+import { furniture } from './furniture.js'
+import { batch } from './map-mesh.js'
+import { facade } from './facades.js'
+import { trams } from './tram.js'
 
-// The city is streamed in 256 m tiles cut from 1024 m data blocks.
-const tile = 256
-const block = 1024
-const cellSize = 4
-const side = block / cellSize + 1
-const X0 = -4608, Z0 = -6144, blocksX = 11, blocksZ = 13
-const near = 760
-const far = 930
+let seed = 391
+function random() {
+  seed = 16807 * seed % 2147483647
+  return seed / 2147483647
+}
+function asphalt() {
+  const map = texture(768, 768, (ctx, w, h) => {
+    const data = ctx.createImageData(w, h)
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const index = (x + y * w) * 4
+        const stripe = Math.cos((x / w - 0.5) * 6 * Math.PI)
+        const grey = 82 + 33 * (random() - 0.5) + 4 * Math.cos(stripe * Math.PI)
+        data.data[index] = grey
+        data.data[index + 1] = grey + 1
+        data.data[index + 2] = grey + 9
+        data.data[index + 3] = 255
+      }
+    }
+    ctx.putImageData(data, 0, 0)
+    for (let i = 0; i < 2300; i++) {
+      ctx.fillStyle = random() < 0.5 ? '#11132410' : '#ffffee10'
+      ctx.fillRect(random() * w, random() * h, 1 + random() * 2, random() * 53)
+    }
+  })
+  map.wrapT = map.wrapS = T.RepeatWrapping
+  return new T.MeshLambertMaterial({ map, vertexColors:true, side: T.DoubleSide })
+}
 
 function sky(scene) {
   const sun = new T.Vector3(0.35, 0.163, -0.92).normalize()
@@ -56,249 +81,112 @@ function sky(scene) {
       }
     `
   })
-  const dome = mesh(scene, new T.SphereGeometry(2300, 32, 24), material)
+  const dome = mesh(scene, new T.SphereGeometry(2050, 32, 24), material)
   dome.renderOrder = -10
   return dome
 }
 
-// ---- Relief ---------------------------------------------------------------
-const blocks = new Map()
-
-function heights(bx, bz) {
-  const key = bx + bz * 64
-  let entry = blocks.get(key)
-  if (!entry) {
-    entry = { ready: false, h: null }
-    blocks.set(key, entry)
-    if (bx < 0 || bz < 0 || bx >= blocksX || bz >= blocksZ) return entry
-    fetchChunk('t_' + bx + '_' + bz).then(data => {
-      if (!data) return
-      // Undo the plane predictor of scripts/geo/terrain.py.
-      const d = data.h
-      const v = new Uint16Array(side * side)
-      for (let j = 0; j < side; j++) {
-        for (let i = 0; i < side; i++) {
-          const n = j * side + i
-          const left = i ? v[n - 1] : 0
-          const up = j ? v[n - side] : 0
-          const corner = i && j ? v[n - side - 1] : 0
-          v[n] = d[n] + (i && j ? left + up - corner : left + up)
-        }
-      }
-      const h = new Float32Array(side * side)
-      for (let n = 0; n < h.length; n++) h[n] = 140 + v[n] * 0.05
-      entry.h = h
-      entry.ready = true
-    })
-  }
-  return entry
-}
-
-// Height of the relief under a point, undefined while its block is not loaded.
-export function ground(x, z) {
-  const fx = (x - X0) / cellSize, fz = (z - Z0) / cellSize
-  const bx = Math.floor(fx / (side - 1)), bz = Math.floor(fz / (side - 1))
-  const entry = blocks.get(bx + bz * 64)
-  if (!entry || !entry.ready) return undefined
-  const lx = fx - bx * (side - 1), lz = fz - bz * (side - 1)
-  const i = Math.min(side - 2, Math.floor(lx)), j = Math.min(side - 2, Math.floor(lz))
-  const tx = lx - i, tz = lz - j
-  const h = entry.h, n = j * side + i
-  // Same diagonal split as the rendered triangles.
-  return tx + tz < 1
-    ? h[n] + (h[n + 1] - h[n]) * tx + (h[n + side] - h[n]) * tz
-    : h[n + side + 1] + (h[n + side] - h[n + side + 1]) * (1 - tx) + (h[n + 1] - h[n + side + 1]) * (1 - tz)
-}
-
-const groundMaterial = new T.MeshLambertMaterial({ vertexColors: false })
-const cells = tile / cellSize
-const gridIndex = (() => {
-  const index = new Uint16Array(cells * cells * 6)
-  let n = 0
-  for (let j = 0; j < cells; j++) {
-    for (let i = 0; i < cells; i++) {
-      const a = j * (cells + 1) + i
-      index[n++] = a
-      index[n++] = a + cells + 1
-      index[n++] = a + 1
-      index[n++] = a + 1
-      index[n++] = a + cells + 1
-      index[n++] = a + cells + 2
-    }
-  }
-  return new T.BufferAttribute(index, 1)
-})()
-const gridUv = (() => {
-  const uv = new Float32Array((cells + 1) ** 2 * 2)
-  for (let j = 0, n = 0; j <= cells; j++) {
-    for (let i = 0; i <= cells; i++) {
-      uv[n++] = i / cells
-      uv[n++] = 1 - j / cells
-    }
-  }
-  return new T.BufferAttribute(uv, 2)
-})()
-
-// Ground colours are painted per tile: the land, then pavements and asphalt
-// under every street so junctions and squares join without seams.
-function paint(tx, tz) {
-  const size = 512
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')
-  const scale = size / tile
-  ctx.fillStyle = '#b5ad9c'
-  ctx.fillRect(0, 0, size, size)
-  ctx.setTransform(scale, 0, 0, scale, -tx * tile * scale, -tz * tile * scale)
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  const list = chunksNear((tx + 0.5) * tile, (tz + 0.5) * tile, tile / 2 + 60)
-  for (const pass of [0, 1]) {
-    for (const chunk of list) {
-      const info = section(chunk.first)
-      if (info.structure) continue
-      if (pass === 0 && info.kind < 2) continue
-      ctx.beginPath()
-      for (let g = chunk.first; g <= chunk.last; g++) ctx.lineTo(PX[g], PZ[g])
-      const half = HW[(chunk.first + chunk.last) >> 1]
-      ctx.strokeStyle = pass ? '#55565f' : '#b9b1a4'
-      ctx.lineWidth = pass ? half * 2 + 0.5 : half * 2 + (info.kind > 4 ? 4.2 : 5.4)
-      ctx.stroke()
-    }
-  }
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
-  return map
-}
-
-function relief(tx, tz) {
-  const x0 = tx * tile, z0 = tz * tile
-  const bx = Math.floor((x0 - X0) / block), bz = Math.floor((z0 - Z0) / block)
-  const entry = heights(bx, bz)
-  if (!entry.ready) return null
-  const ox = (x0 - X0 - bx * block) / cellSize, oz = (z0 - Z0 - bz * block) / cellSize
-  const h = entry.h
-  const count = (cells + 1) ** 2
-  const position = new Float32Array(count * 3)
-  const normal = new Float32Array(count * 3)
-  for (let j = 0, n = 0; j <= cells; j++) {
-    for (let i = 0; i <= cells; i++, n += 3) {
-      const gi = ox + i, gj = oz + j
-      const at = (di, dj) => h[Math.min(side - 1, Math.max(0, gj + dj)) * side + Math.min(side - 1, Math.max(0, gi + di))]
-      position[n] = x0 + i * cellSize
-      position[n + 1] = at(0, 0)
-      position[n + 2] = z0 + j * cellSize
-      const nx = at(-1, 0) - at(1, 0), nz = at(0, -1) - at(0, 1)
-      const len = Math.hypot(nx, 2 * cellSize, nz)
-      normal[n] = nx / len
-      normal[n + 1] = 2 * cellSize / len
-      normal[n + 2] = nz / len
-    }
-  }
-  const geometry = new T.BufferGeometry()
-  geometry.setAttribute('position', new T.BufferAttribute(position, 3))
-  geometry.setAttribute('normal', new T.BufferAttribute(normal, 3))
-  geometry.setAttribute('uv', gridUv)
-  geometry.setIndex(gridIndex)
-  const material = groundMaterial.clone()
-  material.map = paint(tx, tz)
-  const part = new T.Mesh(geometry, material)
-  part.receiveShadow = true
-  return part
-}
-
 export function buildWorld(scene) {
   const dome = sky(scene)
-  scene.fog = new T.FogExp2(0xffdfc5, 0.0023)
+  scene.fog = new T.FogExp2(0xffdfc5, 0.0044)
   const ambient = new T.HemisphereLight(0xfff5ff, 0xc3acbd, 1.62)
   scene.add(ambient)
   const sun = new T.DirectionalLight(0xffe2b2, 2.45)
   scene.add(sun, sun.target)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 260 })
+  Object.assign(sun.shadow.camera, { left: -39, right: 39, top: 39, bottom: -39, near: 1, far: 205 })
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias = -0.00028
   sun.shadow.normalBias = 0.032
-  const offset = new T.Vector3(62, 52, -45)
-  const tiles = new Map()
+  const roadMat = asphalt()
+  const materials = {
+    stone: [0,1,2,3].map(i=>facade('stone',i)),
+    business: facade('glass',1), church: facade('church'), hall: facade('hall')
+  }
+  const loaded = new Map()
+  const details = new Map()
+  const skyline = batch()
+  const transit = trams(scene)
+  landmarks(skyline)
+  scene.add(skyline.finish())
+  const distant = new Map()
+  // Keep the most recognisable silhouettes visible beyond the street-level tiles.
+  for (const [x,z] of [[-860,-490],[-879,-678],[1564,-362],[1350,-615],[1822,-494],
+      [1967,-142],[1706,-116],[-1210,2800],[220,-111],[228,-1110]]) {
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) {
+      const t=terrain(x+i*size,z+j*size)
+      if(!t || distant.has(t.key))continue
+      const b=batch()
+      architecture(t,b,materials,true)
+      const group=b.finish()
+      scene.add(group)
+      distant.set(t.key,group)
+    }
+  }
 
-  const blockOf = entry => heights(Math.floor((entry.tx * tile - X0) / block), Math.floor((entry.tz * tile - Z0) / block))
-
-  function build(entry) {
-    const land = relief(entry.tx, entry.tz)
-    if (!land) return false
-    const group = new T.Group()
-    group.add(land)
-    const list = chunkTiles.get(tileKey(entry.tx * tile, entry.tz * tile))
-    if (list) group.add(buildStreets(list, ground))
+  function discard(map,key) {
+    const group=map.get(key)
+    for (const obj of group.children) {
+      if(obj.isInstancedMesh) obj.dispose()
+      else obj.geometry.dispose()
+      if(obj.material.userData.local) {
+        obj.material.map.dispose()
+        obj.material.dispose()
+      }
+    }
+    scene.remove(group)
+    map.delete(key)
+  }
+  function load(t,detail) {
+    const b=batch()
+    if(detail) {
+      paths(t,b)
+      furniture(t,b)
+    } else {
+      surface(t,b)
+      streets(t,b,roadMat)
+      architecture(t,b,materials)
+    }
+    const group=b.finish()
+    group.userData.x=t.x0+120
+    group.userData.z=t.z0+120
     scene.add(group)
-    entry.group = group
-    return true
+    const target=detail?details:loaded
+    target.set(t.key,group)
   }
-
-  function discard(entry) {
-    if (!entry.group) return
-    entry.group.traverse(item => {
-      if (!item.isMesh) return
-      item.geometry.dispose()
-      if (item.material.map && item.material !== undefined && item.material.map.isCanvasTexture) {
-        item.material.map.dispose()
-        item.material.dispose()
+  let lastX=Infinity,lastZ=Infinity
+  return (camera,s,time,orbit) => {
+    const {x,z}=camera.position
+    if(Math.hypot(x-lastX,z-lastZ)>12) {
+      lastX=x
+      lastZ=z
+      for(const map of [details,loaded]) for(const [key,obj] of map){
+        const {x:u,z:v}=obj.userData
+        const dist=Math.hypot(u-x,v-z)
+        const limit=map===details?350:625
+        obj.visible=dist<limit
+        if(dist>limit+155)discard(map,key)
       }
-    })
-    scene.remove(entry.group)
-  }
-
-  let warm = true
-  return (camera, s, car, dt) => {
+      evict(x,z)
+      for(let i=-3;i<=3;i++) for(let j=-3;j<=3;j++) {
+        const u=(Math.floor(x/size)+i+.5)*size,v=(Math.floor(z/size)+j+.5)*size
+        const dist=Math.hypot(u-x,v-z)
+        if(dist>625)continue
+        const t=terrain(u,v)
+        if(!t)continue
+        if(!loaded.has(t.key))load(t,false)
+        if(dist<350 && !details.has(t.key))load(t,true)
+      }
+      for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
+    }
+    transit(camera,time)
     dome.position.copy(camera.position)
-    const cx = camera.position.x, cz = camera.position.z
-    const reach = Math.ceil(near / tile)
-    const ti = Math.floor(cx / tile), tj = Math.floor(cz / tile)
-    let pending = null
-    let missing = 0
-    for (let j = tj - reach; j <= tj + reach; j++) {
-      for (let i = ti - reach; i <= ti + reach; i++) {
-        const distance = Math.hypot((i + 0.5) * tile - cx, (j + 0.5) * tile - cz)
-        if (distance > near) continue
-        const key = i + 512 + (j + 512) * 1024
-        let entry = tiles.get(key)
-        if (!entry) {
-          const bx = Math.floor((i * tile - X0) / block), bz = Math.floor((j * tile - Z0) / block)
-          entry = { tx: i, tz: j, group: null, empty: bx < 0 || bz < 0 || bx >= blocksX || bz >= blocksZ }
-          tiles.set(key, entry)
-        }
-        if (!entry.group && !entry.empty) missing++
-        // Asking for the heights starts the download; only loaded tiles can be built.
-        if (!entry.group && blockOf(entry).ready && (!pending || distance < pending.distance)) pending = { entry, distance }
-      }
-    }
-    // One tile per frame keeps the frame time flat; the first frames fill the surroundings at once.
-    if (pending) {
-      const built = build(pending.entry)
-      if (built && warm) {
-        for (const entry of tiles.values()) {
-          if (!entry.group && blockOf(entry).ready && Math.hypot((entry.tx + 0.5) * tile - cx, (entry.tz + 0.5) * tile - cz) < 330) build(entry)
-        }
-        warm = false
-      }
-    }
-    for (const [key, entry] of tiles) {
-      const distance = Math.hypot((entry.tx + 0.5) * tile - cx, (entry.tz + 0.5) * tile - cz)
-      if (distance > far) {
-        discard(entry)
-        tiles.delete(key)
-      }
-    }
     sun.target.position.copy(camera.position)
-    sun.position.copy(camera.position).add(offset)
-    const inside = tunnel(s)
-    ambient.intensity = inside ? 0.93 : 1.62
-    scene.fog.density = inside ? 0.009 : 0.0023
+    sun.position.copy(camera.position).add(new T.Vector3(62, 52, -45))
+    const inside = !orbit && tunnel(s)
+    ambient.intensity = inside ? 0.94 : 1.62
+    scene.fog.density = inside ? 0.008 : orbit ? 0.00265 : 0.0019
     scene.fog.color.set(inside ? 0x504747 : 0xffdfc5)
-    // Tell the caller to keep drawing while the surroundings are still arriving.
-    return missing > 0
   }
 }
