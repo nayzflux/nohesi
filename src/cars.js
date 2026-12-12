@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { halo } from './effects.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { mesh, box, flat, label, bake, shade } from './graphics.js'
+import { mesh, box, flat, label, bake, shade, texture } from './graphics.js'
 
 const rubber = 0x14141a
 const carbon = 0x22232b
@@ -214,5 +214,32 @@ export function civilian(color, type) {
     }
     box(indicator, amber, side * 0.98, 0.945, -0.69, 0.13, 0.051, 0.049)
   }
+  const beams = new T.Group()
+  beams.name = 'beams'
+  group.add(beams)
+  for (const side of [-1, 1]) {
+    halo(beams, side * 0.6, 0.6, -2.2, 0xfff1d0, 1.7)
+    halo(beams, side * 0.63, 0.72, 2.2, 0xff2010, 0.85)
+  }
+  pool(beams, 0, -8.5, 5.2, 13, 0xffe9bd, 0.34)
   return group
+}
+
+// Patch of light a car throws on the road ahead.
+const spread = texture(64, 128, ctx => {
+  const g = ctx.createRadialGradient(32, 118, 2, 32, 70, 74)
+  g.addColorStop(0, '#ffffffff')
+  g.addColorStop(0.45, '#ffffff66')
+  g.addColorStop(1, '#ffffff00')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 64, 128)
+})
+export function pool(parent, x, z, width, length, color, opacity) {
+  const material = new T.MeshBasicMaterial({
+    map: spread, color, transparent: true, opacity, depthWrite: false, blending: T.AdditiveBlending,
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6
+  })
+  const patch = mesh(parent, new T.PlaneGeometry(width, length), material, x, 0.06, z)
+  patch.rotation.x = -Math.PI / 2
+  return patch
 }

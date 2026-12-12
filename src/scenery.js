@@ -6,7 +6,8 @@ import { terrain, evict, streets, surface, paths } from './terrain.js'
 import { architecture, landmarks } from './architecture.js'
 import { furniture } from './furniture.js'
 import { batch } from './map-mesh.js'
-import { facade } from './facades.js'
+import { facade, walls } from './facades.js'
+import { heads, state } from './signals.js'
 import { trams } from './tram.js'
 
 let seed = 391
@@ -38,12 +39,46 @@ function asphalt() {
   return new T.MeshLambertMaterial({ map, vertexColors:true, side: T.DoubleSide })
 }
 
+const mixColor = (a, b, t) => a.clone().lerp(b, Math.min(1, Math.max(0, t)))
+const ramp = (a, b, x) => Math.min(1, Math.max(0, (x - a) / (b - a)))
+const tone = hex => new T.Color(hex)
+const palette = {
+  zenithDay: tone(0x1c5fc4), zenithDusk: tone(0x0a2b67), zenithNight: tone(0x02050f),
+  midDay: tone(0x4a93dd), midDusk: tone(0x1862bd), midNight: tone(0x060b1d),
+  lowDay: tone(0xb9d8f2), lowDusk: tone(0xff995e), lowNight: tone(0x0d1428),
+  cloudDay: tone(0xffffff), cloudDusk: tone(0xffa97a), cloudNight: tone(0x1a2238),
+  sunDay: tone(0xfff3df), sunDusk: tone(0xffb070), moon: tone(0x8ea6ff),
+  fogDay: tone(0xcfdfee), fogDusk: tone(0xffdfc5), fogNight: tone(0x0b1020)
+}
+
+// Position of the sun and the colours of the sky for an hour of the day.
+export function daylight(hour) {
+  const turn = (hour - 13) / 24 * Math.PI * 2
+  const height = Math.cos(turn) * 0.78 - 0.1
+  const azimuth = 0.364 + (hour - 17.5) / 24 * Math.PI * 2
+  const flat = Math.sqrt(1 - height * height)
+  const day = ramp(-0.02, 0.32, height)
+  const night = 1 - ramp(-0.24, 0.03, height)
+  const dusk = Math.max(0, 1 - Math.abs(height - 0.06) / 0.3) * (1 - night * 0.6)
+  const blend = (a, b, c) => mixColor(mixColor(palette[a + 'Night'], palette[b + 'Dusk'], 1 - night), palette[c + 'Day'], day * (1 - dusk * 0.75))
+  return {
+    sun: new T.Vector3(Math.sin(azimuth) * flat, height, -Math.cos(azimuth) * flat),
+    height, day, night, dusk,
+    zenith: blend('zenith', 'zenith', 'zenith'), mid: blend('mid', 'mid', 'mid'), low: blend('low', 'low', 'low'),
+    cloud: blend('cloud', 'cloud', 'cloud'), fog: blend('fog', 'fog', 'fog'),
+    light: mixColor(palette.sunDusk, palette.sunDay, ramp(0.1, 0.5, height))
+  }
+}
+
 function sky(scene) {
-  const sun = new T.Vector3(0.35, 0.163, -0.92).normalize()
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
-    uniforms: { sun: { value: sun } },
+    uniforms: {
+      sun: { value: new T.Vector3(0.35, 0.163, -0.92).normalize() },
+      zenith: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() },
+      cloudTint: { value: new T.Color() }, glow: { value: 1 }, night: { value: 0 }
+    },
     vertexShader: `
       varying vec3 direction;
       void main() {
@@ -53,7 +88,8 @@ function sky(scene) {
     `,
     fragmentShader: `
       varying vec3 direction;
-      uniform vec3 sun;
+      uniform vec3 sun, zenith, mid, low, cloudTint;
+      uniform float glow, night;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.54);
       }
@@ -67,15 +103,21 @@ function sky(scene) {
         vec3 d = normalize(direction);
         float h = max(0., d.y);
         float distanceSun = length(d-sun);
-        vec3 c = mix(vec3(1.,.6,.37), vec3(.095,.385,.74), smoothstep(.018,.36,h));
-        c = mix(c,vec3(.039,.167,.404),smoothstep(.46,1.,h));
+        vec3 c = mix(low, mid, smoothstep(.018,.36,h));
+        c = mix(c, zenith, smoothstep(.46,1.,h));
         vec2 uv = d.xz / (h+.04) * vec2(1.7,4.7);
         float cloud = noise(uv)*.57 + noise(uv*2.9)*.26 + noise(uv*7.)*.12 + noise(uv*15.)*.05;
         float density = smoothstep(.49,.69,cloud) * smoothstep(.04,.21,h);
-        c = mix(c, mix(vec3(1.,.66,.48),vec3(1.,.937,.811),cloud),density*.86);
-        c += vec3(1.,.49,.12) * .47 * exp(-distanceSun*4.);
-        c += vec3(1.,.8,.48) * .5 * exp(-distanceSun*14.);
-        c = mix(c, vec3(1.,1.,.84),1.-smoothstep(.033,.035,distanceSun));
+        // Stars and the moon come out as the sun goes below the horizon.
+        vec2 cell = floor(d.xz / (d.y + .35) * 190.);
+        float star = step(.9965, hash(cell)) * smoothstep(.05, .3, d.y) * night * (.6 + .4 * hash(cell + 3.));
+        c += vec3(.9, .95, 1.) * star * (1. - density);
+        float moon = length(d + sun);
+        c += vec3(.75, .82, 1.) * night * (1. - smoothstep(.045, .05, moon) + .25 * exp(-moon * 9.));
+        c = mix(c, mix(cloudTint * .78, cloudTint, cloud), density*.86);
+        c += vec3(1.,.49,.12) * .47 * glow * exp(-distanceSun*4.);
+        c += vec3(1.,.8,.48) * .5 * glow * exp(-distanceSun*14.);
+        c = mix(c, vec3(1.,1.,.84), (1.-smoothstep(.033,.035,distanceSun)) * step(-.02, sun.y));
         gl_FragColor = vec4(c,1.);
         #include <colorspace_fragment>
       }
@@ -106,6 +148,20 @@ export function buildWorld(scene) {
   }
   const loaded = new Map()
   const details = new Map()
+  // Glow of the street lamps and the lit lamp of every traffic light.
+  const sprite = texture(64, 64, ctx => {
+    const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+    g.addColorStop(0, '#ffffffff')
+    g.addColorStop(0.3, '#ffffffaa')
+    g.addColorStop(1, '#ffffff00')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 64, 64)
+  })
+  const lampGlow = new T.PointsMaterial({ map: sprite, color: 0xffd9a0, size: 3.4, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending })
+  const signalGlow = new T.PointsMaterial({ map: sprite, size: 0.62, vertexColors: true, transparent: true, depthWrite: false, fog: false })
+  const lampColours = [[1, 0.1, 0.08], [1, 0.62, 0.05], [0.15, 1, 0.45]]
+  let hour = -1
+  let light = daylight(17.5)
   const skyline = batch()
   const transit = trams(scene)
   landmarks(skyline)
@@ -130,7 +186,7 @@ export function buildWorld(scene) {
     for (const obj of group.children) {
       if(obj.isInstancedMesh) obj.dispose()
       else obj.geometry.dispose()
-      if(obj.material.userData.local) {
+      if(obj.material.userData?.local) {
         obj.material.map.dispose()
         obj.material.dispose()
       }
@@ -149,6 +205,19 @@ export function buildWorld(scene) {
       architecture(t,b,materials)
     }
     const group=b.finish()
+    if (b.lamps) {
+      const glow = new T.Points(new T.BufferGeometry(), lampGlow)
+      glow.geometry.setAttribute('position', new T.Float32BufferAttribute(b.lamps, 3))
+      group.add(glow)
+    }
+    if (b.signals) {
+      const lamps = new T.Points(new T.BufferGeometry(), signalGlow)
+      lamps.geometry.setAttribute('position', new T.Float32BufferAttribute(b.signals, 3))
+      lamps.geometry.setAttribute('color', new T.Float32BufferAttribute(new Float32Array(b.signals.length), 3))
+      lamps.userData.keys = b.signalKeys
+      group.add(lamps)
+      group.userData.signals = lamps
+    }
     group.userData.x=t.x0+120
     group.userData.z=t.z0+120
     scene.add(group)
@@ -156,7 +225,9 @@ export function buildWorld(scene) {
     target.set(t.key,group)
   }
   let lastX=Infinity,lastZ=Infinity
-  return (camera,s,time,orbit) => {
+  let queue=[]
+  let first=true
+  return (camera,s,time,orbit,clock=17.5) => {
     const {x,z}=camera.position
     if(Math.hypot(x-lastX,z-lastZ)>12) {
       lastX=x
@@ -169,24 +240,75 @@ export function buildWorld(scene) {
         if(dist>limit+155)discard(map,key)
       }
       evict(x,z)
+      queue=[]
       for(let i=-3;i<=3;i++) for(let j=-3;j<=3;j++) {
         const u=(Math.floor(x/size)+i+.5)*size,v=(Math.floor(z/size)+j+.5)*size
         const dist=Math.hypot(u-x,v-z)
         if(dist>625)continue
         const t=terrain(u,v)
         if(!t)continue
-        if(!loaded.has(t.key))load(t,false)
-        if(dist<350 && !details.has(t.key))load(t,true)
+        if(!loaded.has(t.key))queue.push({t,detail:false,dist})
+        if(dist<350 && !details.has(t.key))queue.push({t,detail:true,dist:dist+80})
       }
-      for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
+      queue.sort((a,b)=>b.dist-a.dist)
+    }
+    // Building a tile costs a few milliseconds: one per frame keeps the drive smooth.
+    // The very first frame fills the whole neighbourhood before the game appears.
+    for(let budget=first?Infinity:1;budget>0&&queue.length;budget--){
+      const {t,detail}=queue.pop()
+      if(!(detail?details:loaded).has(t.key))load(t,detail)
+    }
+    first=false
+    for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
+
+    // Day and night.
+    if (Math.abs(clock - hour) > 0.004) {
+      hour = clock
+      light = daylight(clock)
+      const u = dome.material.uniforms
+      u.sun.value.copy(light.sun)
+      u.zenith.value.copy(light.zenith)
+      u.mid.value.copy(light.mid)
+      u.low.value.copy(light.low)
+      u.cloudTint.value.copy(light.cloud)
+      u.glow.value = light.day * 0.4 + light.dusk
+      u.night.value = light.night
+      const moon = light.height < -0.04
+      sun.color.copy(moon ? palette.moon : light.light)
+      sun.intensity = moon ? 0.32 * light.night : 2.6 * ramp(-0.04, 0.22, light.height)
+      ambient.color.set(0xfff5ff).lerp(tone(0x7f93d6), light.night)
+      ambient.groundColor.set(0xc3acbd).lerp(tone(0x39375a), light.night)
+      lampGlow.opacity = ramp(0.25, 0.75, light.night + light.dusk * 0.45) * 0.7
+      for (const wall of walls) wall.emissiveIntensity = ramp(0.2, 0.8, light.night + light.dusk * 0.3) * 0.95
+      scene.environmentIntensity = 0.12 + 0.3 * light.day
+    }
+    // Traffic lights: only the lamp of the current phase is lit.
+    for (const group of details.values()) {
+      const lamps = group.userData.signals
+      if (!lamps || !group.visible) continue
+      const colour = lamps.geometry.attributes.color
+      lamps.userData.keys.forEach((key, n) => {
+        const rule = heads.get(key)
+        const on = rule ? state(rule, time) : time % 1.2 < 0.6 ? 1 : -1
+        for (let i = 0; i < 3; i++) {
+          const k = i === on ? 1 : 0.02
+          colour.setXYZ(n * 3 + i, lampColours[i][0] * k, lampColours[i][1] * k, lampColours[i][2] * k)
+        }
+      })
+      colour.needsUpdate = true
     }
     transit(camera,time)
     dome.position.copy(camera.position)
     sun.target.position.copy(camera.position)
-    sun.position.copy(camera.position).add(new T.Vector3(62, 52, -45))
+    // The shadow light follows the sun by day and the moon by night.
+    const above = light.height < -0.04 ? light.sun.clone().negate() : light.sun.clone()
+    above.y = Math.max(above.y, 0.18)
+    sun.position.copy(camera.position).addScaledVector(above.normalize(), 95)
     const inside = !orbit && tunnel(s)
-    ambient.intensity = inside ? 0.94 : 1.62
+    ambient.intensity = inside ? 0.94 : 0.5 + 1.12 * (1 - light.night) - 0.2 * light.dusk
     scene.fog.density = inside ? 0.008 : orbit ? 0.00265 : 0.0019
-    scene.fog.color.set(inside ? 0x504747 : 0xffdfc5)
+    if (inside) scene.fog.color.set(0x504747)
+    else scene.fog.color.copy(light.fog)
+    return light
   }
 }

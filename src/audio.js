@@ -18,6 +18,8 @@ export function engine() {
   let echo
   let noise
   let lastImpact
+  let lastHonk = 0
+  let klaxon
   let lastGear = 1
   let wasRewinding = false
   let ready = false
@@ -96,6 +98,51 @@ export function engine() {
     if (frequency) track.filter.frequency.setTargetAtTime(frequency, time, 0.04)
   }
 
+  // Two-tone horn of a civilian car, placed left or right of the driver.
+  function honk(level, pitch, pan, long) {
+    const time = context.currentTime
+    const length = long ? 0.8 : 0.26
+    const gain = context.createGain()
+    const stereo = context.createStereoPanner()
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.frequency.value = 2100
+    stereo.pan.value = pan
+    gain.gain.setValueAtTime(0, time)
+    gain.gain.linearRampToValueAtTime(level, time + 0.02)
+    gain.gain.setValueAtTime(level, time + length)
+    gain.gain.linearRampToValueAtTime(0, time + length + 0.08)
+    for (const note of [415, 523]) {
+      const tone = context.createOscillator()
+      tone.type = 'sawtooth'
+      tone.frequency.value = note * pitch
+      tone.connect(filter)
+      tone.start(time)
+      tone.stop(time + length + 0.12)
+    }
+    filter.connect(gain).connect(stereo).connect(master)
+  }
+
+  // The player's own horn sounds for as long as the key is held.
+  function sound(on) {
+    if (!klaxon) {
+      klaxon = context.createGain()
+      klaxon.gain.value = 0
+      const filter = context.createBiquadFilter()
+      filter.type = 'lowpass'
+      filter.frequency.value = 2600
+      for (const note of [392, 494]) {
+        const tone = context.createOscillator()
+        tone.type = 'sawtooth'
+        tone.frequency.value = note
+        tone.connect(filter)
+        tone.start()
+      }
+      filter.connect(klaxon).connect(master)
+    }
+    klaxon.gain.setTargetAtTime(on ? 0.3 : 0, context.currentTime, 0.015)
+  }
+
   function play(name, level, pitch, pan = 0, wait = 0) {
     if (!clips[name]) return
     const source = context.createBufferSource()
@@ -112,6 +159,15 @@ export function engine() {
   function update(game, volume, rewinding) {
     if (!ready) return
     const { car, impact, location } = game
+    if (game.horn || klaxon) sound(game.horn && !rewinding && volume > 0)
+    lastHonk = Math.min(lastHonk, game.elapsed)
+    for (const h of game.honks || []) {
+      if (h.time <= lastHonk || game.elapsed - h.time > 0.4 || rewinding) continue
+      lastHonk = h.time
+      const dx = h.x - car.x, dz = h.z - car.z
+      const side = dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw)
+      honk(0.55 / (1 + Math.hypot(dx, dz) / 16), h.pitch, clamp(side / 10, -1, 1), h.long)
+    }
     const speed = unit(Math.hypot(car.speed, car.lateral) / 80)
     const time = context.currentTime
     const rpm = car.rpm

@@ -4,6 +4,7 @@ import { nearest } from './road.js'
 
 // Each design has four different bays and four storeys. Runtime UVs fit
 // integer numbers of these modules to the measured extent of each wall.
+export const walls=[]
 export function facade(kind,variant=0) {
   const map=texture(512,512,ctx=>{
     const rect=(color,x,y,w,h)=>{ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
@@ -64,8 +65,27 @@ export function facade(kind,variant=0) {
     }
   })
   map.wrapS=map.wrapT=T.RepeatWrapping
-  const mat=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,flatShading:true})
+  // Same grid at night: a share of the panes is lit from inside.
+  const lit=texture(512,512,ctx=>{
+    ctx.fillStyle='#000'
+    ctx.fillRect(0,0,512,512)
+    for(let i=0;i<16;i++){
+      const y=Math.floor(i/4)*128,x=i%4*128
+      const on=(i*7+variant*5+(kind==='glass'?3:0))%5
+      if(on>1)continue
+      ctx.fillStyle=kind==='glass'?(on?'#9fb6c4':'#ffe9b8'):kind==='church'||kind==='hall'?'#ffb45e':on?'#ffc978':'#ffe2a6'
+      if(kind==='glass')ctx.fillRect(x+4,y+3,120,112)
+      else if(kind==='church'||kind==='hall')ctx.fillRect(x+34,y+36,60,68)
+      else{
+        const half=[31,26,34,29][variant]
+        ctx.fillRect(x+64-half,y+22,half*2,87)
+      }
+    }
+  })
+  lit.wrapS=lit.wrapT=T.RepeatWrapping
+  const mat=new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,flatShading:true,emissive:0xffffff,emissiveMap:lit,emissiveIntensity:0})
   mat.userData.wall=true
+  walls.push(mat)
   return mat
 }
 

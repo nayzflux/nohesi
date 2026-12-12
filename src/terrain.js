@@ -1,5 +1,4 @@
-import tiles from './map/tiles.js'
-import { unpack, tileId, size } from './lyon.js'
+import { raw, hasTile, release, tileId, size } from './lyon.js'
 import { nearest,roadTiles } from './road.js'
 import { polygon } from './map-mesh.js'
 import * as T from 'three'
@@ -34,8 +33,8 @@ const cache=new Map()
 export function terrain(x,z) {
   const key=tileId(x,z)
   if (cache.has(key)) return cache.get(key)
-  if (!tiles[key]) return
-  const [step,delta,areas,buildings,paths,points]=unpack(tiles[key])
+  if (!hasTile(key)) return
+  const [step,delta,areas,buildings,paths,points]=raw(key)
   const n=size/step+1
   const x0=Math.floor(x/size)*size,z0=Math.floor(z/size)*size
   let sum=0
@@ -45,7 +44,10 @@ export function terrain(x,z) {
   return tile
 }
 export function evict(x,z) {
-  for (const [k,t] of cache) if (Math.hypot(t.x0+120-x,t.z0+120-z)>1100) cache.delete(k)
+  for (const [k,t] of cache) if (Math.hypot(t.x0+120-x,t.z0+120-z)>1100) {
+    cache.delete(k)
+    release(k)
+  }
 }
 export function ground(x,z) {
   const tile=terrain(x,z)

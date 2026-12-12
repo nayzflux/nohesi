@@ -34,6 +34,7 @@ export function furniture(tile,batch) {
     prop(x-dx*.79,y+h,z-dz*.79,1.72,.1,.12,silver,yaw)
     prop(x-1.6*dx,y+h,z-1.6*dz,.91,.2,.39,metal,yaw)
     prop(x-1.6*dx,y+h-.115,z-1.6*dz,.72,.07,.29,0xffedb0,yaw)
+    ;(batch.lamps??=[]).push(x-1.6*dx,y+h-.2,z-1.6*dz)
   }
   for(const q of roadTiles.get(tile.key)||[]) {
     if(!q.fast||q.tunnel)continue
@@ -132,9 +133,11 @@ export function furniture(tile,batch) {
       add(0,1.55,0,.105,3.3,.105,metal,'drum')
       add(0,2.87,0,.41,1.07,.3,0x202734)
       for(let i=0;i<3;i++) {
-        add(0,3.22-i*.34,-.16,.245,.245,.1,[0x69232a,0x874c22,0x3aff82][i],'dome')
+        add(0,3.22-i*.34,-.16,.245,.245,.1,[0x3b1719,0x3d2a14,0x143a22][i],'dome')
         add(0,3.37-i*.34,-.19,.33,.045,.23,metal)
+        ;(batch.signals??=[]).push(x-Math.sin(yaw)*.24,y+3.22-i*.34,z+Math.cos(yaw)*.24)
       }
+      ;(batch.signalKeys??=[]).push(X+','+Z)
     } else {
       add(0,1.15,0,.08,2.38,.08,silver,'drum')
       if(kind==='stop')add(0,2.25,.04,.69,.66,.08,white)

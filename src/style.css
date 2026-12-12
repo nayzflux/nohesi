@@ -326,3 +326,30 @@ dialog.wide {
     font-size: 13px;
   }
 }
+
+#guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #101621cc;
+  font-size: clamp(12px, 1vw, 17px);
+  white-space: nowrap;
+}
+#guide[hidden] { display: none }
+#turn { color: var(--acid); font-size: 1.7em; line-height: 1 }
+#mapActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+#mapActions span { flex: 1 1 240px; font-size: 14px }
+#mapActions button { width: auto; padding: 7px 14px; margin: 0 }
+#mapActions button:disabled { opacity: .45; cursor: default }
+#overview { cursor: crosshair }
+.inside #guide { display: none }

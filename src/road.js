@@ -128,6 +128,34 @@ function buildNetwork() {
 }
 buildNetwork()
 
+// Junction index: every vertex shared by two routes, or met twice by one.
+// "end" is -1 at the start of a route, 1 at its end and 0 along the way.
+export const junctions = new Map()
+{
+  const code = p => (Math.round(p.x * 10) + 100000) * 262144 + Math.round(p.z * 10) + 100000
+  const seen = new Map()
+  for (const route of network) {
+    route.segments.forEach((q, i) => {
+      seen.set(code(q.a), (seen.get(code(q.a)) || 0) + 1)
+      if (i === route.segments.length - 1 && !route.loop) seen.set(code(q.b), (seen.get(code(q.b)) || 0) + 1)
+    })
+  }
+  for (const route of network) {
+    route.segments.forEach((q, i) => {
+      const first = i === 0 && !route.loop
+      if (seen.get(code(q.a)) > 1) insert(junctions, code(q.a), { id: route.id, s: q.s, end: first ? -1 : 0, y: q.a.y, x: q.a.x, z: q.a.z })
+      if (i === route.segments.length - 1 && !route.loop && seen.get(code(q.b)) > 1) {
+        insert(junctions, code(q.b), { id: route.id, s: route.end, end: 1, y: q.b.y, x: q.b.x, z: q.b.z })
+      }
+    })
+  }
+  for (const route of network) {
+    route.nodes = []
+    for (const q of route.segments) if (junctions.has(code(q.a))) route.nodes.push({ s: q.s, key: code(q.a) })
+    if (!route.loop && junctions.has(code(route.segments.at(-1).b))) route.nodes.push({ s: route.end, key: code(route.segments.at(-1).b) })
+  }
+}
+
 export const length = network[0].size
 export const totalLength = network.reduce((sum,r) => sum+r.size,0)
 export const axis = s => network[Math.round(s/stride)] ?? network[0]
@@ -216,6 +244,8 @@ export function crossing(x,z,s,margin=0) {
 }
 
 export const destinations = [
+  // The car park at the end of the square, facing back towards the city.
+  ['Jardin des Curiosités',-1017,301,/Abbé Larue/,true],
   ['Perrache',-680,1756,/M7/], ['Place Bellecour',-170,-96,/Bellecour/],
   ['Quai du Rhône',-138,804,/Gailleton/], ['Cours Gambetta',644,238,/Gambetta/],
   ['Avenue Jean Jaurès',828,942,/Jaurès/], ['Rue Garibaldi',1328,-1140,/Garibaldi/],
@@ -227,7 +257,7 @@ export const destinations = [
   ['Croix-Rousse',-325,-2260,/Croix-Rousse/], ['Vieux Lyon',-514,-174,/Romain Rolland|Adolphe Max|Saône/],
   ['Terreaux · Opéra',140,-1140,/Puits Gaillot|Joseph Serlin|République/],
   ['Tunnel de Fourvière',-1600,12,/Tunnel de Fourvière/]
-].map(([label,x,z,re]) => {
+].map(([label,x,z,re,reverse=false]) => {
   const point=nearest(x,z,-1,240,-1,undefined,q=>re.test(q.name)&&!q.private) ?? nearest(x,z)
-  return {label,s:point.s}
+  return {label,s:point.s,reverse}
 })

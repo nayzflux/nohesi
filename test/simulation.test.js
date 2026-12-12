@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp } from '../src/physics.js'
 import { createGame, advance, award, endCombo, recover } from '../src/game.js'
-import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, segmentAt } from '../src/road.js'
+import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt } from '../src/road.js'
+import { guide, follow } from '../src/gps.js'
+import { scan, controls, state, cycle } from '../src/signals.js'
 import { positions } from '../scripts/tcl.mjs'
 import { collide } from '../src/collisions.js'
 import { flashback, duration } from '../src/flashback.js'
@@ -331,4 +333,151 @@ test('SIRI rejects stale and out-of-map positions and omits metro trains', () =>
   const VehicleActivity=[sample('T1'),sample('B'),sample('T3',190000),sample('C3',0,4.42)]
   const {vehicles}=positions({Siri:{ServiceDelivery:{VehicleMonitoringDelivery:{VehicleActivity}}}})
   assert.deepEqual(vehicles,[{id:'17',line:'T1',x:0,z:0,bearing:0,tram:true}])
+})
+
+test('A slide is caught with the driving aids and spins without any help', () => {
+  const slide = assists => {
+    const car = createCar()
+    run(car, 4, fullThrottle)
+    Object.assign(car, { yawRate: 1.5, lateral: -7 })
+    const heading = car.yaw
+    run(car, 4, { gas: 0, brake: 0, steer: 0 }, assists)
+    return { turned: Math.abs(car.yaw - heading), drift: Math.abs(Math.atan2(car.lateral, car.speed)), speed: car.speed }
+  }
+  for (const assists of [aids, { abs: true, tc: false }]) {
+    const caught = slide(assists)
+    assert.ok(caught.turned < 0.5 && caught.drift < 0.03 && caught.speed > 20)
+  }
+  assert.ok(slide({ abs: true, tc: false, catch: false }).turned > 2)
+})
+
+test('Road input reaches the suspension: crests unload it, kerbs shake it', () => {
+  const flat = createCar(), crest = createCar(), kerb = createCar()
+  for (const car of [flat, crest, kerb]) run(car, 2, fullThrottle)
+  crest.heave = -6
+  kerb.rumble = 1
+  for (const car of [flat, crest, kerb]) run(car, 0.25, fullThrottle)
+  assert.ok(crest.wheels[0].load < flat.wheels[0].load * 0.8)
+  const spread = car => Math.abs(car.wheels[0].travel - car.wheels[1].travel)
+  let rough = 0, smooth = 0
+  for (let i = 0; i < 120; i++) {
+    drive(kerb, fullThrottle, aids)
+    drive(flat, fullThrottle, aids)
+    rough = Math.max(rough, spread(kerb))
+    smooth = Math.max(smooth, spread(flat))
+  }
+  assert.ok(rough > smooth * 2)
+})
+
+test('The GPS finds a continuous route and announces its turns', () => {
+  const from = destinations.find(d => d.label === 'Place Bellecour').s
+  const to = destinations.find(d => d.label === 'Part-Dieu').s
+  const route = guide(from, 1, to, 'Part-Dieu')
+  const start = road(from), end = road(to)
+  const straight = Math.hypot(end.x - start.x, end.z - start.z)
+  assert.ok(route.total > straight && route.total < straight * 3)
+  for (let i = 1; i < route.points.length; i++) {
+    assert.ok(Math.hypot(route.points[i].x - route.points[i - 1].x, route.points[i].z - route.points[i - 1].z) < 12)
+  }
+  assert.ok(route.turns.length > 1 && route.turns.every(t => t.name))
+  const nav = follow(route, start.x, start.z)
+  assert.ok(Math.abs(nav.remaining - route.total) < 20 && !nav.lost && !nav.arrived)
+  const last = route.points.at(-1)
+  route.index = route.points.length - 3
+  assert.ok(follow(route, last.x, last.z).arrived)
+  assert.ok(follow(route, last.x + 400, last.z).lost)
+})
+
+test('Traffic lights alternate, and a civilian waits at red then leaves on green', () => {
+  const spot = road(destinations.find(d => d.label === 'Cours Gambetta').s)
+  scan(spot.x, spot.z)
+  let found
+  for (const [id, rules] of controls) {
+    const rule = rules.find(r => r.kind === 'traffic_signals' && r.dir > 0 && r.s - network[id].start > 70)
+    if (rule) found = rule
+  }
+  assert.ok(found)
+  const colours = new Set()
+  for (let t = 0; t < cycle; t += 0.5) colours.add(state(found, t))
+  assert.deepEqual([...colours].sort(), [0, 1, 2])
+  const opposite = { ...found, group: 1 - found.group }
+  for (let t = 0; t < cycle; t += 0.5) assert.ok(state(found, t) === 2 || state(opposite, t) === 2)
+  // Start the clock at the beginning of red for this approach.
+  let red = 0
+  while (!(state(found, red) === 2 && state(found, red - 0.5) !== 2)) red += 0.5
+  const game = createGame(0, { ...aids, density: 0 }, destinations.find(d => d.label === 'Périphérique Est').s)
+  game.elapsed = red
+  const t = { ...createGame(0, aids).traffic[0], s: found.s - 45, lane: 0, direction: 1, speed: 11, wait: 99 }
+  t.offset = laneOffset(t.s, 0, 1)
+  game.traffic = [t]
+  for (let i = 0; i < 60 * 9; i++) advance(game, { gas: 0, brake: 0, steer: 0 }, 1 / 60)
+  assert.ok(t.speed < 0.3 && t.s < found.s - found.hold + 1.5 && t.s > found.s - found.hold - 12)
+  for (let i = 0; i < 60 * 22; i++) advance(game, { gas: 0, brake: 0, steer: 0 }, 1 / 60)
+  assert.ok(t.speed > 3 || t.leaving || axis(t.s).id !== axis(found.s).id)
+})
+
+test('A flash of the headlights makes the car ahead move over', () => {
+  const start = destinations.find(d => d.label === 'Périphérique Est').s
+  const game = createGame(0, { ...aids, density: 0 }, start)
+  assert.ok(laneCount(start) > 1)
+  const t = { ...createGame(0, aids).traffic[0], s: wrap(start + 30), lane: 1, direction: 1, speed: 20, wait: 99 }
+  t.offset = laneOffset(t.s, 1, 1)
+  game.traffic = [t]
+  Object.assign(game.car, road(start, laneOffset(start, 1, 1)), { speed: 22 })
+  game.location = locate(game.car, start)
+  const before = t.offset
+  advance(game, { gas: 0.3, brake: 0, steer: 0, flash: true }, 1 / 60)
+  assert.ok(t.yield > 0, 'the car ahead was asked to move over')
+  assert.ok(game.elapsed - game.flashTime < 0.02)
+  for (let i = 0; i < 60 * 4; i++) advance(game, { gas: 0.3, brake: 0, steer: 0 }, 1 / 60)
+  assert.notEqual(t.lane, 1)
+  assert.ok(Math.abs(t.offset - before) > 1.5)
+})
+
+test('Dangerous driving is answered with the horn, once at a time', () => {
+  const game = createGame(0, { ...aids, density: 0 })
+  const t = { ...createGame(0, aids).traffic[0], s: wrap(game.location.s + 9), lane: 1, speed: 16, wait: 99 }
+  t.offset = game.location.offset
+  game.traffic = [t]
+  game.car.speed = 4
+  // The player sits a few metres in front of a faster civilian: it brakes and honks.
+  t.s = wrap(game.location.s - 9)
+  advance(game, { gas: 0, brake: 0, steer: 0 }, 0.2)
+  assert.equal(game.honks.length, 1)
+  assert.ok(game.honks[0].long && t.speed < 16)
+  advance(game, { gas: 0, brake: 0, steer: 0 }, 1)
+  assert.equal(game.honks.length, 1)
+})
+
+test('Traffic density follows the setting and civilians keep clear of each other', () => {
+  const start = destinations.find(d => d.label === 'Cours Gambetta').s
+  const count = density => createGame(0, { ...aids, density }, start).traffic.length
+  assert.equal(count(0), 0)
+  assert.ok(count(0.5) < count(1) && count(1) < count(2))
+  const game = createGame(0, aids, start)
+  game.streaming = true
+  let close = 0, samples = 0, turns = 0
+  for (let i = 0; i < 60 * 60; i++) {
+    advance(game, { gas: 0, brake: 0, steer: 0 }, 1 / 60)
+    for (const t of game.traffic) if (t.blend > 0.99) turns++
+    if (i % 10) continue
+    const poses = game.traffic.map(t => road(t.s, t.offset))
+    for (let a = 0; a < poses.length; a++) {
+      for (let b = a + 1; b < poses.length; b++) {
+        samples++
+        if (Math.abs(poses[a].y - poses[b].y) < 2 && Math.hypot(poses[a].x - poses[b].x, poses[a].z - poses[b].z) < 1.6) close++
+      }
+    }
+  }
+  assert.ok(turns > 10, 'civilians continue through junctions')
+  assert.ok(close / samples < 2e-5, close + ' overlaps in ' + samples + ' pairs')
+})
+
+test('The default departure is the car park of the Jardin des Curiosités, facing the city', () => {
+  const spot = destinations[0]
+  assert.equal(spot.label, 'Jardin des Curiosités')
+  assert.equal(zone(spot.s), 'Place Abbé Larue')
+  const game = createGame(0, aids, spot.s, spot.reverse)
+  assert.ok(Math.cos(game.car.yaw - road(spot.s).yaw) < 0)
+  assert.equal(collide(game), null)
 })

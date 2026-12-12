@@ -1,4 +1,5 @@
 import { unzlibSync, strFromU8 } from 'fflate'
+import tiles from './map/tiles.js'
 
 // The offline build embeds compressed strings. Decode scenery only near the car.
 export function unpack(encoded) {
@@ -10,3 +11,16 @@ export function unpack(encoded) {
 
 export const size = 240
 export const tileId = (x, z) => Math.floor(x / size) * 1000 + Math.floor(z / size)
+
+// Decoded tiles are shared by the scenery and the traffic rules.
+const decoded = new Map()
+export const hasTile = key => key in tiles
+export function raw(key) {
+  let tile = decoded.get(key)
+  if (!tile && tiles[key]) {
+    tile = unpack(tiles[key])
+    decoded.set(key, tile)
+  }
+  return tile
+}
+export const release = key => decoded.delete(key)
