@@ -28,7 +28,7 @@ function wheel(front, side) {
 
 export function createCar() {
   return {
-    x: 0, z: 0, yaw: 0,
+    x: 0, y: 0, z: 0, yaw: 0, grade: 0,
     speed: 0, lateral: 0, yawRate: 0,
     ax: 0, ay: 0, steer: 0, steerVelocity: 0, rpm: 950,
     gear: 1, shiftTime: 0, reverseTime: 0,
@@ -99,7 +99,8 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     power -= (1 - car.throttle) * (190 + car.rpm * 0.067) * Math.min(1, car.speed / 4)
   }
 
-  let longitudinal = -0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
+  // Aerodynamic drag, rolling resistance and the pull of gravity on a slope.
+  let longitudinal = -0.59 * car.speed * velocity - 192 * Math.tanh(car.speed) - mass * gravity * car.grade
   let lateral = 0
   let torque = 0
   car.tcActive = false

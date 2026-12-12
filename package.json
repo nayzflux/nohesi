@@ -10,12 +10,13 @@
     "test:browser": "node scripts/browser-test.mjs"
   },
   "dependencies": {
-    "three": "0.180.0",
+    "@fontsource/barlow": "5.2.6",
     "@fontsource/barlow-condensed": "5.2.6",
-    "@fontsource/barlow": "5.2.6"
+    "fflate": "^0.8.2",
+    "three": "0.180.0"
   },
   "devDependencies": {
-    "vite": "^7.2.2",
-    "playwright-core": "^1.56.1"
+    "playwright-core": "^1.56.1",
+    "vite": "^7.2.2"
   }
 }

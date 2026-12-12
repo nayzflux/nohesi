@@ -101,7 +101,7 @@ function trafficBody(t, origin) {
   const pose = road(t.s, t.offset)
   const dx = pose.x - origin.x
   const dz = pose.z - origin.z
-  if (dx * dx + dz * dz > 65 ** 2) return null
+  if (dx * dx + dz * dz > 65 ** 2 || Math.abs(pose.y - origin.y) > 3) return null
   const x = dx * Math.cos(origin.yaw) + dz * Math.sin(origin.yaw)
   const z = dx * Math.sin(origin.yaw) - dz * Math.cos(origin.yaw)
   const turn = pose.yaw - origin.yaw

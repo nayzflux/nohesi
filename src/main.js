@@ -5,6 +5,7 @@ import { createView } from './view.js'
 import { engine } from './audio.js'
 import { updateHud } from './hud.js'
 import { flashback, duration } from './flashback.js'
+import { destinations } from './road.js'
 
 const get = id => document.getElementById(id)
 const menu = get('menu')
@@ -27,8 +28,8 @@ function save() {
 }
 
 const audio = engine()
-let departure = 0
-let game = createGame(settings.best, settings)
+let departure = destinations.find(d => d.label === 'Berges du Rhône').s
+let game = createGame(settings.best, settings, departure)
 game.streaming = true
 const timeline = flashback()
 timeline.reset(game)
@@ -169,9 +170,9 @@ function frame(now) {
     const cockpit = settings.camera === 3
     document.body.classList.toggle('inside', cockpit)
     updateHud(game, started)
-    view.render(game, settings.camera, dt, rewinding)
+    // The view asks for more frames while map tiles are still being built.
+    dirty = view.render(game, settings.camera, dt, rewinding)
     get('loading').style.display = 'none'
-    dirty = false
   }
   requestAnimationFrame(frame)
 }
