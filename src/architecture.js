@@ -6,7 +6,8 @@ import { ground, landHeight, walkHeight } from './terrain.js'
 import { reserve } from './clearance.js'
 import { polygon } from './map-mesh.js'
 import { nearest } from './road.js'
-import { wallLayout, clad, trim, photographs } from './facades.js'
+import { wallLayout, clad, trim, probe, surveyable, footprintKey, ledger, dress, frontage } from './facades.js'
+import { surveyOf } from './survey.js'
 
 const stone=[0xfff6e8,0xebb589,0xffddb4,0xecc697,0xf2c8a9,0xffe6c6,0xe6d7c3]
 const tiles=[0xa9624d,0xc37851,0xa45640,0xb16c50,0x97594b]
@@ -66,6 +67,9 @@ export function architecture(tile,batch,materials,far=false) {
     tile.fronts = []
     batch = reserve(batch,{margin:.18,bottom:-.38,top:4.15})
   }
+  // Facades read from the survey of the real buildings, where there is one.
+  const survey = far ? null : surveyOf(tile)
+  const sheet = far ? null : ledger()
   for(const {id,key,coords,idx,tower} of detailed) {
     if(key!==tile.key||far&&!tower&&![16,27,45,311].includes(id))continue
     const sacred=[6,13,16,55,56,57,58,297].includes(id)
@@ -98,7 +102,6 @@ export function architecture(tile,batch,materials,far=false) {
   // All triangles in a plane share the same UV origin, including cut-out walls.
   const buildings = cityModels(tile)
   for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
-    const photos = !far && photographs[tile.key]?.[id]
     let x=0,z=0,base=Infinity,top=-Infinity
     const points=[]
     for(let i=0;i<xyz.length;i+=3) {
@@ -118,14 +121,26 @@ export function architecture(tile,batch,materials,far=false) {
     const seed=hash(x,z)
     const finish = finishFor(x, z, seed, modern, materials)
     const layout=far||bridge?null:wallLayout(points,indices)
+    if (layout) probe.model?.(tile, id, layout, points, indices, special)
+    let surveyed = null
     if (layout && !special) {
-      for (const wall of layout.groups.values()) {
+      const groups = [...layout.groups.values()]
+      const measured = groups.filter(surveyable)
+      surveyed = survey.model(id, measured.length)
+      measured.forEach((wall, k) => {
+        wall.record = surveyed?.wall(k)
+        if (wall.record) {
+          const mid = (wall.left + wall.right) / 2
+          wall.street = Math.max(wall.base, ground(mid * wall.dx - wall.plane * wall.dz, mid * wall.dz + wall.plane * wall.dx))
+        }
+      })
+      for (const wall of groups) {
         if (wall.triangles) registerFronts(tile.fronts, wall)
-        trim(batch, wall, seed, modern, finish.material)
+        trim(batch, wall, seed, modern, finish.material, wall.record)
       }
     }
     const facade = finish.tint
-    const roof=modern?0x8795a1:tiles[seed%tiles.length]
+    const roof=surveyed?.roof ?? (modern?0x8795a1:tiles[seed%tiles.length])
     for(let i=0;i<indices.length;i+=3) {
       const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
       const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2]
@@ -144,9 +159,15 @@ export function architecture(tile,batch,materials,far=false) {
         if(special==='pencil'&&a[1]>295) color=0x9ba6ac
         batch.face(a,b,c,null,color)
       } else {
+        const group=layout.faces[i/3]
+        if (group.record) {
+          dress(batch, sheet, [a, b, c], group, group.record, group.street,
+            group.record.ground >= 2 && frontage(group))
+          continue
+        }
         const glassWall=modern || special==='pencil'&&a[1]>210
         const color=special==='pencil'?0xc38261:facade
-        clad(batch,a,b,c,layout.faces[i/3],color,glassWall && !modern ? business : finish.material,glassWall, seed, false, photos?.[i])
+        clad(batch,a,b,c,group,color,glassWall && !modern ? business : finish.material,glassWall, seed, false)
       }
     }
   }
@@ -167,27 +188,38 @@ export function architecture(tile,batch,materials,far=false) {
     const top=datum+Math.max(h,clearance/10+.9)
     const eave=top-(pitched?Math.min(2,(top-base)*.2):0)
     const tint = finish.tint
-    const roof=style?0x889299:tiles[seed%5]
+    const edges=rings.reduce((sum,ring)=>sum+ring.length/2,0)
+    const surveyed=far||name?null:survey.footprint(footprintKey(rings),edges)
+    const roof=surveyed?.roof ?? (style?0x889299:tiles[seed%5])
+    let edge=0
     // Preserve interior courtyards. On small gabled blocks, use a pitched cap.
     const cap=pitched && rings.length===1 && outline.length===8
+    if (!far) probe.footprint?.(tile, rings, { base, eave, top, clearance, style, pitched, name })
     for(const ring of rings)for(let i=0;i<ring.length;i+=2){
       const j=(i+2)%ring.length
       const ax=ring[i]/10,az=ring[i+1]/10,bx=ring[j]/10,bz=ring[j+1]/10
       const len=Math.hypot(ax-bx,az-bz)
       const A=[ax,eave,az],B=[bx,eave,bz]
       const bottom=clearance?base:Math.min(base,landHeight(ax,az),landHeight(bx,bz))-.55
-      const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
-      const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
-      const v=(bottom-base)/(eave-base)*floors/4
-      batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
-        [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
+      const record=surveyed?.wall(edge++)
+      const dx = (bx - ax) / (len || 1)
+      const dz = (bz - az) / (len || 1)
+      const left = ax * dx + az * dz
+      const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz }
+      if (record && len >= 2) {
+        const street = clearance ? base : Math.max(base, ground((ax + bx) / 2, (az + bz) / 2))
+        dress(batch, sheet, [[ax,bottom,az],[bx,bottom,bz],B,A], wall, record, street,
+          record.ground >= 2 && !clearance && frontage(wall))
+      } else {
+        const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
+        const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
+        const v=(bottom-base)/(eave-base)*floors/4
+        batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
+          [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
+      }
       if (!far && len >= 2.6 && !clearance) {
-        const dx = (bx - ax) / len
-        const dz = (bz - az) / len
-        const left = ax * dx + az * dz
-        const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz }
         if (ring === outline) registerFronts(tile.fronts, wall)
-        trim(batch, wall, seed, style, finish.material)
+        trim(batch, wall, seed, style, finish.material, record)
       }
       if(cap){
         batch.face(A,B,[(ring[0]+ring[4])/20,top,(ring[1]+ring[5])/20],null,roof)
@@ -206,6 +238,7 @@ export function architecture(tile,batch,materials,far=false) {
       }
     }
   }
+  sheet?.finish()
 }
 
 export function landmarks({prop}) {
