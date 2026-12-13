@@ -76,12 +76,13 @@ export function scan(x, z, radius = 460) {
 }
 
 // Next rule ahead of a vehicle on its route, within a distance.
-export function ahead(s, direction, reach) {
+export function ahead(s, direction, reach, broken) {
   const list = controls.get(axis(s).id)
   if (!list) return null
   let best = null
   for (const rule of list) {
     if (rule.dir !== direction) continue
+    if (rule.kind === 'traffic_signals' && broken?.['traffic_signals:' + rule.name] !== undefined) continue
     const gap = (rule.s - s) * direction - rule.hold
     if (gap > -3 && gap < reach && (!best || gap < best.gap)) best = { rule, gap }
   }

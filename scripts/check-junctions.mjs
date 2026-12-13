@@ -1,17 +1,50 @@
 import assert from 'node:assert/strict'
-import { collide } from '../src/collisions.js'
-import { junctions, network, road, width, locate, wrap, followSurface } from '../src/road.js'
+import RAPIER from '@dimforge/rapier3d-compat'
+import { Euler, Quaternion, Vector3 } from 'three'
+import { physicsReady, centreHeight, shellOffset } from '../src/chassis.js'
+import { playerHalfWidth, playerHalfLength } from '../src/physics.js'
+import { streetSurface } from '../src/pavement.js'
+import { junctions, network, road, width, locate, wrap, nearbySegments } from '../src/road.js'
 
 // Sweep simple, two-street turns at regular distances. Keep a reproducible
 // list of coordinates for visual inspection when a tyre catches a barrier.
 let turns = 0
 let samples = 0
 let worstStep = 0
-let chassisStep = 0
-let maxGap = 0
+let railsChecked = 0
 const contacts = []
 const jumps = []
-const game = { traffic: [], car: { speed: 10, yawRate: 0, lateral: 0 } }
+await physicsReady
+const car = {}
+const shell = new RAPIER.Cuboid(playerHalfWidth, 0.25, playerHalfLength)
+
+// Sweep the chassis along the prescribed curve against the same physical
+// guardrails used in the city. Free driving and landings run in simulation.test.
+function nearbyRails(x, z, reach) {
+  const rails = []
+  const batch = {
+    physics: true,
+    face() {},
+    fixture(rail) {
+      const rotation = new Quaternion().setFromEuler(new Euler(rail.pitch, -rail.yaw, 0, 'YXZ'))
+      const position = new Vector3(0, rail.height / 2, 0).applyQuaternion(rotation).add(rail)
+      const shape = new RAPIER.Cuboid(0.08, rail.height / 2, rail.length / 2)
+      rails.push({ position, rotation, shape })
+      return true
+    }
+  }
+  for (const q of nearbySegments(x, z, reach + 16)) {
+    if (q.fast || q.bridge) streetSurface(q, batch)
+  }
+  return rails
+}
+
+function touchesRail(rails) {
+  if (!rails.length) return false
+  const rotation = new Quaternion().setFromEuler(new Euler(0, -car.yaw, 0))
+  const position = new Vector3(0, centreHeight, shellOffset).applyQuaternion(rotation).add(car)
+  return rails.some(rail => shell.intersectsShape(position, rotation, rail.shape, rail.position, rail.rotation))
+}
 
 for (const route of network) {
   for (const q of route.segments) {
@@ -37,43 +70,38 @@ for (const entries of junctions.values()) {
       turns++
       let s = from
       let previous = start
-      game.car.y = start.y
+      const rails = nearbyRails(a.x, a.z, reach)
+      railsChecked += rails.length
+      car.y = start.y
       const count = Math.ceil(2 * reach / 0.3)
       for (let i = 0; i <= count; i++) {
         const t = i / count
         const u = 1 - t
-        const car = game.car
         car.x = u * u * start.x + 2 * u * t * a.x + t * t * end.x
         car.z = u * u * start.z + 2 * u * t * a.z + t * t * end.z
         car.yaw = Math.atan2(u * (a.x - start.x) + t * (end.x - a.x),
           u * (start.z - a.z) + t * (a.z - end.z))
-        game.location = locate(car, s)
-        s = game.location.s
+        s = locate(car, s).s
         const p = road(s)
         const step = Math.abs(p.y - previous.y)
         if (step > 0.1) jumps.push([...label, step])
         worstStep = Math.max(worstStep, step)
-        const prevY = car.y
-        followSurface(car, s, 2 * reach / count / car.speed)
-        chassisStep = Math.max(chassisStep, Math.abs(car.y - prevY))
-        maxGap = Math.max(maxGap, Math.abs(car.y - p.y))
+        car.y = p.y
         previous = p
         samples++
-        const impact = collide(game)
-        if (impact) {
+        if (touchesRail(rails)) {
           contacts.push([...label, i])
-          Object.assign(car, { speed: 10, yawRate: 0, lateral: 0 })
           break
         }
       }
     }
   }
 }
-console.log({ junctions: junctions.size, turns, samples, worstStep, chassisStep, maxGap, contacts: contacts.length, jumps: jumps.length })
+console.log({ junctions: junctions.size, turns, samples, worstStep, railsChecked, contacts: contacts.length, jumps: jumps.length })
 if (contacts.length) console.log('Contacts', contacts.slice(0, 5))
 if (jumps.length) console.log('Height discontinuities', jumps.sort((a, b) => b[4] - a[4]).slice(0, 5))
 assert.ok(turns > 16000)
-assert.ok(maxGap < 0.001)
-assert.ok(chassisStep < 0.1)
+assert.ok(railsChecked > 0)
+assert.ok(worstStep < 0.1)
 assert.equal(contacts.length, 0)
 assert.equal(jumps.length, 0)

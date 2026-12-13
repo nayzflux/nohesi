@@ -4,6 +4,7 @@ import { bake, box, mesh, texture } from './graphics.js'
 import { createDisplays } from './instruments.js'
 import { windscreen } from './windscreen.js'
 import { createDriver } from './driver.js'
+import { centreHeight, shellOffset } from './chassis.js'
 import { vehicleScale } from './physics.js'
 
 const black = 0x0b0c11
@@ -116,18 +117,16 @@ function rearMirror(scene) {
 
   let lastTime = -1
   let lastCar
-  return (renderer, world, game) => {
+  return (renderer, world, game, orientation) => {
     const { car, elapsed } = game
     if (car === lastCar && Math.abs(elapsed - lastTime) < 1 / 30) return
     lastTime = elapsed
     lastCar = car
     const rearDistance = 1.6 * vehicleScale
-    rear.position.set(
-      car.x - Math.sin(car.yaw) * rearDistance,
-      car.y + 1.25 * vehicleScale - car.grade * rearDistance,
-      car.z + Math.cos(car.yaw) * rearDistance
-    )
-    rear.rotation.set(-0.04 - Math.atan(car.grade), Math.PI - car.yaw, 0, 'YXZ')
+    rear.position.set(0, 1.25 * vehicleScale - centreHeight, rearDistance + shellOffset)
+    rear.position.applyQuaternion(orientation).add(new T.Vector3(car.x, car.y + centreHeight, car.z))
+    rear.rotation.set(-0.04, Math.PI, 0, 'YXZ')
+    rear.quaternion.premultiply(orientation)
     renderer.setRenderTarget(target)
     renderer.render(world, rear)
     renderer.setRenderTarget(null)
@@ -154,25 +153,25 @@ export function createCockpit(environment) {
     part.receiveShadow = false
   })
 
-  const vertical = new T.Vector3(0, 1, 0)
-  return (renderer, world, worldCamera, game, eye, sky) => {
-    const yaw = game.car.yaw
+  const inverse = new T.Quaternion()
+  return (renderer, world, worldCamera, game, eye, sky, orientation) => {
+    inverse.copy(orientation).invert()
     ambient.intensity = T.MathUtils.lerp(0.47 + 0.98 * (1 - sky.night), 0.69, sky.shelter)
     sunlight.intensity = T.MathUtils.lerp(2.15 * sky.day * (1 - sky.cover * 0.88), 0.24, sky.shelter)
     sunlight.color.copy(sky.light)
-    sunlight.position.copy(sky.sun).applyAxisAngle(vertical, yaw)
+    sunlight.position.copy(sky.sun).applyQuaternion(inverse)
     scene.environmentIntensity = world.environmentIntensity
     camera.aspect = worldCamera.aspect
     camera.fov = worldCamera.fov
     camera.updateProjectionMatrix()
     camera.position.copy(eye)
-    camera.rotation.set(worldCamera.rotation.x, 0, worldCamera.rotation.z, 'YXZ')
+    camera.quaternion.multiplyQuaternions(inverse, worldCamera.quaternion)
     wipe(game.elapsed, sky)
     displays.update(game)
     animateDriver(game.car)
     const shadows = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
-    renderMirror(renderer, world, game)
+    renderMirror(renderer, world, game, orientation)
     renderer.autoClear = false
     renderer.clearDepth()
     renderer.render(scene, camera)

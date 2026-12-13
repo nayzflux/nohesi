@@ -126,6 +126,7 @@ export function streetSurface(q, batch, asphalt, crossings = []) {
       return other.dx * dx + other.dz * dz < 0.87
     })
 
+  batch.beginStreet?.(q, others)
   // Interpolate the actual mitered edges. All markings follow the same taper.
   function point(t, fraction, extra = 0, lift = 0) {
     const start = wa * fraction + extra
@@ -173,7 +174,7 @@ export function streetSurface(q, batch, asphalt, crossings = []) {
       obstacles.push(crossing)
     }
   }
-  for (let lane = 1; lane < lanes; lane++) {
+  for (let lane = 1; !batch.physics && lane < lanes; lane++) {
     const fraction = 2 * lane / lanes - 1
     const period = q.fast ? 13 : 7
     const intervals = clearIntervals(point(0, fraction), point(1, fraction), obstacles, 0.8)
@@ -198,8 +199,22 @@ export function streetSurface(q, batch, asphalt, crossings = []) {
         band(from, to, side, left * side, right * side, low, high, color)
       }
       if (protectedEdge) {
-        edge(-0.36, -0.22, 0.026, 0.026, 0xefefdd)
+        if (!batch.physics) edge(-0.36, -0.22, 0.026, 0.026, 0xefefdd)
         if (q.tunnel) continue
+        const first = point(from, side, side * 0.09)
+        const last = point(to, side, side * 0.09)
+        const spanX = last[0] - first[0]
+        const spanZ = last[2] - first[2]
+        const id = ['rail', q.s, side, from].join(':')
+        if (batch.fixture?.({
+          id, kind: 'rail', side, height: 0.9,
+          x: (first[0] + last[0]) / 2,
+          y: (first[1] + last[1]) / 2,
+          z: (first[2] + last[2]) / 2,
+          length: Math.hypot(spanX, spanZ),
+          yaw: Math.atan2(spanX, -spanZ),
+          pitch: Math.atan2(last[1] - first[1], Math.hypot(spanX, spanZ))
+        })) continue
         edge(0.06, 0.1, -0.92, 0.29, 0xb8afa4)
         edge(0.01, 0.17, 0.61, 0.9, 0xadb5bc)
         edge(0, 0.18, 0.9, 0.9, 0xe4e0ce)
@@ -207,7 +222,7 @@ export function streetSurface(q, batch, asphalt, crossings = []) {
           batch.prop(...point(d / len, side, side * 0.09, 0.49), 0.15, 0.85, 0.16, 0x756f68, q.yaw)
         }
       } else {
-        edge(-0.16, 0, 0.009, 0.009, 0x48474a)
+        if (!batch.physics) edge(-0.16, 0, 0.009, 0.009, 0x48474a)
         edge(0, 0.02, -0.65, 0.13, 0xa39a8b)
         edge(0.02, 0.18, 0.13, 0.13, 0xe1d8c6)
         // Remove whole repeats before converting to float32. At city-scale

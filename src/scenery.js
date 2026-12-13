@@ -262,8 +262,10 @@ export function buildWorld(scene) {
     scene.remove(group)
     map.delete(key)
   }
+  let broken = {}
   function load(t,detail) {
     const b=batch()
+    b.fixture = object => broken[object.id] !== undefined
     if(detail) {
       paths(t,b)
       furniture(t,b)
@@ -299,7 +301,25 @@ export function buildWorld(scene) {
   let lastX=Infinity,lastZ=Infinity
   let queue=[]
   let first=true
-  return (camera, s, time, orbit, clock = 17.5, weather = 'clear', post = false) => {
+  return (camera, s, time, orbit, clock = 17.5, weather = 'clear', post = false, damage = {}) => {
+    if (damage !== broken) {
+      // Only rebuild affected batches. This also restores lettering and
+      // night-time halos when rewinding across an object's destruction.
+      const tiles = new Set()
+      for (const id of new Set([...Object.keys(broken), ...Object.keys(damage)])) {
+        if (damage[id] !== broken[id]) tiles.add(damage[id] ?? broken[id])
+      }
+      broken = damage
+      for (const key of tiles) {
+        for (const map of [details, loaded]) {
+          const group = map.get(key)
+          if (!group) continue
+          const t = terrain(group.userData.x, group.userData.z)
+          discard(map, key)
+          load(t, map === details)
+        }
+      }
+    }
     water.uniforms.surfaceTag.value = post ? 0.18 : 1
     roadMat.userData.tag.value = post
     const {x,z}=camera.position

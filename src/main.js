@@ -1,3 +1,4 @@
+import { physicsReady, releaseScene } from './chassis.js'
 import { bindMap, overview } from './atlas.js'
 import { createGame, advance, recover } from './game.js'
 import { controls } from './input.js'
@@ -138,6 +139,7 @@ function action(name) {
     view.reset()
     menu.close()
   } else if (name === 'restart') {
+    releaseScene(game.car)
     game = createGame(settings.best, settings, departure.s, departure.reverse)
     game.streaming = true
     if (route) navigate(route)
@@ -287,4 +289,4 @@ function frame(now) {
   }
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+physicsReady.then(() => requestAnimationFrame(frame))

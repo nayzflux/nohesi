@@ -447,7 +447,7 @@ export function nearest(x,z,except=-1,range=60,only=-1,level,filter,margin,headi
 }
 
 export function locate(car, previous) {
-  const prevY=road(previous).y
+  const prevY = car.y ?? road(previous).y
   const current = nearest(car.x,car.z,-1,22,axis(previous).id,prevY)
   const aligned = current && Math.abs(Math.cos(car.yaw-current.yaw))>0.79
   const interior = current && current.distance < width(current.s) - 0.5
@@ -469,16 +469,8 @@ export function locate(car, previous) {
       ?? nearest(car.x, car.z, -1, 18, -1, prevY, undefined, 0.4)
       ?? current
   }
-  if (!p) return {s:previous,offset:0,yaw:road(previous).yaw}
-  return {s:p.s,offset:p.offset,yaw:p.yaw}
-}
-
-// The road centreline can switch by a few decimetres on a sloped junction.
-// Limit vertical movement by distance travelled, with a slow settling speed at rest.
-export function followSurface(car, s, dt) {
-  const targetY = road(s).y
-  const maxRise = (Math.hypot(car.speed, car.lateral) * 0.18 + 0.35) * dt
-  car.y += clamp(targetY - car.y, -maxRise, maxRise)
+  if (!p) return { s: previous, offset: 0, yaw: road(previous).yaw, offRoad: true }
+  return { s: p.s, offset: p.offset, yaw: p.yaw, offRoad: p.distance > width(p.s) }
 }
 
 export function crossing(x,z,s,margin=0) {

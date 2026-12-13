@@ -147,6 +147,20 @@ function portalCuts(tile,stride,count,h,portals) {
   }
   return openings
 }
+// Some extruded footprints below a viaduct extend through the deck.
+export function roofLevel(outline, base, height) {
+  let top = base + height / 10
+  for (let i = 0; i < outline.length; i += 2) {
+    const j = (i + 2) % outline.length
+    const x = (outline[i] + outline[j]) / 20
+    const z = (outline[i + 1] + outline[j + 1]) / 20
+    const bridge = nearest(x, z, -1, 16, -1, undefined,
+      q => q.bridge && q.a.y > base + 3, 3)
+    if (bridge) top = Math.min(top, bridge.y - 1.5)
+  }
+  return top
+}
+
 export function surface(tile,batch) {
   const {x0,z0,areas}=tile
   const stride=4
@@ -224,13 +238,13 @@ function strip(batch,a,b,w,offset,color,lift=0,mat,uv=1,dy=0) {
 
 export function streets(tile,batch,asphalt) {
   const crossings = []
-  for (let i = -1; i <= 1; i++) {
+  for (let i = -1; !batch.physics && i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       const neighbour = terrain(tile.x0 + i * size, tile.z0 + j * size)
       crossings.push(...crosswalks(neighbour))
     }
   }
-  for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
+  if (!batch.physics) for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
   for(const q of roadTiles.get(tile.key) || []) {
     const {a,b,width:w,len,lanes,dx,dz,grade,tunnel,bridge}=q
     const at=(d,o=0,y=0)=>[a.x+dx*d-dz*o,a.y+grade*d+y,a.z+dz*d+dx*o]
@@ -239,17 +253,22 @@ export function streets(tile,batch,asphalt) {
     streetSurface(q, batch, asphalt, crossings)
     const mid=at(len/2)
     if(tunnel) {
-      strip(batch,A,B,2*w+1,0,0x514b4c,5.9)
+      // Keep the tunnel lining below any shallow road deck crossing it.
+      const above = nearest(mid[0], mid[2], q.id, w + 9, -1, undefined,
+        other => other.a.y > mid[1] + 3.5 && other.a.y < mid[1] + 7)
+      const roof = above ? Math.min(5.9, above.y - mid[1] - 0.6) : 5.9
+      strip(batch,A,B,2*w+1,0,0x514b4c,roof)
       for(const side of [-1,1]){
-        strip(batch,A,B,.02,side*(w+.15),0xc9bd9e,-.35,undefined,1,6.3)
+        strip(batch,A,B,.02,side*(w+.15),0xc9bd9e,-.35,undefined,1,roof + 0.35)
+        if (batch.physics) continue
         strip(batch,A,B,.02,side*w,0xef9243,1.12,undefined,1,.28)
-        strip(batch,A,B,.38,side*w*.7,0x353336,5.8)
+        strip(batch,A,B,.38,side*w*.7,0x353336,roof - 0.1)
         for(let d=Math.floor(q.s/9)*9-q.s;d<len;d+=9){
           if (d >= 0) {
             batch.tubes ??= []
-            batch.tubes.push(...at(d, side * w * 0.7, 5.7))
+            batch.tubes.push(...at(d, side * w * 0.7, roof - 0.2))
           }
-          if(d+3>0)strip(batch,at(Math.max(d,0)),at(Math.min(d+3,len)),.29,side*w*.7,0xffffff,5.76,tubeLamp)
+          if(d+3>0)strip(batch,at(Math.max(d,0)),at(Math.min(d+3,len)),.29,side*w*.7,0xffffff,roof - 0.14,tubeLamp)
         }
         for(let d=Math.ceil(q.s/18)*18-q.s;d<len;d+=18){
           batch.prop(...at(d,side*(w+.11),2.72),.07,6.1,.12,0x827a6e,q.yaw)

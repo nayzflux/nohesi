@@ -58,7 +58,9 @@ function tire(detail) {
 }
 
 function shadow(group) {
-  mesh(group, new T.PlaneGeometry(3.45, 6.7), shade, 0, 0.024, 0).rotation.x = -Math.PI / 2
+  const plane = mesh(group, new T.PlaneGeometry(3.45, 6.7), shade, 0, 0.024, 0)
+  plane.rotation.x = -Math.PI / 2
+  return plane
 }
 
 export function porsche() {
@@ -161,8 +163,7 @@ export function porsche() {
       wheels.push(wheel)
     }
   }
-  shadow(root)
-  return { root, shell, wheels, brake }
+  return { root, shell, wheels, brake, shadow: shadow(root) }
 }
 
 export function civilian(color, type) {

@@ -1,3 +1,5 @@
+import { releaseScene } from './chassis.js'
+
 export const duration = 8
 
 // Only simulation data belongs in the history. Settings and saved records
@@ -14,7 +16,11 @@ export function flashback() {
     history.push({
       ...game,
       car: { ...car, wheels: car.wheels.map(w => ({ ...w })) },
+      // Poses and velocities are replaced wholesale by the physics step.
+      // Share immutable geometry and the copy-on-write broken object index.
+      debris: game.debris.map(piece => ({ ...piece })),
       traffic: traffic.map(t => ({ ...t })),
+      honks: [...game.honks],
       location: { ...location },
       score: { ...score }
     })
@@ -26,6 +32,7 @@ export function flashback() {
     cursor = Math.max(history[0].elapsed, cursor - dt * 2)
     let restored = game
     while (history.length && history.at(-1).elapsed >= cursor) restored = history.pop()
+    if (restored !== game) releaseScene(game.car)
     restored.score.record = game.score.record
     return restored
   }

@@ -1,18 +1,23 @@
+import { Quaternion, Vector3 } from 'three'
+import { physicsReady, releaseScene, sceneFor } from '../src/chassis.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp, playerHalfWidth, playerHalfLength, trafficHalfLength } from '../src/physics.js'
 import { createGame, advance, award, endCombo, recover } from '../src/game.js'
 import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt, trafficPose } from '../src/road.js'
 import { guide, follow } from '../src/gps.js'
-import { scan, controls, state, cycle } from '../src/signals.js'
+import { scan, controls, state, cycle, heads, ahead } from '../src/signals.js'
 import { positions } from '../scripts/tcl.mjs'
 import { collide } from '../src/collisions.js'
 import { clearIntervals } from '../src/pavement.js'
 import { section } from '../src/storefronts.js'
 import { flashback, duration } from '../src/flashback.js'
 
+await physicsReady
+
 const aids = { abs: true, tc: true }
 const fullThrottle = { gas: 1, brake: 0, steer: 0 }
+const coast = { gas: 0, brake: 0, steer: 0 }
 const braking = { gas: 0, brake: 1, steer: 0 }
 
 function run(car, seconds, controls, assists = aids, grip = 1) {
@@ -27,6 +32,39 @@ test('Acceleration, upshift and rear load transfer', () => {
   assert.ok(car.speed * 3.6 > 98 && car.speed * 3.6 < 110)
   assert.equal(car.gear, 2)
   assert.ok(car.wheels[2].travel > car.wheels[0].travel)
+})
+
+test('A drop beneath the Valvert viaduct lands on the lower road', () => {
+  const lower = 5986
+  const upper = 5770
+  const game = createGame(0, { ...aids, density: 0 }, upper)
+  const { car } = game
+  Object.assign(car, road(lower))
+  car.y += 3
+  advance(game, coast, 0.4)
+  assert.equal(car.grounded, 0)
+  assert.ok(car.y < road(lower).y + 2.4)
+  advance(game, coast, 1.6)
+  assert.equal(car.grounded, 4)
+  assert.ok(Math.abs(game.location.s - lower) < 1)
+  assert.ok(Math.abs(car.y - road(game.location.s).y) < 0.08)
+  assert.equal(game.impact, null)
+  releaseScene(car)
+})
+
+test('A rollover can leave the car resting on its roof until manual recovery', () => {
+  const game = createGame(0, { ...aids, density: 0 }, 500)
+  Object.assign(game.car, road(500), { rollRate: 3.5 })
+  game.car.y += 4
+  advance(game, coast, 3)
+  assert.ok(Math.abs(game.car.roll) > 3)
+  assert.equal(game.car.grounded, 0)
+  assert.ok(game.impact?.wall)
+  recover(game)
+  advance(game, coast, 0.5)
+  assert.equal(game.car.grounded, 4)
+  assert.ok(Math.abs(game.car.roll) < 0.05)
+  releaseScene(game.car)
 })
 
 test('ABS limits lockup without relying on traction control', () => {
@@ -152,7 +190,7 @@ test('At the outer end of A42 recovery faces back towards Lyon', () => {
   game.car.x += Math.sin(p.yaw)
   game.car.z -= Math.cos(p.yaw)
   game.location = locate(game.car, route.end)
-  assert.ok(collide(game).wall)
+  assert.equal(collide(game), null, "The end of the road has no invisible wall")
   recover(game)
   assert.ok(game.location.s < route.end - 10)
   assert.ok(Math.cos(game.car.yaw - game.location.yaw) < 0)
@@ -224,17 +262,30 @@ test('Offset impacts spin the car in opposite directions and displace traffic', 
   assert.equal(rearImpact(2.4).impact, null)
 })
 
-test('A glancing impact with a barrier retains forward inertia', () => {
-  const game = createGame(0, aids)
-  game.traffic = []
-  game.location.s = 500
-  game.location.yaw = road(500).yaw
-  game.location.offset = width(500) - 0.8
-  Object.assign(game.car, road(500, game.location.offset), { speed: 32, lateral: 5 })
-  const impact = collide(game)
-  assert.ok(impact.wall && impact.side === 1)
+function approachGuardrail(speed, lateral) {
+  const game = createGame(0, { ...aids, density: 0 }, 500)
+  Object.assign(game.car, road(500, width(500) - 1.4), { speed, lateral })
+  for (const wheel of game.car.wheels) wheel.omega = speed / 0.34
+  game.location = locate(game.car, 500)
+  return game
+}
+
+test('Glancing impact bends a rail without losing forward momentum', () => {
+  const game = approachGuardrail(32, 5)
+  advance(game, coast, 0.21)
+  assert.ok(game.impact.wall && game.impact.side === 1)
   assert.ok(game.car.lateral < 0 && game.car.speed > 26)
-  assert.ok(Math.abs(game.location.offset + playerHalfWidth - width(500)) < 0.001)
+  assert.ok(game.debris.some(piece => piece.kind === 'rail' && piece.fixed && piece.bent))
+  releaseScene(game.car)
+})
+
+test('A direct hit opens the guardrail and the car travels beyond the road', () => {
+  const game = approachGuardrail(0, 34)
+  advance(game, coast, 0.3)
+  assert.ok(game.debris.some(piece => piece.kind === 'rail' && !piece.fixed))
+  assert.ok(game.location.offset > width(500) + 2)
+  assert.ok(game.car.lateral < 34)
+  releaseScene(game.car)
 })
 
 test('The indicator starts before lateral movement and goes off after merging', () => {
@@ -354,22 +405,60 @@ test('A slide is caught with the driving aids and spins without any help', () =>
   assert.ok(slide({ abs: true, tc: false, catch: false }).turned > 2)
 })
 
-test('Road input reaches the suspension: crests unload it, kerbs shake it', () => {
-  const flat = createCar(), crest = createCar(), kerb = createCar()
-  for (const car of [flat, crest, kerb]) run(car, 2, fullThrottle)
-  crest.heave = -6
-  kerb.rumble = 1
-  for (const car of [flat, crest, kerb]) run(car, 0.25, fullThrottle)
-  assert.ok(crest.wheels[0].load < flat.wheels[0].load * 0.8)
-  const spread = car => Math.abs(car.wheels[0].travel - car.wheels[1].travel)
-  let rough = 0, smooth = 0
-  for (let i = 0; i < 120; i++) {
-    drive(kerb, fullThrottle, aids)
-    drive(flat, fullThrottle, aids)
-    rough = Math.max(rough, spread(kerb))
-    smooth = Math.max(smooth, spread(flat))
+test('Right wheels climb the actual Bellecour pavement one at a time', () => {
+  const { s } = destinations.find(d => d.label === 'Place Bellecour')
+  const game = createGame(0, { ...aids, density: 0 }, s)
+  const { car } = game
+  Object.assign(car, road(s, width(s) - 1.6), { speed: 9 })
+  car.yaw += 0.34
+  for (const wheel of car.wheels) wheel.omega = 9 / 0.34
+  game.location = locate(car, s)
+  advance(game, coast, 0.1)
+  assert.ok(car.wheels[1].travel > car.wheels[3].travel + 0.04)
+  advance(game, coast, 0.28)
+  assert.ok(car.wheels[3].travel > 0.02)
+  advance(game, coast, 0.32)
+  assert.ok(game.location.offset > width(s))
+  assert.ok(car.y > road(game.location.s).y + 0.04)
+  assert.ok(car.roll > 0.03)
+  assert.equal(game.impact, null)
+  releaseScene(car)
+})
+
+test('The four springs support the weight and the car flies ballistically with no tyre forces', () => {
+  const car = createCar()
+  run(car, 0.5, coast)
+  const [front, , rear] = car.wheels
+  assert.ok(Math.abs(front.load - 2805) < 15)
+  assert.ok(Math.abs(rear.load - 4307) < 15)
+  car.lift = 5
+  car.y += 1
+  run(car, 0.5, { ...fullThrottle, steer: 1 })
+  assert.equal(car.grounded, 0)
+  assert.ok(car.wheels.every(wheel => wheel.load === 0))
+  assert.ok(car.wheels[2].omega > 0)
+  assert.ok(Math.abs(car.y - (1 + 5 * 0.5 - 9.81 * 0.5 ** 2 / 2)) < 0.025)
+  assert.ok(Math.abs(car.x) < 0.001 && Math.abs(car.speed) < 0.001)
+  run(car, 2, coast)
+  assert.equal(car.grounded, 4)
+  assert.ok(Math.abs(car.y) < 0.01)
+  releaseScene(car)
+})
+
+test('High speed lane changes stay close to the original keyboard and analogue runs', () => {
+  for (const analog of [false, true]) {
+    const car = createCar()
+    run(car, 8.4, fullThrottle)
+    assert.ok(Math.abs(car.speed * 3.6 - 179.45) < 2)
+    run(car, 0.55, { ...coast, analog, steer: 1 })
+    run(car, 0.55, { ...coast, analog, steer: -1 })
+    run(car, 1, { ...coast, analog })
+    assert.ok(Math.abs(car.x - (analog ? 9.53 : 9.07)) < 0.5)
+    assert.ok(Math.abs(car.speed * 3.6 - 167.5) < 2)
+    run(car, 3, braking)
+    assert.ok(Math.abs(car.speed * 3.6 - 26.1) < 4)
+    releaseScene(car)
   }
-  assert.ok(rough > smooth * 2)
 })
 
 test('The GPS finds a continuous route and announces its turns', () => {
@@ -523,4 +612,145 @@ test('Traffic enters a new street without changing position on the first frame',
   assert.ok(Math.abs(pose.grade + vehicle.bgrade) < 1e-8)
   vehicle.blend = 0
   assert.deepEqual(trafficPose(vehicle), road(vehicle.s))
+})
+
+function aimAtFixture(label, kind) {
+  const { s } = destinations.find(d => d.label === label)
+  const game = createGame(0, { ...aids, density: 0 }, s)
+  advance(game, coast, 0.02)
+  const post = sceneFor(game.car).fixtures.find(object => object.kind === kind)
+  assert.ok(post)
+  releaseScene(game.car)
+  const car = createCar()
+  car.x = post.x - 5 * Math.sin(post.yaw)
+  car.z = post.z + 5 * Math.cos(post.yaw)
+  car.y = post.y
+  car.yaw = post.yaw
+  car.speed = 30
+  for (const wheel of car.wheels) wheel.omega = 30 / 0.34
+  game.car = car
+  game.location = locate(car, s)
+  return { game, post }
+}
+
+for (const [label, kind] of [
+  ['Place Bellecour', 'bench'],
+  ['Place Bellecour', 'waste_basket'],
+  ['Quai du Rhône', 'bus_stop']
+]) {
+  test(`Impact dislodges the ${kind} at ${label} and rewind restores it`, () => {
+    const { game, post } = aimAtFixture(label, kind)
+    const history = flashback()
+    history.reset(game)
+    advance(game, coast, 0.2)
+    const piece = game.debris.find(item => item.id === post.id)
+    assert.ok(game.impact?.wall)
+    assert.ok(piece && !piece.fixed)
+    assert.ok(piece.velocity.length() > 1)
+    assert.ok(game.car.speed < 30)
+    assert.equal(game.broken[post.id], post.tile)
+    history.remember(game)
+    const restored = history.rewind(game, 1)
+    advance(restored, coast, 0.02)
+    assert.equal(restored.broken[post.id], undefined)
+    assert.ok(sceneFor(restored.car).objects.get(post.id).piece.fixed)
+    releaseScene(restored.car)
+  })
+}
+
+test('A destroyed traffic signal stops controlling its approach until rewind', () => {
+  const { game, post } = aimAtFixture('Quai du Rhône', 'traffic_signals')
+  const history = flashback()
+  history.reset(game)
+  const rule = heads.get(post.id.split(':')[1])
+  const approach = rule.s - (rule.hold + 2) * rule.dir
+  const next = current => ahead(approach, rule.dir, 5, current.broken)?.rule
+  assert.equal(next(game), rule)
+  advance(game, coast, 0.2)
+  assert.ok(game.debris.some(piece => piece.id === post.id && !piece.fixed))
+  assert.notEqual(next(game), rule)
+  history.remember(game)
+  const restored = history.rewind(game, 1)
+  assert.equal(next(restored), rule)
+  releaseScene(restored.car)
+})
+
+test('Rewind restores a falling lamp, then restores its mount before impact', () => {
+  const { game, post } = aimAtFixture('Place Bellecour', 'lamp')
+  const history = flashback()
+  history.reset(game)
+  advance(game, coast, 0.2)
+  history.remember(game)
+  const lamp = game.debris.find(piece => piece.id === post.id)
+  assert.ok(lamp && !lamp.fixed && lamp.spin.length() > 0)
+  assert.equal(game.broken[post.id], post.tile)
+  const height = lamp.position.y
+  advance(game, coast, 0.6)
+  history.remember(game)
+  assert.notEqual(lamp.position.y, height)
+  const during = history.rewind(game, 0.3)
+  assert.equal(during.debris[0].position.y, height)
+  advance(during, coast, 0.05)
+  assert.notEqual(during.debris[0].position.y, height)
+  const before = history.rewind(during, 1)
+  assert.deepEqual(before.debris, [])
+  assert.deepEqual(before.broken, {})
+  advance(before, coast, 0.02)
+  assert.ok(sceneFor(before.car).objects.get(post.id).piece.fixed)
+  releaseScene(before.car)
+})
+
+test('A sign remains displaced after its chips expire and its tile reloads', () => {
+  const { game, post } = aimAtFixture('Cours Gambetta', 'sign')
+  advance(game, coast, 0.2)
+  assert.ok(game.debris.some(piece => piece.expires))
+  advance(game, coast, 4)
+  assert.ok(game.debris.every(piece => !piece.expires))
+  const sign = game.debris.find(piece => piece.id === post.id)
+  assert.ok(sign && !sign.fixed)
+  const original = game.car
+  releaseScene(original)
+  game.car = Object.assign(createCar(), road(0))
+  advance(game, coast, 0.05)
+  releaseScene(game.car)
+  game.car = original
+  advance(game, coast, 0.05)
+  assert.equal(sceneFor(original).objects.get(post.id).piece.fixed, false)
+  releaseScene(original)
+})
+
+function laneObstacle(gap) {
+  const game = createGame(0, aids)
+  const t = game.traffic[0]
+  Object.assign(t, { s: 4, wait: 50, speed: 25 })
+  game.traffic = [t]
+  const p = road(t.s + gap, t.offset)
+  const piece = {
+    id: 'fallen', kind: 'sign', mass: 45,
+    position: new Vector3(p.x, p.y + 0.13, p.z),
+    rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -p.yaw),
+    velocity: new Vector3(), spin: new Vector3(),
+    parts: [{ width: 2.4, height: 0.25, depth: 0.3, x: 0, y: 0, z: 0, angle: 0 }]
+  }
+  game.debris = [piece]
+  return { game, t, piece }
+}
+
+test('Traffic brakes and signals to avoid debris when there is time', () => {
+  const { game, t, piece } = laneObstacle(48)
+  advance(game, coast, 0.75)
+  assert.ok(t.brake && t.speed < 22 && t.signal === 1)
+  advance(game, coast, 4.75)
+  assert.equal(t.lane, 1)
+  assert.ok(t.s > 52)
+  assert.ok(piece.velocity.length() < 0.1)
+  releaseScene(game.car)
+})
+
+test('An unavoidable collision moves the debris and stuns the driver', () => {
+  const { game, t, piece } = laneObstacle(6)
+  advance(game, coast, 0.25)
+  assert.ok(t.stun > 0)
+  assert.ok(piece.velocity.length() > 5)
+  releaseScene(game.car)
 })

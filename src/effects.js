@@ -1,6 +1,6 @@
-import { vehicleScale } from './physics.js'
+import { centreHeight } from './chassis.js'
 import * as T from 'three'
-import { clamp } from './physics.js'
+import { clamp, vehicleScale } from './physics.js'
 import { mesh, texture } from './graphics.js'
 
 const glow = texture(96, 96, ctx => {
@@ -80,6 +80,11 @@ function brakes(player) {
 }
 
 function tyreContact(car, index) {
+  const wheel = car.wheels[index]
+  if (car.rotation) {
+    const point = new T.Vector3(wheel.x, wheel.travel - centreHeight + 0.04, -wheel.z)
+    return point.applyQuaternion(car.rotation).add(new T.Vector3(car.x, car.y + centreHeight, car.z))
+  }
   const x = (index % 2 ? 0.84 : -0.84) * vehicleScale
   const z = (index < 2 ? -1.39 : 1.34) * vehicleScale
   return new T.Vector3(

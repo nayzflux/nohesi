@@ -14,6 +14,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
+import { centreHeight, radius, shellOffset } from './chassis.js'
 import { ground } from './terrain.js'
 
 function reflections() {
@@ -46,6 +47,46 @@ export function createView(canvas) {
   const rain = rainfall(scene)
   const player = porsche()
   player.root.scale.setScalar(vehicleScale)
+  const debris = new Map()
+  const debrisGeometry = new T.BoxGeometry()
+  const drumGeometry = new T.CylinderGeometry(0.5, 0.5, 1, 12)
+  const debrisMaterials = new Map()
+  function updateDebris(game) {
+    const visible = new Set()
+    for (const piece of game.debris) {
+      if (Math.hypot(piece.position.x - game.car.x, piece.position.z - game.car.z) > 370) continue
+      visible.add(piece.id)
+      let group = debris.get(piece.id)
+      if (group?.userData.parts !== piece.parts) {
+        if (group) scene.remove(group)
+        group = new T.Group()
+        group.userData.parts = piece.parts
+        for (const part of piece.parts) {
+          if (!debrisMaterials.has(part.color)) {
+            debrisMaterials.set(part.color, new T.MeshStandardMaterial({ color: part.color, metalness: 0.35 }))
+          }
+          const geometry = part.shape === 'drum' ? drumGeometry : debrisGeometry
+          const mesh = new T.Mesh(geometry, debrisMaterials.get(part.color))
+          mesh.scale.set(part.width, part.height, part.depth)
+          mesh.position.set(part.x, part.y, part.z)
+          mesh.rotation.y = part.angle
+          mesh.castShadow = true
+          mesh.receiveShadow = true
+          group.add(mesh)
+        }
+        scene.add(group)
+        debris.set(piece.id, group)
+      }
+      group.position.copy(piece.position)
+      group.quaternion.copy(piece.rotation)
+      if (piece.expires) group.scale.setScalar(clamp((piece.expires - game.elapsed) * 2, 0, 1))
+    }
+    for (const [id, group] of debris) {
+      if (visible.has(id)) continue
+      scene.remove(group)
+      debris.delete(id)
+    }
+  }
   const fx = effects(scene, player)
   scene.add(player.root)
   const colors = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
@@ -114,21 +155,22 @@ export function createView(canvas) {
     const { car, location } = game
     const speed = clamp(Math.abs(car.speed) / 78, 0, 1)
     const base = road(location.s)
-    // The eased slope kept by the simulation avoids a nod at every joint of the road profile.
-    const pitch = Math.atan(car.grade ?? base.grade * Math.cos(car.yaw - base.yaw))
-    player.root.position.set(car.x, car.y + 0.018, car.z)
-    player.root.rotation.set(pitch, -car.yaw, 0, 'YXZ')
+    const pitch = car.pitch ?? Math.atan(car.grade ?? base.grade)
+    if (car.rotation) player.root.quaternion.copy(car.rotation)
+    else player.root.rotation.set(pitch, -car.yaw, 0, 'YXZ')
+    player.root.position.set(0, -centreHeight, shellOffset).applyQuaternion(player.root.quaternion)
+    player.root.position.add(new T.Vector3(car.x, car.y + centreHeight, car.z))
     player.root.visible = mode < 2
-    fx.update(game, rewinding)
-    const [fl, fr, rl, rr] = car.wheels
-    player.shell.rotation.x = (rl.travel + rr.travel - fl.travel - fr.travel) / 3.9
-    player.shell.rotation.z = (fl.travel + rl.travel - fr.travel - rr.travel) / 2.6
-    player.shell.position.y = -(fl.travel + fr.travel + rl.travel + rr.travel) / 4
-    player.wheels.forEach((w, i) => {
-      w.rotation.order = 'YXZ'
-      w.rotation.x = -car.wheels[i].angle / vehicleScale
-      w.rotation.y = i < 2 ? -car.steer : 0
+    player.shadow.visible = car.grounded > 0
+    player.wheels.forEach((wheel, i) => {
+      const state = car.wheels[i]
+      wheel.position.set(state.x, radius + state.travel, -state.z - shellOffset)
+      wheel.position.divideScalar(vehicleScale)
+      wheel.scale.setScalar(radius / (0.351 * vehicleScale))
+      wheel.rotation.set(-state.angle, state.front ? -car.steer : 0, 0, 'YXZ')
     })
+    updateDebris(game)
+    fx.update(game, rewinding)
     for (const object of traffic.values()) object.model.visible = false
     for (let i = 0; i < game.traffic.length; i++) {
       const t = game.traffic[i]
@@ -186,6 +228,12 @@ export function createView(canvas) {
     )
     const tilt = cockpit ? -0.122 : first ? -0.035 : far ? -0.213 : -0.158
     camera.rotation.set(tilt + pitch * Math.cos(look.yaw) - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
+    if (first) {
+      camera.position.set(offset, height - centreHeight + displacement * 0.19, back + shellOffset)
+      camera.position.applyQuaternion(player.root.quaternion).add(new T.Vector3(car.x, car.y + centreHeight, car.z))
+      camera.rotation.set(tilt - look.pitch + push * 0.015 - kick * 0.031, -look.yaw, -lean * 0.034, 'YXZ')
+      camera.quaternion.premultiply(player.root.quaternion)
+    }
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
     const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
@@ -204,7 +252,7 @@ export function createView(canvas) {
       camera.fov=55
     }
     camera.updateProjectionMatrix()
-    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit)
+    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit, game.broken)
     rain(game, daylight, orbit)
     updateGuide(orbit ? null : extra.route, game.elapsed)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
@@ -263,8 +311,8 @@ export function createView(canvas) {
     } else renderer.render(scene, camera)
     if (cockpit) {
       renderCabin ??= createCockpit(scene.environment)
-      eye.set(offset / vehicleScale + 0.35, (camera.position.y - car.y) / vehicleScale - 1.15, back / vehicleScale)
-      renderCabin(renderer, scene, camera, game, eye, daylight)
+      eye.set(offset / vehicleScale + 0.35, (height + displacement * 0.19) / vehicleScale - 1.15, back / vehicleScale)
+      renderCabin(renderer, scene, camera, game, eye, daylight, player.root.quaternion)
     }
     // More frames are needed while map tiles are still being built.
     return daylight.pending

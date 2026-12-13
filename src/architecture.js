@@ -2,7 +2,7 @@ import { registerFronts } from './storefronts.js'
 import models from './map/models.js'
 import monuments from './map/monuments.js'
 import { unpack, tileId } from './lyon.js'
-import { ground } from './terrain.js'
+import { ground, roofLevel } from './terrain.js'
 import { polygon } from './map-mesh.js'
 import { nearest } from './road.js'
 import { wallLayout, clad, trim, photographs } from './facades.js'
@@ -161,7 +161,7 @@ export function architecture(tile,batch,materials,far=false) {
     const seed=hash(x,z),h=height/10
     const finish = finishFor(x, z, seed, style, materials)
     const base=ground(x,z)
-    const top=base+h
+    const top = roofLevel(outline, base, height)
     const eave=top-(pitched?Math.min(2,h*.2):0)
     const tint = finish.tint
     const roof=style?0x889299:tiles[seed%5]
