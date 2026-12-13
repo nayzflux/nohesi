@@ -112,10 +112,17 @@ export const optics = {
         c = mix(c, reflection(position, distortion, river), gloss * (1. - smoothstep(100., 210., z)));
       }
       if (amount > .005) {
-        float pull = amount * smoothstep(.1, .75, r) * .056;
+        // Stretch the verges around the road ahead. Keep the centre,
+        // the player's car and distant traffic legible at full speed.
+        vec2 flow = vUv - vec2(.5, .56);
+        float edge = length(flow * vec2(1., .52));
+        float pull = amount * smoothstep(.18, .62, edge) * .105;
+        vec2 stepUv = flow * pull / 7.;
+        float pixels = length(stepUv * vec2(textureSize(tDiffuse, 0)));
+        float lod = clamp(log2(max(1., pixels)), 0., 2.);
         vec3 blur = vec3(0.);
         for (int i = 1; i < 8; i++) {
-          blur += textureLod(tDiffuse, vUv - d * pull * float(i) / 7., 0.).rgb;
+          blur += textureLod(tDiffuse, vUv - stepUv * float(i), lod).rgb;
         }
         c = mix(c, blur / 7., min(.84, pull * 50.));
       }

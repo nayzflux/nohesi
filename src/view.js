@@ -2,6 +2,7 @@ import * as T from 'three'
 import { porsche, posePlayer, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
 import { optics } from './optics.js'
+import { createSpeedCamera } from './speed-camera.js'
 import { createRaceView } from './race-view.js'
 import { buildWorld } from './scenery.js'
 import { road, trafficPose, segmentAt } from './road.js'
@@ -116,15 +117,13 @@ export function createView(canvas, settle = false) {
   const post = new ShaderPass(optics)
   composer.addPass(post)
   composer.addPass(new OutputPass())
-  let rushAmount = 0
+  let speedCamera = createSpeedCamera()
   let sharp = true
   let renderCabin
   let heading
   let arm = 1
   let tumble = 0
-  let fov
   let resolution = 1.5
-  let push = 0
   let sway = 0
   let lean = 0
 
@@ -134,7 +133,6 @@ export function createView(canvas, settle = false) {
     composer.setPixelRatio(Math.min(window.devicePixelRatio, resolution))
     composer.setSize(innerWidth, innerHeight)
     camera.aspect = innerWidth / innerHeight
-    fov = undefined
     camera.updateProjectionMatrix()
   }
   window.addEventListener('resize', resize)
@@ -186,18 +184,17 @@ export function createView(canvas, settle = false) {
     const target = car.yaw + clamp(slip * 0.44, -0.32, 0.32)
     const diff = target - (heading ?? target)
     heading = target - Math.atan2(Math.sin(diff), Math.cos(diff)) * Math.exp(-dt * 8.2)
-    push = smooth(push, clamp(car.ax / 12, -1, 1), 6.8, dt)
+    const motion = speedCamera(car, mode, camera.aspect, dt, extra.fx !== false, rewinding)
     sway = smooth(sway, clamp(car.ay / 14, -1, 1), 5.2, dt)
     lean = smooth(lean, sway, 9.5, dt)
     const cockpit = mode === 3
     const first = mode >= 2
-    const far = mode === 1
     // The chassis pivot rises above the roof on inversion. Keep the
     // vehicle in frame without rotating the horizon along with the body.
     tumble = first ? 0 : smooth(tumble, car.tumbled ? 1 : 0, 9, dt)
     const afloat = splash ? 1-Math.exp(-4*(game.elapsed-splash.time)) : 0
-    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push) + afloat*1.35 + tumble*.85
-    const height = vehicleScale * (cockpit ? -push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
+    const back = vehicleScale * motion.back + afloat * 1.35 + tumble * 0.85
+    const height = vehicleScale * motion.height
     const yaw = (first ? car.yaw : heading) + look.yaw
     const age = game.impact ? game.elapsed - game.impact.time : 1
     const kick = game.impact && !rewinding ? Math.min(1, game.impact.severity / 9) * Math.exp(-8 * age) : 0
@@ -233,20 +230,14 @@ export function createView(canvas, settle = false) {
       arm = Math.min(reach,smooth(arm,reach,5,dt))
       p.set(car.x+(p.x-car.x)*arm, roof+(p.y-roof)*arm, car.z+(p.z-car.z)*arm)
     } else arm = 1
-    const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm) - .18*tumble
-    const nod = tilt + push * 0.015 - kick * 0.031
+    const nod = motion.tilt - 0.13 * (1 - arm) - 0.18 * tumble - kick * 0.031
     const roll = -lean * 0.034 + displacement * 0.036
     if (cockpit) placeCockpit(camera, player.root, eye, look, nod, roll)
     else {
       const cameraPitch = splash ? -.11-.15*afloat : pitch*Math.cos(look.yaw)
       camera.rotation.set(nod + cameraPitch - look.pitch, -yaw, roll, 'YXZ')
     }
-    const narrow = Math.max(0, 1.37 - camera.aspect)
-    const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
-    const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
-    const targetFov = baseFov + push * 1.8 + (rewinding ? 8 : 0)
-    fov = smooth(fov ?? targetFov, targetFov, 5, dt)
-    camera.fov = fov + 16*(1-arm)
+    camera.fov = Math.min(104, motion.fov + 16 * (1 - arm))
     if (orbit) {
       const {range,angle,tilt}=orbit
       const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-113.4,-4.1,4],[97,-1095,16]]
@@ -286,8 +277,7 @@ export function createView(canvas, settle = false) {
     }
     // Air streaks: reborn ahead of the camera, left behind as the car passes them.
     const fast = Math.abs(car.speed)
-    const wanted = !orbit && extra.fx !== false ? clamp((fast - 24) / 50, 0, 1) : 0
-    rushAmount = smooth(rushAmount, wanted + (extra.fx !== false ? clamp(push, 0, 1) * 0.25 * clamp(fast / 30, 0, 1) : 0), 4, dt)
+    const rushAmount = orbit ? 0 : motion.rush
     streaks.material.opacity = Math.min(0.5, rushAmount * 0.6)
     streaks.visible = rushAmount > 0.03
     if (streaks.visible) {
@@ -338,8 +328,8 @@ export function createView(canvas, settle = false) {
   function reset() {
     arm = 1
     heading = undefined
-    fov = undefined
-    push = sway = lean = tumble = 0
+    speedCamera = createSpeedCamera()
+    sway = lean = tumble = 0
     fx.reset()
   }
   return { render, quality, reset }

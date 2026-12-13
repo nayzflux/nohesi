@@ -107,7 +107,7 @@ Dans **Pause → Réglages** :
 - **Antipatinage et stabilité** corrige aussi le lacet au-delà d’un certain angle de dérive. **Aide au contre-braquage** oriente les roues avant vers la trajectoire dès que l’arrière décroche, au clavier et à la manette. Les deux cochées, une glissade se rattrape presque seule. Sans l’antipatinage, la voiture dérive largement avant de revenir. Sans aucune des deux, elle part en tête-à-queue.
 - **Densité du trafic** va de la ville vide à une circulation très dense. Le jeu remplit chaque voie séparément et donne la priorité à la route empruntée. Le réglage maximal correspond à **Très dense** en salon.
 - **Cycle jour / nuit** fait défiler une journée en vingt minutes ; **Heure** fixe le moment. La nuit allume les lampadaires, les fenêtres et les phares.
-- **Effets de vitesse** étire les bords de l’image, ajoute des filets d’air et assombrit les coins à haute vitesse.
+- **Effets de vitesse** élargit progressivement le champ de vision, étire les bords de l’image et ajoute des filets d’air. La caméra recule à l’accélération et plonge au freinage. Le mouvement est plus discret en cockpit. Décochez cette option pour stabiliser le cadrage.
 
 Les suspensions réagissent au revêtement, aux bordures, aux bosses et aux creux du profil de la route. Un freinage appuyé laisse des traces de pneus, plus sombres si l’ABS est coupé.
 
