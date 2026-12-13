@@ -21,7 +21,9 @@ const landMaterial=new T.MeshLambertMaterial({vertexColors:true})
 const shapes = {
   box:new T.BoxGeometry(), crown:new T.IcosahedronGeometry(.55,0),
   drum:new T.CylinderGeometry(.5,.5,1,12), spire:new T.ConeGeometry(.5,1,8),
-  dome:new T.SphereGeometry(.5,12,6)
+  dome:new T.SphereGeometry(.5,12,6),
+  // Lamp masts, lantern glass and litter bags narrow towards the top.
+  taper:new T.CylinderGeometry(.3,.5,1,10)
 }
 const dummy = new T.Object3D()
 export function batch() {

@@ -1,3 +1,5 @@
+// Street furniture and sign models have their own file; run them with the same command.
+import './furniture.test.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp, playerHalfWidth, playerHalfLength, trafficHalfLength } from '../src/physics.js'
