@@ -1,0 +1,56 @@
+{
+  "lapCheckpoints": [[-746,1866],[-1810,-245],[-3240,-2100],[-694,-4020],[1800,-3375],[4310,-3160],[5680,1300],[3370,4310],[670,4120],[-917,2755]],
+  "tunnelNames": [
+    {"name":"Tunnel de Fourvière","number":"M6"},
+    {"name":"Tunnel de Caluire","fast":true,"maxZ":-2900,"minX":-1600},
+    {"name":"Tunnel de Rochecardon","fast":true,"maxZ":-2900},
+    {"name":"Tunnel de la Duchère","fast":true},
+    {"name":"Tunnel de la Croix-Rousse","minZ":-2000,"maxZ":-1550}
+  ],
+  "tunnelProfiles": {
+    "Tunnel de Caluire": {
+      "reason": "Missing underground returns beneath the Saône. The sag is estimated.",
+      "portalsOnly": true, "sagX": [-1510,-710,260], "dropDm": 139
+    },
+    "Tunnel de la Croix-Rousse": {
+      "reason": "IGN contains a plateau sample in the bore. The longer service tracks have distinct elevations.",
+      "maxSpanX": 1700, "maxY": 180
+    }
+  },
+  "bores": [
+    {
+      "label": "Perrache M6",
+      "reason": "Axes converge at the east portal. The underground longitudinal profiles are estimates between surveyed portals.",
+      "origin": [-647,863],
+      "direction": [0.9103,0.4139],
+      "extent": [-6,255,42],
+      "minSpan": 175,
+      "length": 250,
+      "taper": 31,
+      "axes": [[-28.45,-27.9],[-18.05,-18.45],[-8.1,-8.6],[0.2,0.52],[9.75,9.43],[19.52,20],[37.56,38.38]],
+      "profileBounds": [-2.5,251,-30,39],
+      "weight": 11,
+      "profiles": [
+        {"shape":"sag","coefficients":[161.47,4.83,0.83]},
+        {"shape":"sin","min":-14,"max":-4,"coefficients":[161.6,-0.28]},
+        {"shape":"cubic","min":15,"max":28,"coefficients":[166.38,0.96,0.42]},
+        {"shape":"ease","min":28,"coefficients":[166.35,-3.1,0.88]}
+      ]
+    }
+  ],
+  "switchbacks": [
+    {
+      "name": "Rue des Farges",
+      "reason": "IGN cuts across the stairs. OSM ways 35016657, 280834359 and 4298020 define the two branches. Keep both elevations at the parapet.",
+      "match": [-913.4,20.3],
+      "pivot": [-924.9,29.52],
+      "pivotY": 231.13,
+      "lower": [[-896.72,10.06],[-900.95,11.35],[-904.95,13.56],[-907.73,15.17],[-912.6,18.96],[-919.78,25.64],[-922.54,29.15],[-923.37,29.69],[-924.14,29.79]],
+      "upper": [[-925.64,28.83],[-925.85,27.85],[-925.51,26.8],[-922.66,23.29],[-910.55,9.60],[-908.37,4.90],[-906.89,0.69],[-902.4,-25],[-902,-32.4]],
+      "sections": [[8,4,10,0,0,31],[5,8,10,0,0,31]],
+      "chainage": [0,8,16,25,34,40,44,50,67.5,77,102,118],
+      "heights": [226.32,227.03,228.04,229.06,230.34,231.01,231.14,231.32,232.55,233.34,235.53,236.27],
+      "weight": 20
+    }
+  ]
+}

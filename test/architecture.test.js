@@ -4,6 +4,7 @@ import { architecture, missingFaces, streetWalls } from '../src/architecture.js'
 import { supportedSpans } from '../src/storefronts.js'
 import { trim } from '../src/facades.js'
 import { buildings } from '../src/placement.js'
+import { deckEvidence, matchDeck, duplicateDeck } from '../src/deck-match.js'
 import { terrain } from '../src/terrain.js'
 import { prism, reserve, roadCandidates } from '../src/clearance.js'
 import { segmentAt, road, width } from '../src/road.js'
@@ -215,9 +216,17 @@ test('Gailleton and Galliéni do not draw obsolete bridge shells above the lower
     const tile=terrain(x,z)
     const old=new Set()
     for(const id of ids){
-      const [bridge,xyz]=buildings(tile)[id]
+      const [bridge,xyz,indices]=buildings(tile)[id]
       assert.ok(bridge)
-      for(let i=0;i<xyz.length;i+=3)old.add(xyz.slice(i,i+3).map(v=>v/10).join(','))
+      const points=[]
+      for(let i=0;i<xyz.length;i+=3){
+        const p=xyz.slice(i,i+3).map(v=>v/10)
+        old.add(p.join(','))
+        points.push(p)
+      }
+      assert.equal(duplicateDeck(matchDeck(points,indices)),true)
+      // Reindex and reverse winding as after a fresh CityGML conversion.
+      assert.equal(duplicateDeck(matchDeck(points.reverse(),indices.map(i=>points.length-1-i).reverse())),true)
     }
     let faces=0
     architecture(tile,{prop(){},face(a,b,c,d,color){
@@ -227,6 +236,28 @@ test('Gailleton and Galliéni do not draw obsolete bridge shells above the lower
     }},materials)
     assert.ok(faces>0)
   }
+})
+
+test('Only a matching bridge can replace a shell, with no votes from tunnels or other levels',()=>{
+  const shell=[[0,10,0],[40,10,0],[40,10,6],[0,10,6]]
+  const flat=[0,1,2,2,3,0]
+  const deck={id:1,a:{x:0,y:10,z:3},b:{x:40,y:10,z:3},dx:1,dz:0,len:40,grade:0,width:3,bridge:true}
+  const matches=(roads,p=shell,idx=flat)=>duplicateDeck(deckEvidence(p,idx,roads))
+  assert.ok(matches([deck]))
+  assert.ok(!matches([{...deck,bridge:false}]))
+  assert.ok(!matches([{...deck,tunnel:true}]))
+  assert.ok(!matches([{...deck,a:{...deck.a,y:16},b:{...deck.b,y:16}}]))
+  // Several coincident short bridges do not add up to a longer one.
+  const spur={...deck,b:{...deck.b,x:11},len:11}
+  assert.ok(!matches([spur,spur,spur,spur]))
+  // Real parapets and piers must not be discarded with a flat slab.
+  assert.ok(!matches([deck],[...shell,[0,14,0],[40,14,0]],[...flat,0,1,5,0,5,4]))
+  const crossing={...deck,id:2,a:{x:20,y:7,z:-4},b:{x:20,y:7,z:10},dx:0,dz:1,len:14,bridge:false}
+  assert.ok(!matches([crossing]))
+  assert.ok(!matches([crossing,spur]))
+  const high={...deck,a:{...deck.a,y:12},b:{...deck.b,y:12}}
+  assert.ok(!matches([high]))
+  assert.ok(matches([high,crossing]))
 })
 
 test('Farges model 58 receives its missing roof triangle in the rendered batch',()=>{

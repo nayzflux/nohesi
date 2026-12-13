@@ -5,7 +5,9 @@
   "scripts": {
     "start": "node scripts/server.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/bake-streets.mjs --publish",
+    "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish",
+    "check:streets": "node scripts/check-street-packs.mjs",
+    "generate:banks": "node scripts/bank-probes.mjs --probes && python scripts/bank_survey.py && node scripts/banks.mjs",
     "build:offline": "vite build --mode offline",
     "check:underpasses": "node scripts/check-underpasses.mjs",
     "check:paths": "node scripts/check-paths.mjs",

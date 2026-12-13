@@ -15,11 +15,18 @@ test('Path corrections match their source ways and do not obstruct lanes below',
     const tile={key:+id,paths:raw(+id)[4]}
     const adjusted=pathProfiles(tile)
     const changes=[]
-    for(const [i,kind,x,z,levels] of rows){
+    for(const [i,kind,x,z,levels,part,rest] of rows){
       const original=tile.paths[i],way=adjusted[i]
       assert.deepEqual([original[0],...original[3].slice(0,2)],[kind,x,z])
       assert.equal(way[4],levels)
       assert.equal(way[3].length,levels.length*2)
+      if(rest){
+        const [start,end]=part[0]===x && part[1]===z?[part,rest]:[rest,part]
+        assert.deepEqual(start.slice(0,2),[x,z])
+        assert.deepEqual(start.slice(-2),end.slice(0,2))
+        assert.deepEqual(end.slice(-2),original[3].slice(-2))
+        assert.ok(adjusted.some(([k,,raised,p])=>k===kind && !raised && p===rest))
+      }
       if(original[4])assert.ok(levels.every((h,j)=>h-original[4][j]<=22.001))
       changes.push(way)
     }
@@ -32,6 +39,36 @@ test('Path corrections match their source ways and do not obstruct lanes below',
     }})
   }
   assert.ok(count>1000)
+})
+
+test('Shared decks keep one slab frame, railings and elevations across way splits',()=>{
+  const ends=new Map()
+  let joints=0,slabs=0
+  for(const id of Object.keys(profiles)){
+    const tile={key:+id,paths:raw(+id)[4]}
+    for(const [kind,,bridge,p,h,deck] of pathProfiles(tile)){
+      if(!deck)continue
+      assert.ok(bridge)
+      assert.ok([-1,0,1].includes(deck[0]))
+      if(deck.length===4){
+        const [,nx,nz,width]=deck
+        assert.equal(kind,'tram')
+        assert.ok(Math.abs(Math.hypot(nx,nz)-1)<1e-5 && width>0)
+        slabs++
+      }else assert.equal(deck.length,1)
+      for(const i of [0,h.length-1]){
+        const key=[kind,p[2*i],p[2*i+1]].join('/')
+        if(ends.has(key)){
+          const other=ends.get(key)
+          assert.ok(Math.abs(other.y-h[i])<.01,key)
+          assert.deepEqual(deck.slice(1),other.frame,key)
+          joints++
+        }
+        ends.set(key,{y:h[i],frame:deck.slice(1)})
+      }
+    }
+  }
+  assert.ok(slabs>1 && joints>slabs)
 })
 
 test('Galliéni tramways and cycleway span the ramps continuously at the simulated rail height',()=>{

@@ -13,6 +13,7 @@ import warnings
 import numpy as np
 import shapely as geo
 from shapely.geometry import shape
+from lyon_alignments import overrides
 from lyon_dem import root, shared, to_l93
 
 
@@ -213,10 +214,9 @@ def profiles(ways, ground):
                 keep = raw[a:b][ok[a:b]]
                 if len(keep):
                     valid[a:b] &= np.abs(raw[a:b]-np.median(keep))<max(6,way[-1].length*.07)
-            if way[0].lower()=='tunnel de la croix-rousse' and abs(xy[a,0]-xy[b-1,0])<1700:
-                # One bore has an IGN point at 259 m on the plateau. The two
-                # service tracks further north are distinct, higher passages.
-                valid[a:b] &= values[a:b]<180
+            spec=overrides['tunnelProfiles'].get(way[0],{})
+            if 'maxY' in spec and abs(xy[a,0]-xy[b-1,0])<spec['maxSpanX']:
+                valid[a:b] &= values[a:b]<spec['maxY']
     for p,idx in ends.items():
         # A service street ends on the hillside directly above a vertex
         # shared by the two halves of the Croix-Rousse tunnel.
@@ -269,7 +269,7 @@ def profiles(ways, ground):
                 # as the rue Terme tunnel. Exclude ground returns at portals.
                 linear = h[0]+(h[-1]-h[0])*dist/dist[-1]
                 keep &= np.abs(h-linear) <= max(.55, min(5., dist[-1]*.015))
-                if name=='Tunnel de Caluire':
+                if overrides['tunnelProfiles'].get(name,{}).get('portalsOnly'):
                     keep[1:-1] = False
             if f&4:
                 h[~keep] = np.interp(dist[~keep],dist[keep],h[keep])

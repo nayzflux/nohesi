@@ -6,7 +6,7 @@ import { frame, sample, surfaceY } from './surface.js'
 import { landHeight } from './terrain.js'
 import { prism, reserve } from './clearance.js'
 import { tileId } from './lyon.js'
-import { abutmentWalls, bankWalls } from './retaining-backs.js'
+import { abutmentWalls, bankWalls, retains } from './retaining-backs.js'
 
 const approaches=new Set(), cache=new Map(),contacts=new Map()
 for(const {segments} of network){
@@ -53,6 +53,7 @@ export function retainingWalls(key){
   for(const q of roadTiles.get(key)??[]){
     if(!approaches.has(q)) continue
     for(const side of [-1,1]){
+      if(retains(q,side))continue
       const a=edge(q,side,0),b=edge(q,side,1)
       if(!Number.isFinite(a.cap+b.cap)||Math.max(a.cap-a.y,b.cap-b.y)<1.55)continue
       const dx=b.x-a.x,dz=b.z-a.z, len=Math.hypot(dx,dz)
@@ -82,7 +83,7 @@ export function retainingWalls(key){
 
 export function drawRetaining(key,batch){
   const clear=reserve(batch,{margin:.31,bottom:-.1,top:4.28,tunnelTop:6.1})
-  for(const {a,b,q,side,abutment,bank} of retainingWalls(key)){
+  for(const {a,b,q,side,abutment,bank,median} of retainingWalls(key)){
     const band=(low,high,color)=>batch.face([a.x,low(a),a.z],[b.x,low(b),b.z],
       [b.x,high(b),b.z],[a.x,high(a),a.z],color)
     if(bank) {
@@ -94,7 +95,7 @@ export function drawRetaining(key,batch){
         const nx=side*(f.nax+(f.nbx-f.nax)*t),nz=side*(f.naz+(f.nbz-f.naz)*t)
         const point=(d,y)=>[p.x+nx*d,y,p.z+nz*d]
         const lip=point(.29,p.cap),rear=point(.29,p.y)
-        const run=side<0?1.25:3.6
+        const run=median?1.25:3.6
         const toe=point(run,0)
         toe[1]=Math.min(p.cap-.21,landHeight(toe[0],toe[2],false)-.16)
         return [point(0,p.cap),lip,point(.29,p.cap-.18),toe,rear]
