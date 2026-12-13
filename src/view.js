@@ -3,7 +3,8 @@ import { porsche, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
 import { optics } from './optics.js'
 import { buildWorld } from './scenery.js'
-import { road, trafficPose } from './road.js'
+import { road, trafficPose, segmentAt } from './road.js'
+import { surfaceY } from './surface.js'
 import { smooth, clamp, vehicleScale } from './physics.js'
 import { texture } from './graphics.js'
 import { createCockpit } from './cockpit.js'
@@ -134,6 +135,8 @@ export function createView(canvas) {
       const t = game.traffic[i]
       const p = trafficPose(t)
       if (Math.hypot(p.x - car.x, p.z - car.z) > 370) continue
+      // Civilians stand on the same surface as everything else at a junction.
+      if (!(t.blend > 0)) p.y = surfaceY(segmentAt(t.s), p.x, p.z)
       const type = t.type
       if (!traffic.has(i) || traffic.get(i).type !== type) {
         if (traffic.has(i)) scene.remove(traffic.get(i).model)
