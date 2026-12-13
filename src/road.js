@@ -454,10 +454,109 @@ export function road(s,offset=0) {
   return {x:a.x+dx*d-dz*offset, z:a.z+dz*d+dx*offset, y:a.y+d*grade, yaw, grade}
 }
 
-// Civilian cars interpolate between lanes as they turn. Use this same pose
-// for collision detection, traffic planning and display.
+// Sample lane centres at regular distances, independent of the survey's
+// uneven spacing. Extend the tangent at dead ends and wrap around the ring.
+const stations = new Map()
+function laneStation(route, index, step) {
+  const s = route.start + index * step
+  if (stations.has(s)) return stations.get(s)
+  const p = road(s)
+  const over = route.loop ? 0 : s - wrap(s)
+  p.x += over * Math.sin(p.yaw)
+  p.z -= over * Math.cos(p.yaw)
+  // Spread a rotation over neighbouring stations. A raw offset at a
+  // hairpin can otherwise fold the inside lane back on itself.
+  const before = segmentAt(s - step).yaw - p.yaw
+  const after = segmentAt(s + step).yaw - p.yaw
+  let heading = p.yaw
+  if (Math.cos(before) < 0.8 || Math.cos(after) < 0.8) {
+    heading += 0.25 * (
+      Math.atan2(Math.sin(before), Math.cos(before)) +
+      Math.atan2(Math.sin(after), Math.cos(after))
+    )
+  }
+  p.nx = Math.cos(heading)
+  p.nz = Math.sin(heading)
+  stations.set(s, p)
+  return p
+}
+
+// A quadratic B-spline has a continuous tangent even at a sharp seam.
+// The derivative gives the distance travelled in the lane per metre
+// along the street axis, which differs on the inside and outside of a bend.
+function lanePath(s, offset = 0) {
+  const route = axis(s)
+  const step = route.loop ? route.size / Math.round(route.size / 4) : 4
+  const station = (s - route.start) / step
+  const i = Math.round(station)
+  const u = station - i + 0.5
+  const a = laneStation(route, i - 1, step)
+  const b = laneStation(route, i, step)
+  const c = laneStation(route, i + 1, step)
+  const p = road(s, offset)
+  const straight = Math.abs(a.yaw - b.yaw) + Math.abs(c.yaw - b.yaw) < 1e-8
+  const parallel = Math.abs(a.nx - b.nx) + Math.abs(c.nx - b.nx) +
+    Math.abs(a.nz - b.nz) + Math.abs(c.nz - b.nz) < 1e-8
+  if (straight && (!offset || parallel)) return p
+
+  const ax = a.x + offset * a.nx
+  const az = a.z + offset * a.nz
+  const bx = b.x + offset * b.nx
+  const bz = b.z + offset * b.nz
+  const cx = c.x + offset * c.nx
+  const cz = c.z + offset * c.nz
+  const dx = mix(bx - ax, cx - bx, u)
+  const dz = mix(bz - az, cz - bz, u)
+  const first = 0.5 * (1 - u) ** 2
+  const last = 0.5 * u ** 2
+  p.x = bx + first * (ax - bx) + last * (cx - bx)
+  p.z = bz + first * (az - bz) + last * (cz - bz)
+  p.yaw = Math.atan2(dx, -dz)
+  p.scale = Math.hypot(dx, dz) / step
+  return p
+}
+
+// Connect two lane tangents before entering the junction. The endpoints
+// stay fixed even if the driver has to stop halfway through the turn.
+export function junctionPath(entry, exit, span) {
+  const a = lanePath(entry.s, entry.offset)
+  const b = lanePath(exit.s, exit.offset)
+  const hairpin = Math.cos(b.yaw - a.yaw) * entry.dir * exit.dir < -0.5
+  const chord = Math.hypot(b.x - a.x, b.z - a.z)
+  const handle = hairpin ? Math.min(span * 1.1, chord * 0.78) : chord * 0.4
+  const c = {
+    x: a.x + entry.dir * Math.sin(a.yaw) * handle,
+    z: a.z - entry.dir * Math.cos(a.yaw) * handle
+  }
+  const d = {
+    x: b.x - exit.dir * Math.sin(b.yaw) * handle,
+    z: b.z + exit.dir * Math.cos(b.yaw) * handle
+  }
+  return { entry, exit, span, a, b, c, d }
+}
+
+function junctionPose(t) {
+  const { entry, exit, span, a, b, c, d } = t.join
+  const progress = t.blend > 0 ? 1 + delta(t.s, exit.s) * exit.dir / (2 * span)
+    : delta(t.s, entry.s) * entry.dir / (2 * span)
+  const u = clamp(progress, 0, 1)
+  const v = 1 - u
+  const dx = v ** 2 * (c.x - a.x) + 2 * u * v * (d.x - c.x) + u ** 2 * (b.x - d.x)
+  const dz = v ** 2 * (c.z - a.z) + 2 * u * v * (d.z - c.z) + u ** 2 * (b.z - d.z)
+  return {
+    x: v ** 3 * a.x + 3 * u * v * (v * c.x + u * d.x) + u ** 3 * b.x,
+    z: v ** 3 * a.z + 3 * u * v * (v * c.z + u * d.z) + u ** 3 * b.z,
+    y: mix(a.y, b.y, u),
+    yaw: Math.atan2(dx * t.direction, -dz * t.direction),
+    grade: mix(a.grade * entry.dir, b.grade * exit.dir, u) * t.direction,
+    scale: 3 * Math.hypot(dx, dz) / (2 * span)
+  }
+}
+
+// Use the same path for collision detection, traffic planning and display.
 export function trafficPose(t) {
-  const pose = road(t.s, t.offset)
+  if (t.join) return junctionPose(t)
+  const pose = lanePath(t.s, t.offset)
   if (t.blend > 0) {
     const k = t.blend * t.blend * (3 - 2 * t.blend)
     pose.x = mix(pose.x, t.bx, k)
@@ -469,6 +568,21 @@ export function trafficPose(t) {
     pose.grade = mix(pose.grade, t.bgrade * t.direction, k)
   }
   return pose
+}
+
+export function trafficTravel(t, dt) {
+  const scale = Math.max(0.45, trafficPose(t).scale ?? 1)
+  const distance = t.speed * dt
+  if (t.join) {
+    // Spend only the remaining part of the curve at its local scale.
+    // The rest of the step already follows the outgoing lane.
+    const { exit, b } = t.join
+    const left = delta(exit.s, t.s) * t.direction
+    if (left >= 0 && distance > left * scale) {
+      return left + (distance - left * scale) / Math.max(0.45, b.scale ?? 1)
+    }
+  }
+  return distance / scale
 }
 
 // Candidate streets close enough to intersect a short strip of sidewalk or paint.

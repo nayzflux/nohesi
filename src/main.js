@@ -1,7 +1,7 @@
 import { welcome } from './welcome.js'
 import { competition } from './competition.js'
 import { bindMap, overview, previewRoute, showRoute } from './atlas.js'
-import { createGame, advance, recover } from './game.js'
+import { createGame, advance, recover, setTrafficDensity } from './game.js'
 import { controls } from './input.js'
 import { createView } from './view.js'
 import { engine } from './audio.js'
@@ -343,7 +343,7 @@ function frame(now) {
       if(route)positionOnRoute()
       dirty = true
     } else if (started) {
-      game.density = races.racing?0:settings.density
+      setTrafficDensity(game, races.racing ? 0 : settings.density)
       advance(game, input, dt)
       if(!race) timeline.remember(game)
       dirty = true

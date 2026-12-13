@@ -370,7 +370,7 @@ export function collideTransitFleet(game) {
     }
     if (!a?.changed) continue
     updateVehicle(a)
-    if (t.blend>0) {
+    if (t.blend > 0 && !t.join) {
       t.bx+=a.x-a.initialX
       t.bz-=a.z-a.initialZ
     }

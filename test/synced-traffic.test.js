@@ -30,6 +30,16 @@ test('Shared fleet advances only once per tick and covers distant players', () =
   assert.deepEqual(trafficFrame(room,a,200),[])
 })
 
+test('Very dense rooms send the expanded fleet to both nearby drivers', () => {
+  const room = lobby(500, 500)
+  room.density = 2
+  const [a, b] = room.players.values()
+  const frame = trafficFrame(room, a, 0)
+  assert.ok(frame.length > 100)
+  assert.deepEqual(trafficFrame(room, b, 0), frame)
+  assert.ok(frame.every(row => row.every(Number.isFinite)))
+})
+
 test('Shared client predicts motion and turn blends, stops on lost sync and never populates locally', () => {
   const game = createGame(0,{},300)
   game.sharedTraffic = game.streaming = true

@@ -6,7 +6,7 @@ import dent from './sounds/impactPlate_heavy_002.ogg?inline'
 import glass from './sounds/impactGlass_heavy_000.ogg?inline'
 import thump from './sounds/impactPunch_heavy_002.ogg?inline'
 import { clamp } from './physics.js'
-import { tunnel, road } from './road.js'
+import { tunnel, trafficPose } from './road.js'
 
 const samples = { idle, load, redline, clang, dent, glass, thump }
 const unit = value => clamp(value, 0, 1)
@@ -208,7 +208,7 @@ export function engine() {
     mix('rewind', rewinding ? 0.62 : 0, 1, 490 + 390 * Math.sin(time * 5) ** 2)
     let passing = 0
     for (const t of game.traffic) {
-      const other = road(t.s, t.offset)
+      const other = trafficPose(t)
       const gap = Math.hypot(car.x - other.x, car.z - other.z)
       if (gap >= 12) continue
       const closing = car.speed - t.direction * t.speed * Math.cos(car.yaw - other.yaw)

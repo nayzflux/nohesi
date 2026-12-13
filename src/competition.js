@@ -72,6 +72,7 @@ const layout=`
       <label>Trafic <select id="roomDensity" aria-label="Trafic du salon">
         <option value="0">Aucun</option><option value="0.5">Léger</option>
         <option value="1" selected>Normal</option><option value="1.5">Dense</option>
+        <option value="2">Très dense</option>
       </select></label>
     </div>
     <div id="online" hidden>

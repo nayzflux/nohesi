@@ -1,12 +1,12 @@
 import { clamp, trafficHalfWidth } from './physics.js'
-import { bounds, delta, wrap, segmentAt } from './road.js'
+import { axis, bounds, delta, wrap, road, junctionPath, trafficTravel } from './road.js'
 
 const cm = value => Math.round(value * 100)
 const milli = value => Math.round(value * 1000)
 
 // Keep the road coordinate (which also identifies a deck) rather than
-// broadcasting a world transform. The optional tail preserves the approach
-// during the 750 ms blend from one street to the next.
+// broadcasting a world transform. Only a turning vehicle needs the two
+// lane endpoints so clients can reconstruct the same curve.
 export function trafficRow(t, age = 0) {
   // A poll can fall between simulation ticks. Project a copy to the
   // response timestamp, without advancing the authoritative room twice.
@@ -17,7 +17,13 @@ export function trafficRow(t, age = 0) {
   const row = [t.id, cm(t.s), cm(t.offset), t.type, t.direction, cm(t.speed),
     cm(t.sideSpeed), milli(t.angle), cm(t.spin), cm(t.stun), t.signal,
     t.turn, +t.brake, cm(t.flash), t.signal ? cm(t.signalTime) : 0]
-  if (t.blend > 0) row.push(milli(t.blend),cm(t.bx),cm(t.by),cm(t.bz),milli(t.byaw),milli(t.bgrade))
+  if (t.join) {
+    const { entry, exit, span } = t.join
+    row.push(t.blend > 0 ? 1000 : 0, cm(entry.s), cm(entry.offset), entry.dir,
+      cm(exit.s), cm(exit.offset), exit.dir, cm(span))
+  } else if (t.blend > 0) {
+    row.push(milli(t.blend),cm(t.bx),cm(t.by),cm(t.bz),milli(t.byaw),milli(t.bgrade))
+  }
   return row
 }
 
@@ -27,7 +33,11 @@ function decode(row) {
     sideSpeed:sideSpeed/100, angle:angle/1000, spin:spin/100, stun:stun/100, signal,
     turn, brake:!!brake, flash:flash/100, signalTime:time/100, blend:(blend || 0)/1000,
     lastGap:0, cross:null, ds:0, dx:0, da:0 }
-  if (blend) {
+  if (row.length === 23) {
+    const entry = { s: row[16] / 100, offset: row[17] / 100, dir: row[18] }
+    const exit = { s: row[19] / 100, offset: row[20] / 100, dir: row[21] }
+    t.join = junctionPath(entry, exit, row[22] / 100)
+  } else if (blend) {
     t.bx=row[16]/100
     t.by=row[17]/100
     t.bz=row[18]/100
@@ -37,34 +47,22 @@ function decode(row) {
   return t
 }
 
-// Preserve world heading at polyline seams. Local yaw is measured in the
-// street segment's frame, which can change instantly underneath the car.
-export function steerAcrossSeam(t, previous) {
-  const q = segmentAt(t.s)
-  if (previous === q) return
-  const change = previous.yaw - q.yaw
-  // At a tight corner the normal rotates abruptly. On the outside lane
-  // this can shift an offset centre by several metres in a single frame.
-  // Extend the incoming lane tangent and ease across the missing arc.
-  const shift = Math.abs(2 * t.offset * Math.sin(change / 2))
-  if (shift > .18 && (t.blend < .32 || shift > 1.5)) {
-    const d = delta(t.s,previous.s)
-    t.bx = previous.a.x + previous.dx*d - previous.dz*t.offset
-    t.bz = previous.a.z + previous.dz*d + previous.dx*t.offset
-    t.by = previous.a.y + previous.grade*d
-    t.byaw = previous.yaw + t.angle + (t.direction < 0 ? Math.PI : 0)
-    t.bgrade = previous.grade*t.direction
-    t.blend = 1
-  }
-  t.angle += Math.atan2(Math.sin(change),Math.cos(change))
-}
-
-// Carry the incoming tangent through a turn instead of pausing on the last
-// point before the blend accelerates abruptly down the next street.
 export function advanceTurn(t, dt) {
+  if (t.join) {
+    const { entry, exit } = t.join
+    const sameStreet = axis(entry.s) === axis(exit.s)
+    if ((t.blend || sameStreet) && delta(t.s, exit.s) * exit.dir >= 0) {
+      t.offset = exit.offset
+      t.join = undefined
+      t.blend = 0
+      t.turn = 0
+    }
+    return
+  }
   if (!(t.blend > 0)) return
+  // Very short links may end before a full curve can be fitted.
   const travel = t.speed * dt
-  const aim = segmentAt(t.s).yaw + (t.direction < 0 ? Math.PI : 0) - t.byaw
+  const aim = road(t.s).yaw + (t.direction < 0 ? Math.PI : 0) - t.byaw
   t.byaw += clamp(Math.atan2(Math.sin(aim),Math.cos(aim)) * 2.8, -1.6, 1.6) * dt
   t.bx += travel * Math.sin(t.byaw)
   t.bz -= travel * Math.cos(t.byaw)
@@ -74,10 +72,16 @@ export function advanceTurn(t, dt) {
 
 function extrapolate(t, dt) {
   const weight = 1 - Math.exp(-18 * dt)
-  const previous = segmentAt(t.s)
-  t.s = wrap(t.s + t.speed * t.direction * dt + t.ds * weight)
+  const next = t.s + trafficTravel(t, dt) * t.direction + t.ds * weight
+  t.s = wrap(next)
+  if (t.join && !t.blend && Math.abs(next - t.s) > 0.001) {
+    const { exit, span } = t.join
+    t.direction = exit.dir
+    t.offset = exit.offset
+    t.s = wrap(exit.s + exit.dir * (Math.abs(next - t.s) - span))
+    t.blend = 1
+  }
   t.offset = bounds(t.s, t.offset + t.sideSpeed * dt + t.dx * weight, trafficHalfWidth + 0.05)
-  steerAcrossSeam(t, previous)
   t.angle += t.spin * dt + t.da * weight
   t.ds *= 1 - weight
   t.dx *= 1 - weight
@@ -114,17 +118,7 @@ export function receiveTraffic(game, frame, latencyMs = 0) {
     }
     next.set(t.id,t)
   }
-  // view.js pools meshes by array slot. Keep surviving vehicles in place.
-  const traffic = Array(next.size)
-  for (let i=0; i<traffic.length && i<game.traffic.length; i++) {
-    const id = game.traffic[i].id
-    if (!next.has(id)) continue
-    traffic[i] = next.get(id)
-    next.delete(id)
-  }
-  const added = next.values()
-  for (let i=0; i<traffic.length; i++) traffic[i] ??= added.next().value
-  game.traffic = traffic
+  game.traffic = Array.from(next.values())
   game.predictionLeft = 0.3 - latency
 }
 
