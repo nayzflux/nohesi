@@ -97,10 +97,12 @@ function wrap(text, limit) {
   return best
 }
 const styles = {
+  // "#88392e" for cream letters on a painted fascia, "#f4f1e8|#1d5b3a" to choose the ink.
   shop(ctx, W, text, colour) {
-    ctx.fillStyle = colour
+    const [ground, ink = '#fffae5'] = colour.split('|')
+    ctx.fillStyle = ground
     ctx.fillRect(0, 0, W, 64)
-    ctx.fillStyle = '#fffae5'
+    ctx.fillStyle = ink
     ctx.font = 'bold 32px Barlow, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
@@ -453,7 +455,7 @@ export function furniture(tile,batch) {
   wallPlates(tile,writer.board,shops)
   for (const shop of shops) {
     if (writer.full()) break
-    storefront(shop, prop, writer.board)
+    storefront(shop, prop, writer.board, face)
     windowPane(shop, face)
   }
   writer.finish()

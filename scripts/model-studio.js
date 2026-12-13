@@ -77,22 +77,73 @@ window.sheet = async (name, frame) => {
 }
 
 window.cars = async () => {
-  const { civilian } = await import('../src/cars.js')
-  const { content } = studio()
+  const { civilian, porsche } = await import('../src/cars.js')
+  const { texture } = await import('../src/graphics.js')
+  const { content, scene } = studio()
   content.clear()
-  const colours = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
-  colours.forEach((colour, i) => {
-    const model = civilian(colour, i % 4)
-    model.position.set((i % 4 - 1.5) * 3.4, 0.01, i < 4 ? 4.4 : -1.6)
-    model.rotation.y = i < 4 ? 0.5 : Math.PI + 0.6
-    for (const name of ['left', 'right', 'beams']) model.getObjectByName(name).visible = false
-    content.add(model)
+  // The same kind of sky as the game for the reflections of paint and glass.
+  scene.environment = texture(512, 256, ctx => {
+    const sky = ctx.createLinearGradient(0, 0, 0, 256)
+    sky.addColorStop(0, '#527fd1')
+    sky.addColorStop(0.47, '#fff3d4')
+    sky.addColorStop(0.53, '#4b4b55')
+    sky.addColorStop(1, '#252329')
+    ctx.fillStyle = sky
+    ctx.fillRect(0, 0, 512, 256)
   })
-  return {
-    'cars-front': shoot([0, 3.2, 17], [0, 0.7, 1.4], 30),
-    'cars-side': shoot([-17, 2.4, 7], [0, 0.7, 1.4], 30),
-    'cars-top': shoot([3, 12, 14], [0, 0.4, 1.4], 30)
+  scene.environment.mapping = T.EquirectangularReflectionMapping
+  scene.environmentIntensity = 0.39
+  const colours = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
+  const models = colours.map((colour, i) => {
+    const model = civilian(colour, i % 4)
+    // The second colour of each type brakes and signals; the first one drives on.
+    for (const name of ['left', 'right', 'beams', 'stop']) model.getObjectByName(name).visible = i > 3 && (name === 'stop' || name === 'left')
+    content.add(model)
+    return model
+  })
+  // Shows one colour of each type (or all eight), placed by spot(type, index).
+  const place = (set, spot) => models.forEach((model, i) => {
+    model.visible = set === undefined || set === i >> 2
+    const [x, z, turn = 0, size = 1] = spot(i % 4, i)
+    model.position.set(x, 0.01, z)
+    model.rotation.y = turn
+    model.scale.setScalar(size)
+  })
+  const shots = {}
+  for (const set of [0, 1]) {
+    const tag = set ? '2' : ''
+    // In a row, nose away from the camera as in traffic, then facing it.
+    place(set, type => [(type - 1.5) * 2.6, 0])
+    shots['cars-rear' + tag] = shoot([0.7, 2.3, 11.6], [0, 0.72, 0], 30)
+    shots['cars-front' + tag] = shoot([-0.7, 2.1, -11.6], [0, 0.72, 0], 30)
+    // Three quarters, rear then front.
+    place(set, type => [(type - 1.5) * 3.9, 0, -0.8])
+    shots['cars-quarter-rear' + tag] = shoot([0, 2.7, 17.5], [0, 0.7, 0], 30)
+    place(set, type => [(type - 1.5) * 3.9, 0, Math.PI - 0.8])
+    shots['cars-quarter-front' + tag] = shoot([0, 2.7, 17.5], [0, 0.7, 0], 30)
+    // Profiles, two by two.
+    for (const pair of [0, 2]) {
+      place(set, type => [type >> 1 === pair >> 1 ? 0 : 80, (type % 2 - 0.5) * 4.7])
+      shots['cars-side' + tag + '-' + pair] = shoot([17.2, 1.3, 0], [0, 0.95, 0], 30)
+    }
   }
+  place(undefined, (type, i) => [(type - 1.5) * 2.6, i < 4 ? 0 : -5.2])
+  shots['cars-top'] = shoot([0.01, 20, -2.6], [0, 0, -2.6], 30)
+  // The player's eye: the chase camera of the game, at the scale of the game.
+  const lanes = [[-3.1, -9], [0, -8], [3.1, -11], [-3.1, -24], [0, -21], [3.1, -27], [0, -38], [-3.1, -50]]
+  for (const shift of [0, 4]) {
+    place(undefined, (type, i) => [...lanes[(i + shift) % 8], 0, 0.84])
+    shots['cars-chase' + (shift ? '2' : '')] = shoot([0, 2.13, 5.9], [0, 2.13 - Math.tan(0.158) * 10, -4.1], 54)
+  }
+  // The player's car, from the front first.
+  content.clear()
+  const player = porsche()
+  content.add(player.root)
+  shots['player-front'] = shoot([-2.6, 1.25, -5.6], [0, 0.55, -0.6], 30)
+  shots['player-nose'] = shoot([0, 1.1, -6.4], [0, 0.55, 0], 30)
+  shots['player-rear'] = shoot([2.9, 1.7, 5.8], [0, 0.6, 0.4], 30)
+  shots['player-top'] = shoot([-1.5, 5.2, -5.2], [0, 0.4, -0.7], 30)
+  return shots
 }
 
 let view
