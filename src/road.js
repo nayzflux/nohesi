@@ -2,6 +2,7 @@ import { clamp } from './physics.js'
 import { unpack, tileId } from './lyon.js'
 import data from './map/streets.js'
 import decks from './map/decks.js'
+import constraints from './map/clearances.js'
 import { align } from './alignment.js'
 
 const stride = 100000
@@ -551,6 +552,53 @@ export function crossing(x,z,s,margin=0) {
 }
 
 settleNetwork()
+
+// Preserve axis lengths, grades and junction identity. The CityGML survey
+// can only narrow a cross-section. Adjacent spans share the same node.
+for (const [id, profile] of Object.entries(constraints)) {
+  const route=network[id]
+  if(!route || route.samples.length!==profile[0])continue
+  const {segments,samples}=route
+  samples.at(-1).half=segments.at(-1).width
+  for(let k=1;k<profile.length;k+=2){
+    const i=profile[k]
+    const protectedRoad=q=>q&&(q.bridge||q.fast||q.tunnel||q.major)
+    if(protectedRoad(segments[i-1])||protectedRoad(segments[i]))continue
+    samples[i].half=Math.min(samples[i].half,profile[k+1]/100)
+  }
+  for(const q of segments)q.width=Math.min(q.width,(q.a.half+q.b.half)/2)
+}
+
+// Parallel tunnel axes can be closer than the sum of the IGN widths.
+// Reserve space for both liners, even where one bore bends in the middle
+// of a longer opposing segment. Collect first, then apply symmetrically.
+const tubeWidths=new Map()
+for(const route of network)for(const q of route.segments){
+  if(!q.one||!q.tunnel)continue
+  for(const p of [q.a,q.b]){
+    for(const other of nearbySegments(p.x,p.z,q.width+13)){
+      if(!other.one||!other.tunnel||q.dx*other.dx+q.dz*other.dz>-.87)continue
+      const x=p.x-other.a.x,z=p.z-other.a.z
+      const d=clamp(x*other.dx+z*other.dz,0,other.len)
+      if(Math.abs(p.y-other.a.y-d*other.grade)>1.5)continue
+      const apart=Math.hypot(x-d*other.dx,z-d*other.dz)
+      const w=p.half??q.width, span=w+other.width
+      if(apart>=span+.32||apart<span*.72)continue
+      const factor=(apart-.32)/span
+      for(const [node,base] of [[p,w],[other.a,other.width],[other.b,other.width]]){
+        const half=node.half??base
+        const target=Math.min(half,Math.max(half-.88,2.38,base*factor))
+        tubeWidths.set(node,Math.min(target,tubeWidths.get(node)??Infinity))
+      }
+    }
+  }
+}
+for(const [node,w] of tubeWidths)node.half=w
+for(const route of network)for(const q of route.segments){
+  if(q.tunnel && (tubeWidths.has(q.a)||tubeWidths.has(q.b)))
+    q.width=((q.a.half??q.width)+(q.b.half??q.width))*.5
+}
+tubeWidths.clear()
 
 export const destinations = [
   // The car park at the end of the square, facing back towards the city.

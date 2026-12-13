@@ -33,7 +33,7 @@ try {
     const { createGame } = await import('/src/game.js')
     const { nearest } = await import('/src/road.js')
     const canvas = document.querySelector('canvas')
-    const view = createView(canvas)
+    const view = createView(canvas, true)
     window.capture = async ({ x, z, range, angle, tilt, hour }) => {
       const game = createGame(0, { density: 0 }, nearest(x, z, -1, 400).s)
       view.reset()

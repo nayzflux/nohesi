@@ -8,7 +8,7 @@ lamp.color.multiplyScalar(2.4)
 export function structure(q, batch, landHeight) {
   const {a,b,dx,dz,width,len,grade}=q
   const streets = nearbySegments((a.x+b.x)/2,(a.z+b.z)/2,len/2+width+14)
-  const clear=reserve(batch,{roads:streets,margin:-.12,bottom:.095,top:3.85})
+  const clear=reserve(batch,{roads:streets,margin:-.12,bottom:.095,top:q.tunnel?2.45:3.85})
   const at=(d,o=0,y=0)=>[a.x+dx*d-dz*o,a.y+grade*d+y,a.z+dz*d+dx*o]
   const section=(n,f,h,extra=0)=>{
     const u=f*(n.half??width)+extra
@@ -55,12 +55,38 @@ export function structure(q, batch, landHeight) {
     }
     return Math.max(3.08,h)
   }
+  // A low tunnel soffit is often only 3.1–3.8 m above its lane.
+  // Removing the full 3.85 m road envelope also removed that ceiling.
+  // The lining protects the cross traffic below while retaining the roof.
   const ha=ceiling(a),hb=ceiling(b)
   const roof=(p,f,offset)=>section(p,f,(p===a?ha:hb)+offset)
   const panel=(low,high,tint)=>clear.face(low(a),low(b),high(b),high(a),tint)
   panel(p=>roof(p,-.66,0),p=>roof(p,.66,0),0x444249)
   for(const side of [-1,1]){
-    const wall=(p,h,inset=0)=>section(p,side,h,side*(.23-inset))
+    // Twin tubes sometimes converge to a thin median. Share the free
+    // space between opposing carriageways instead of extruding a fixed
+    // 23 cm shoulder into the other traffic envelope and cutting it off.
+    const clearance=p=>{
+      const [x,y,z]=section(p,side,0)
+      let gap=.23
+      for(const other of streets){
+        if(!other.tunnel || dx*other.dx+dz*other.dz>-.84)continue
+        const u=x-other.a.x,v=z-other.a.z
+        const d=u*other.dx+v*other.dz
+        if(d<-.5||d>other.len+.5||Math.abs(other.a.y+other.grade*d-y)>1.3)continue
+        const lateral=(v*other.dx-u*other.dz)*side
+        const w0=other.a.half??other.width, w1=other.b.half??other.width
+        if(lateral>0)gap=Math.min(gap,(lateral-w0-(w1-w0)*d/other.len)*.5-.035)
+      }
+      return Math.max(-.09,gap)
+    }
+    const ga=clearance(a),gb=clearance(b)
+    const wall=(p,h,inset=0)=>section(p,side,h,side*((p===a?ga:gb)-inset))
+    // Solid shoulder above the haunch. Project through the lip to
+    // cover the space between neighbouring tubes and their end columns.
+    const edge=p=>section(p,side,(p===a?ha:hb)+.08,side*1.08)
+    panel(p=>roof(p,side*.66,.04),edge,0x645d54)
+    panel(edge,p=>wall(p,(p===a?ha:hb)*.75),0x897e70)
     panel(p=>wall(p,-.42),p=>wall(p,.68),0x7d7771)
     panel(p=>wall(p,.68),p=>wall(p,1.21),0xb8ab96)
     panel(p=>wall(p,1.21),p=>wall(p,1.43),0xe48839)
@@ -86,7 +112,9 @@ export function structure(q, batch, landHeight) {
         fixture(to,.134,-.14),fixture(to,-.134,-.14),0xffffff,lamp)
     }
     for(let d=Math.ceil(q.s/9)*9-q.s;d<len;d+=9){
-      const offset=side*((a.half??width)+((b.half??width)-(a.half??width))*d/len)
+      const shoulder=ga+(gb-ga)*d/len
+      if(shoulder<.09)continue
+      const offset=side*((a.half??width)+((b.half??width)-(a.half??width))*d/len+shoulder-.23)
       const h=(ha+(hb-ha)*d/len)*.74
       clear.prop(...at(d,offset+.17*side,h/2),.08,h,.095,0x776f69,q.yaw)
       clear.prop(...at(d,offset+.115*side,.48),.07,.145,.32,0xfae39e,q.yaw)
@@ -103,6 +131,13 @@ export function structure(q, batch, landHeight) {
     if(next)continue
     const h=p===a?ha:hb
     const w=p.half??width
+    // Close the end above the sloping shoulders. The opening itself
+    // follows the roof, with no rectangular wall across the portal.
+    for(const side of [-1,1]){
+      const head=(s,h,extra=0)=>section(p,side*s,h,side*extra)
+      clear.face(head(.66,h),head(.91,h-.48),head(1,h*.75,.23),head(1,h+.08,1.08),0xaa9b88)
+      clear.face(head(1,h*.75,.23),head(1,-.38,.23),head(1,-.38,1.06),head(1,h+.08,1.08),0x968675)
+    }
     clear.prop(p.x,p.y+h+.34,p.z,w*2+2.35,.76,.76,0xa09381,q.yaw)
     clear.prop(p.x,p.y+h+.82,p.z,w*2+2.53,.22,.93,0xc0ad93,q.yaw)
     for(const side of [-1,1]) {

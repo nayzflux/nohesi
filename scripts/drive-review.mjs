@@ -25,7 +25,7 @@ try {
     const { photosReady } = await import('/src/facades.js')
     const { createGame, advance } = await import('/src/game.js')
     const { nearest, road, locate } = await import('/src/road.js')
-    const view = createView(document.querySelector('canvas'))
+    const view = createView(document.querySelector('canvas'), true)
     const where = start.split(',').map(Number)
     const s = where.length === 2 ? nearest(where[0], where[1], -1, 400).s : where[0]
     const game = createGame(0, { abs: true, tc: true, density: 0 }, s)

@@ -1,10 +1,11 @@
+import { leCheval } from './enclosures.js'
 import { ShapeUtils, Vector2 } from 'three'
 import { registerFronts } from './storefronts.js'
 import { buildings as cityModels } from './placement.js'
 import monuments from './map/monuments.js'
 import { unpack, tileId } from './lyon.js'
 import { ground, landHeight, walkHeight } from './terrain.js'
-import { reserve } from './clearance.js'
+import { reserve, roadCandidates, prism } from './clearance.js'
 import { polygon } from './map-mesh.js'
 import { wallLayout, clad, trim, probe, surveyable, footprintKey, ledger, dress, frontage, partyWall } from './facades.js'
 import { surveyOf } from './survey.js'
@@ -13,7 +14,7 @@ const stone=[0xfff6e8,0xebb589,0xffddb4,0xecc697,0xf2c8a9,0xffe6c6,0xe6d7c3]
 const tiles=[0xa9624d,0xc37851,0xa45640,0xb16c50,0x97594b]
 const glass=[0x92adbb,0xb8cdda,0x98b1c2,0xd1d7da]
 const hash=(x,z)=>Math.abs(Math.floor(x*43+z*79))
-const detailed=unpack(monuments).map(([id,p,idx])=>{
+export const detailed=unpack(monuments).map(([id,p,idx])=>{
   const coords=[]
   let x=0,z=0
   for(let i=0;i<p.length;i+=3) {
@@ -51,7 +52,7 @@ function finishFor(x, z, seed, modern, materials) {
   }
 }
 
-function namedBuilding(x,z) {
+export function namedBuilding(x,z) {
   if(Math.hypot(x+1215,z-2798)<70) return 'museum'
   if(Math.hypot(x+863,z+499)<50) return 'basilica'
   if(Math.hypot(x-220,z+111)<65) return 'hotel'
@@ -118,10 +119,14 @@ export function missingFaces(points,indices,base) {
     const a=Math.floor(key/65536), b=key%65536
     link(a,b);link(b,a)
   }
-  for(const start of boundary.keys()) {
-    const ring=[]
-    let prev=-1, at=start
-    do {
+  // Two missing triangles can meet at a single corner. Start there and
+  // follow each unambiguous chain separately. Never guess which turn to
+  // take if the chain reaches another branch.
+  const starts=[...boundary.keys()].sort((a,b)=>boundary.get(b).length-boundary.get(a).length)
+  for(const start of starts)for(const first of boundary.get(start)??[]) {
+    const ring=[points[start]]
+    let prev=start,at=first
+    while(at!==start) {
       const neighbours=boundary.get(at)
       if(neighbours?.length!==2)break
       boundary.delete(at)
@@ -129,7 +134,7 @@ export function missingFaces(points,indices,base) {
       const next=neighbours[0]===prev ? neighbours[1] : neighbours[0]
       prev=at
       at=next
-    } while(at!==start)
+    }
     if(at!==start||ring.length<3||ring.length>12||ring.every(p=>p[1]===base))continue
     const normal=[0,0,0]
     for(let i=0;i<ring.length;i++) {
@@ -154,23 +159,127 @@ export function missingFaces(points,indices,base) {
 
 // Surveyed floor slabs are level, the rendered pavement can slope or have
 // been cut down. Extend only the wall's actual lower edges into the terrain.
-function foundation(batch,a,b,tint) {
-  const steps=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/2)
-  let low=a[1]
+function basement(ax,az,bx,bz,base) {
+  const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,bz-az)/2))
+  let low=base
   for(let i=0;i<=steps;i++) {
     const t=i/steps
-    const y=landHeight(a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t)
+    const y=landHeight(ax+(bx-ax)*t,az+(bz-az)*t)
     if(y<low)low=y
   }
+  return low
+}
+
+function foundation(batch,a,b,tint) {
+  const low=basement(a[0],a[2],b[0],b[2],a[1])
   if(low<a[1])batch.face(a,b,[b[0],low-.35,b[2]],[a[0],low-.35,a[2]],tint)
+}
+
+const clearance={margin:.28,bottom:-.38,top:4.15,tunnelTop:6.05}
+
+// On some streets the survey has the centreline running along the wall or
+// even just inside it. Only recess into this building's own footprint, never
+// into a different house on the opposite side. Include interior rings.
+function floorAt(x,z,points,indices,base) {
+  for(let i=0;i<indices.length;i+=3) {
+    const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+    if(a[1]!==base||b[1]!==base||c[1]!==base)continue
+    const bx=b[0]-a[0],bz=b[2]-a[2],cx=c[0]-a[0],cz=c[2]-a[2]
+    const det=bx*cz-bz*cx
+    if(Math.abs(det)<.001)continue
+    const u=((x-a[0])*cz-(z-a[2])*cx)/det
+    const v=((z-a[2])*bx-(x-a[0])*bz)/det
+    if(u>=0&&v>=0&&u+v<=1)return true
+  }
+  return false
+}
+
+// CityGML and the road survey disagree by a few decimetres in many narrow
+// streets. Keep the driveable volume empty, but return the part cut out of
+// the wall to the kerb, including the underside of the overhanging storey.
+// Only recess a wall on one side of the street. A crossing through a block
+// must remain open and a bridge or a tunnel has its own lining.
+export function streetWalls(raw, reserved, roads) {
+  const {margin,bottom,top}=clearance
+  const walls={...reserved,face,model(points,indices,base) {
+    walls.inside=points?(x,z)=>floorAt(x,z,points,indices,base):null
+  }}
+  function face(a,b,c,d,colour,material,u=1,v=1,uv,photoUV) {
+    const points=d?[a,b,c,d]:[a,b,c]
+    const candidates=roads ?? roadCandidates(points,margin,bottom,clearance.tunnelTop)
+    if(!candidates.length) {
+      raw.face(a,b,c,d,colour,material,u,v,uv,photoUV)
+      return
+    }
+    if(!candidates.some(q=>prism(points,q,margin,bottom,q.tunnel?clearance.tunnelTop:top))) {
+      raw.face(a,b,c,d,colour,material,u,v,uv,photoUV)
+      return
+    }
+    reserve(raw,{...clearance,roads:candidates}).face(a,b,c,d,colour,material,u,v,uv,photoUV)
+    const abx=b[0]-a[0], aby=b[1]-a[1], abz=b[2]-a[2]
+    const acx=c[0]-a[0], acy=c[1]-a[1], acz=c[2]-a[2]
+    const nx=aby*acz-abz*acy, nz=abx*acy-aby*acx
+    const length=Math.hypot(nx,nz)
+    if(Math.abs(abz*acx-abx*acz)>=length*.38)return
+    let vertices
+    for(const q of candidates) {
+      if(q.bridge||q.tunnel||Math.abs(nx*q.dz-nz*q.dx)<.7*length)continue
+      if(!prism(points,q,margin,bottom,top))continue
+      const {dx,dz,grade,len}=q
+      const along=p=>(p[0]-q.a.x)*dx+(p[2]-q.a.z)*dz
+      const offset=p=>(p[2]-q.a.z)*dx-(p[0]-q.a.x)*dz
+      const width=q.a.half??q.width
+      const taper=((q.b.half??q.width)-width)/len
+      const tex=uv??[0,0,u,0,u,v,0,v]
+      vertices??=points.map((p,i)=>[...p,tex[2*i],tex[2*i+1],photoUV?.[2*i]??0,photoUV?.[2*i+1]??0])
+      // Extend the returns by 1 cm into the existing walls so the regular
+      // road clipping pass can trim them against adjacent streets as well.
+      const pad=margin+.01
+      const cut=prism(vertices,q,pad,bottom-.01,top+.01)
+      if(!cut)continue
+      let side=Math.sign(offset(cut[0]))
+      const crosses=cut.some(p=>side*offset(p)<.2)
+      if(walls.inside && Math.abs(nx*dz-nz*dx)>.90*length && cut.some(p=>side*offset(p)<.7)) {
+        const t=cut.reduce((sum,p)=>sum+along(p),0)/cut.length
+        const inWall=sign=>{
+          const d=sign*(width+pad+taper*t+.05)
+          return walls.inside(q.a.x+t*dx-d*dz,q.a.z+t*dz+d*dx)
+        }
+        const left=inWall(-1),right=inWall(1)
+        if(left!==right)side=left?-1:1
+        else if(crosses)continue
+      } else if(crosses)continue
+      const inset=cut.map(p=>{
+        const depth=side*(width+pad+taper*along(p))-offset(p)
+        return [p[0]-dz*depth,p[1],p[2]+dx*depth]
+      })
+      for(let i=1;i+1<cut.length;i++) {
+        const p=cut[0],r=cut[i],s=cut[i+1]
+        reserved.face(inset[0],inset[i],inset[i+1],null,colour,material,1,1,
+          [p[3],p[4],r[3],r[4],s[3],s[4]],photoUV && [p[5],p[6],r[5],r[6],s[5],s[6]])
+      }
+      const onEdge=p=>{
+        const t=along(p), rise=p[1]-q.a.y-grade*t
+        return (rise>top+.009?1:0)|(rise<bottom-.009?2:0)|(t< -pad+.001?4:0)|(t>len+pad-.001?8:0)
+      }
+      for(let i=0,j=cut.length-1;i<cut.length;j=i++) {
+        if(onEdge(cut[i])&onEdge(cut[j])) {
+          reserved.face(cut[j].slice(0,3),cut[i].slice(0,3),inset[i],inset[j],colour)
+        }
+      }
+    }
+  }
+  return walls
 }
 
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
+  const raw=batch
   if (!far) {
     tile.fronts = []
-    batch = reserve(batch,{margin:.28,bottom:-.38,top:4.15,tunnelTop:6.05})
+    batch = reserve(batch,clearance)
   }
+  const walls=far?batch:streetWalls(raw,batch)
   // Facades read from the survey of the real buildings, where there is one.
   const survey = far ? null : surveyOf(tile)
   const sheet = far ? null : ledger()
@@ -253,6 +362,7 @@ export function architecture(tile,batch,materials,far=false) {
     // without shifting any index in the original facade survey.
     const patches=bridge||special ? [] : missingFaces(points,indices,base)
     const extra=layout && patches.length ? wallLayout(patches,patches.map((_,i)=>i)) : null
+    if(layout)walls.model(points,indices,base)
     for(let i=0;i<indices.length+patches.length;i+=3) {
       const k=i-indices.length
       const a=k<0?points[indices[i]]:patches[k]
@@ -276,25 +386,26 @@ export function architecture(tile,batch,materials,far=false) {
       } else {
         const group=k<0?layout.faces[i/3]:extra.faces[k/3]
         const tint=group.record?.tint ?? facade
-        if(a[1]===base && b[1]===base)foundation(batch,a,b,tint)
-        if(b[1]===base && c[1]===base)foundation(batch,b,c,tint)
-        if(c[1]===base && a[1]===base)foundation(batch,c,a,tint)
+        if(a[1]===base && b[1]===base)foundation(walls,a,b,tint)
+        if(b[1]===base && c[1]===base)foundation(walls,b,c,tint)
+        if(c[1]===base && a[1]===base)foundation(walls,c,a,tint)
         if(group.party || k>=0 && (!group.triangles || group.triangles.length<2 || partyWall(group,base))) {
-          batch.face(a,b,c,null,tint)
+          walls.face(a,b,c,null,tint)
           continue
         }
         if (group.record) {
-          dress(batch, sheet, [a, b, c], group, group.record, group.street,
+          dress(walls, sheet, [a, b, c], group, group.record, group.street,
             group.record.ground >= 2 && frontage(group))
           continue
         }
         const glassWall=modern || special==='pencil'&&a[1]>210
         const color=special==='pencil'?0xc38261:facade
-        clad(batch,a,b,c,group,color,glassWall && !modern ? business : finish.material,glassWall, seed, false)
+        clad(walls,a,b,c,group,color,glassWall && !modern ? business : finish.material,glassWall, seed, false)
       }
     }
   }
 
+  if(!far)walls.model()
   for(const [height,style,pitched,rings,name,clearance=0,piers] of tile.buildings) {
     if(far && height<530)continue
     const outline=rings[0]
@@ -323,21 +434,22 @@ export function architecture(tile,batch,materials,far=false) {
       const ax=ring[i]/10,az=ring[i+1]/10,bx=ring[j]/10,bz=ring[j+1]/10
       const len=Math.hypot(ax-bx,az-bz)
       const A=[ax,eave,az],B=[bx,eave,bz]
-      const bottom=clearance?base:Math.min(base,landHeight(ax,az),landHeight(bx,bz))-.55
+      const bottom=clearance?base:basement(ax,az,bx,bz,base)-.55
       const record=surveyed?.wall(edge++)
       const dx = (bx - ax) / (len || 1)
       const dz = (bz - az) / (len || 1)
       const left = ax * dx + az * dz
-      const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz }
+      const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz, record }
+      const faceBatch=clearance?batch:walls
       if (record && len >= 2) {
         const street = clearance ? base : Math.max(base, ground((ax + bx) / 2, (az + bz) / 2))
-        dress(batch, sheet, [[ax,bottom,az],[bx,bottom,bz],B,A], wall, record, street,
+        dress(faceBatch, sheet, [[ax,bottom,az],[bx,bottom,bz],B,A], wall, record, street,
           record.ground >= 2 && !clearance && frontage(wall))
       } else {
         const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
         const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
         const v=(bottom-base)/(eave-base)*floors/4
-        batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
+        faceBatch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
           [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
       }
       if (!far && len >= 2.35 && !clearance) {
@@ -390,16 +502,74 @@ export function landmarks({prop}) {
   prop(-879,369,-678,1,19,1,0x626678)
   prop(1350,351,-615,1,30,1,0xcfdbda)
   // Louis XIV and the stone plinth on Place Bellecour.
-  const x=-126,z=15,y=walkHeight(x,z)
-  const bronze=0x38504a
-  for(let i=0;i<3;i++)prop(x,y+.22+i*.4,z,10-i,.48,6-i,0xc6b09b,.37)
-  prop(x,y+3.1,z,6,4,3.8,0x96826c,.37)
-  prop(x,y+5.25,z,6.6,.4,4.2,0xdcc6ac,.37)
-  prop(x,y+7.5,z,4.6,1.9,1.45,bronze,.37,'dome')
-  for(const side of [-1,1]) for(const end of [-1,1])prop(x+end*1.35,y+6.6,z+side*.4+end*.47,.35,2.4,.34,bronze,.37,'box',0,end*.13)
-  prop(x+1.7,y+8.65,z+.6,.86,2.4,.9,bronze,.37,'drum',0,-.35)
-  prop(x+2.35,y+9.54,z+.85,1.6,.8,.82,bronze,.37,'dome')
-  prop(x,y+9.2,z,1.1,2.5,1.2,bronze,0,'drum')
-  prop(x,y+10.75,z,.9,1,.86,bronze,0,'crown')
-  prop(x+.85,y+9.8,z+.3,1.8,.34,.33,bronze,.37)
+  const {x,z,yaw}=leCheval, y=walkHeight(x,z)
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  const bronze=0x354d46, patina=0x46635a, dark=0x273c38
+  const piece=(u,v,w,a,b,d,tint,shape='box',roll=0)=>
+    prop(x+c*u-s*w,y+v,z+s*u+c*w,a,b,d,tint,yaw,shape,0,roll)
+  const oval=(u,v,w,a,b,d,tint=bronze,roll=0)=>piece(u,v,w,a,b,d,tint,'dome',roll)
+  const limb=(u,v,U,V,w,r,tint=bronze)=>
+    piece((u+U)/2,(v+V)/2,w,Math.hypot(U-u,V-v)+r*.45,r,r,tint,'box',Math.atan2(V-v,U-u))
+  // Granite steps, a recessed die and a projecting cornice.
+  piece(0,-.15,0,10,.88,7.16,0xbaaa9a)
+  for(let i=0;i<4;i++)piece(0,.39+i*.2,0,9.5-i*.45,.2,6.65-i*.42,0xcbbbaf)
+  piece(0,1.27,0,7.13,.36,4.52,0xa3917c)
+  piece(0,1.53,0,6.9,.18,4.22,0xc3b3a1)
+  piece(0,3.2,0,6.27,3.22,3.65,0x998473)
+  piece(0,4.85,0,6.55,.18,3.85,0xc3b3a1)
+  piece(0,5.04,0,6.86,.24,4.02,0xae9e8d)
+  piece(0,5.24,0,7.1,.19,4.21,0xddcdb9)
+  piece(0,5.41,0,6.54,.21,3.8,0xb7a692)
+  piece(0,5.59,0,6,.18,3.24,dark)
+  for(const side of [-1,1]){
+    piece(0,3.85,side*1.846,2.38,.86,.075,0x867160)
+    piece(0,3.85,side*1.893,2.17,.72,.03,0xac9580)
+    // The reclining river allegories on either side of the pedestal.
+    const u=side*1.16,w=side*2.08
+    oval(-.4*u,1.6,w,2.85,.56,.64,dark)
+    oval(u,1.95,w,1.95,.88,.84,bronze,side*.4)
+    oval(u*1.62,2.5,w,.56,.71,.56,patina)
+    limb(u,2.2,u*.28,1.83,w+side*.27,.2,patina)
+  }
+  // The horse stands on three hooves. The raised foreleg folds at the knee.
+  oval(-.3,7.69,0,4.45,1.64,1.44)
+  oval(-1.75,7.66,0,1.94,1.88,1.56)
+  oval(1.14,7.82,0,1.52,1.91,1.35)
+  for(const side of [-1,1]){
+    const w=side*.45
+    const ankle=side<0?-2.37:-1.39
+    limb(-1.7,7.57,-1.98,6.66,w,.49)
+    limb(-1.98,6.66,ankle,5.88,w,.24)
+    oval(ankle+.05,5.79,w,.47,.3,.34,dark)
+  }
+  limb(1.18,7.7,.98,5.89,.44,.28)
+  oval(1.09,5.79,.44,.47,.3,.34,dark)
+  limb(1.2,7.56,2,6.93,-.43,.34)
+  limb(2,6.93,1.52,6.36,-.43,.23)
+  oval(1.56,6.27,-.43,.4,.32,.32,dark)
+  oval(1.52,8.69,0,2.78,1.13,1.23,bronze,1.12)
+  oval(1.51,9.12,0,2.04,.43,.84,dark,1.12)
+  oval(2.42,9.45,0,1.64,.82,.86,patina,-.58)
+  oval(2.96,9.08,0,.64,.59,.65,dark)
+  for(const side of [-1,1]){
+    piece(2.03,9.92,side*.24,.18,.53,.2,bronze,'spire',-.24)
+    limb(.84,9.04,2.86,9.09,side*.42,.056,dark)
+  }
+  oval(-2.71,7.16,0,2.41,.56,.65,dark,1.18)
+  oval(-2.93,6.45,0,1.42,.51,.5,bronze,1.33)
+  // Draped coat, boots, curls and the extended arm.
+  oval(-.25,8.59,0,2.1,1.06,1.68,dark)
+  oval(-.24,9.29,0,1.24,1.83,1.14,patina,-.12)
+  oval(-1.08,9.12,0,2.15,.63,1.3,bronze,.52)
+  oval(-.26,10.36,0,.93,1.08,.94,dark)
+  oval(.04,10.37,0,.72,.91,.77,patina)
+  for(const side of [-1,1]){
+    limb(-.22,8.83,.56,8.14,side*.75,.39,patina)
+    limb(.56,8.14,.36,7.27,side*.84,.29)
+    oval(.56,7.26,side*.84,.68,.27,.34,dark)
+  }
+  limb(.03,9.67,1.05,9,.51,.29)
+  limb(.02,9.74,1.18,9.85,-.54,.33,patina)
+  limb(1.18,9.85,2.02,10.08,-.54,.24)
+  oval(2.1,10.1,-.54,.45,.25,.3,patina)
 }

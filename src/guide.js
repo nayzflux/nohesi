@@ -59,19 +59,20 @@ export function guidance(scene) {
     beacon.position.set(route.x, route.y, route.z)
     ring.scale.setScalar(1 + 0.12 * Math.sin(time * 4))
     const { points } = route
+    if (points.length < 2) { line.visible=false; return }
     const start = Math.min(points.length - 2, route.index + 1)
     let used = 0
     for (let i = 0; i <= count; i++) {
       const p = points[Math.min(points.length - 1, start + i)]
       const nx = Math.cos(p.yaw), nz = Math.sin(p.yaw)
-      const half = 0.85
-      position.set([p.x - nx * half, p.y + 0.09, p.z - nz * half, p.x + nx * half, p.y + 0.09, p.z + nz * half], i * 6)
+      const half = 0.61
+      position.set([p.x - nx * half, p.y + 0.055, p.z - nz * half, p.x + nx * half, p.y + 0.055, p.z + nz * half], i * 6)
       uv.set([0, p.at / 5, 1, p.at / 5], i * 4)
       if (start + i < points.length) used = i
     }
     geometry.setDrawRange(0, used * 6)
     geometry.attributes.position.needsUpdate = true
     geometry.attributes.uv.needsUpdate = true
-    map.offset.y = -time * 1.6 % 1
+    map.offset.y = -time * .65 % 1
   }
 }

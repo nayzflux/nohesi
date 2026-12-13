@@ -1,7 +1,10 @@
 import { collide } from './collisions.js'
 import { hitFurniture } from './impacts.js'
+import { hitRetaining } from './retaining.js'
+import { hitEnclosures } from './enclosures.js'
 import { createCar, drive, step, clamp, smooth, trafficHalfWidth, playerHalfWidth } from './physics.js'
-import { groundAt, blockAt, sunk } from './ground.js'
+import { groundAt, blockAt } from './ground.js'
+import { waterHeight, plunge, sink } from './splash.js'
 import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, trafficPose } from './road.js'
 import { scan, ahead, state } from './signals.js'
 
@@ -129,7 +132,7 @@ export function createGame(record, aids, start = 0, reverse = false) {
     car: Object.assign(createCar(), pose),
     location: locate(pose, start),
     score: newScore(record),
-    traffic: [], broken: new Map(),
+    traffic: [], broken: new Map(), splash: null,
     cooldown: 0, impact: null, seed: 78213, planning: 0, elapsed: 0, distance: 0, aids,
     lastPass: null, streaming: false, refresh: 0, density: aids.density ?? 1, honks: [], flashTime: -9
   }
@@ -160,6 +163,7 @@ export function recover(game) {
   game.car = Object.assign(createCar(), road(s, lane ?? 0))
   if (direction < 0) game.car.yaw += Math.PI
   game.location = locate(game.car, s)
+  game.splash = null
   game.impact = null
   game.lastPass = null
   game.cooldown = 1.5
@@ -441,13 +445,23 @@ function underWheels(car) {
   let front = 0, rear = 0, left = 0, right = 0, paved = 0, soft = 0
   for (let i = 0; i < 4; i++) {
     const u = i < 2 ? reach : -reach, v = i % 2 ? half : -half
-    const g = groundAt(car.x + sin * u + cos * v, car.z - cos * u + sin * v, car.y)
-    if (i < 2) front += g.y / 2
-    else rear += g.y / 2
-    if (i % 2) right += g.y / 2
-    else left += g.y / 2
+    const x=car.x + sin * u + cos * v, z=car.z - cos * u + sin * v
+    const g = groundAt(x, z, car.y)
+    // At a quay the terrain mesh ends at the surveyed shoreline. The
+    // interpolated ground under the river must not support airborne tyres.
+    const water=g.land ? waterHeight(x,z) : undefined
+    const y=water===undefined ? g.y : water-.45
+    if (i < 2) front += y / 2
+    else rear += y / 2
+    if (i % 2) right += y / 2
+    else left += y / 2
     if (g.walk) paved += 0.25
     if (g.land) soft += 0.25
+  }
+  if(soft===1){
+    const level=waterHeight(car.x,car.z)
+    if(level!==undefined && groundAt(car.x,car.z,car.y).land)
+      return {y:level-.45,slope:0,bank:0,paved,soft,level}
   }
   return { y: (front + rear) / 2, slope: (front - rear) / (2 * reach), bank: (right - left) / (2 * half), paved, soft }
 }
@@ -508,6 +522,8 @@ function obstacles(game, px, pz) {
       worst = hit.worst
       side = hit.side
     }
+    hitEnclosures(car, strike)
+    hitRetaining(car, strike)
   }
   const girth = lane ? 0.5 : playerHalfWidth * 0.94
   if (!(lane && (lane.tunnel || lane.bridge || lane.fast))) for (const arm of [1.12, 0, -1.12]) {
@@ -525,7 +541,7 @@ function obstacles(game, px, pz) {
     const outside = x < limits[0] || x > limits[1] || z < limits[2] || z > limits[3]
     // Open ground that stands too high to climb; a street never is.
     const ahead = !outside && groundAt(x, z, car.y)
-    if (outside || (ahead.land && ahead.y > car.y + 0.48)) {
+    if (outside || (ahead.land && ahead.y > car.y + 0.48 && waterHeight(x,z)===undefined)) {
       bx += ox
       bz += oz
     }
@@ -563,6 +579,10 @@ function simulate(game, input, dt) {
     game.planning += 0.1
   }
   moveTraffic(game, dt)
+  if(game.splash){
+    if(sink(game,dt))recover(game)
+    return
+  }
   const { car } = game
   // Flashing the headlights or sounding the horn asks the car ahead to move over.
   const asking = input.flash || input.horn
@@ -589,6 +609,11 @@ function simulate(game, input, dt) {
   // the vertical acceleration felt by the suspension over crests and dips.
   const under = underWheels(car)
   settle(car, under.y, dt)
+  if(under.level!==undefined && car.y<=under.level+.07) {
+    if(game.score.pending)endCombo(game.score,true)
+    plunge(game,under.level)
+    return
+  }
   const slope = clamp(under.slope, -0.5, 0.5)
   const eased = slope + ((car.grade ?? slope) - slope) * Math.exp(-dt * 7)
   car.heave = clamp((eased - (car.grade ?? eased)) / dt * car.speed, -8, 11)
@@ -602,16 +627,13 @@ function simulate(game, input, dt) {
   drive(car, input, game.aids)
   drive(car, input, game.aids)
   game.distance += Math.abs(game.car.speed) * dt
-  game.location = locate(game.car, game.location.s)
+  // Keep the launch street for recovery. A neighbouring motorway in the
+  // opposite direction can be closer in height halfway down a quay.
+  if(under.level===undefined)game.location = locate(game.car, game.location.s)
   game.cooldown -= dt
   let impact = collide(game)
   const hit = obstacles(game, px, pz)
   if (hit && (!impact || hit.severity > impact.severity)) impact = hit
-  // Into the Rhône or the Saône: back on the last street.
-  if (under.soft === 1 && sunk(car.x, car.z)) {
-    recover(game)
-    return
-  }
   for (const t of game.traffic) {
     if (t.stun > 0 && !t.struck) honk(game, t, true)
     t.struck = t.stun > 0

@@ -1,0 +1,68 @@
+#menu:has(#competition:not([hidden])) {width:min(96vw, 910px);max-height:96dvh}
+#competition button{margin:0;min-width:0}
+#competition [hidden],#racePanel [hidden],#racePanel[hidden]{display:none}
+#raceModes,.racePair,#raceHeadline {display:flex;align-items:center;gap:10px}
+#raceModes{margin:4px 0 16px}
+#raceModes button{width:auto;padding:9px 16px;color:#cad3e2;border-radius:20px}
+#raceModes [aria-pressed=true]{color:var(--ink);background:var(--acid)}
+.raceGrid {display:grid;grid-template-columns: minmax(265px, .84fr) 1.35fr;gap:clamp(12px,2vw,28px)}
+.joined .raceGrid{display:block;max-width:530px;margin:auto}
+#courseList{display:flex;flex-direction:column;gap:7px}
+#courseList button {display:flex;align-items:center;text-align:left;gap:11px;padding:14px 12px;border:1px solid #ffffff0f;color:white;background:#ffffff08}
+#courseList button:hover{background:#ffffff16}
+#courseList button[aria-pressed=true]{background:linear-gradient(100deg,#d3ff3929,#d3ff3909);border-color:#d3ff3977;color:var(--acid)}
+#courseList i{font:italic 800 20px var(--race);opacity:.7}
+#courseList b{font:italic 700 20px/1 var(--race);text-transform:uppercase}
+#courseList small{margin-left:auto;color:#bac4d7;white-space:nowrap;font-size:13px}
+#roadPrint{position:relative;overflow:hidden;border-radius:12px;border:1px solid #ffffff20}
+#courseMap{width:100%;height:auto;display:block}
+#raceKind {position:absolute;bottom:10px;left:10px;padding:6px 10px;background:#0e1426e6;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:4px}
+#raceHeadline {justify-content:space-between;margin:14px 0 6px}
+#raceHeadline h2{margin:0;font:italic 800 30px/.98 var(--race);text-transform:uppercase;color:white}
+#personal {color:var(--acid);font-size:13px}
+#competition p{margin:0 0 14px;font-size:15px;line-height:1.35;color:#c5ccdd}
+#competition #raceIssue{margin:8px 0 0;color:#ffdf9a}
+#raceIssue:empty {display:none}
+.racePair{margin-top:8px}
+.racePair>*{flex:1}
+.racePair input {min-width:0;padding:11px 12px;background:#080e1a;border:1px solid #ffffff3b;border-radius:7px;color:white;font:inherit;user-select:text}
+.racePair input:focus{outline:2px solid var(--acid)}
+#roomKey{text-transform:uppercase}
+#copyKey{user-select:text}
+#entrants{padding:0;margin:10px 0;list-style:none}
+#entrants li,#positionBoard div{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere;align-items:center}
+#entrants li{padding:8px 3px;border-bottom:1px solid #ffffff14}
+#entrants b,#positionBoard b{white-space:nowrap}
+#racePanel .self,#entrants .self{color:var(--acid)}
+#raceClock,#raceMessage,#positionBoard{position:absolute;background:#0b1222eb;box-shadow:0 5px 25px #070d221c;border-radius:9px}
+#raceClock,#raceMessage{left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}
+#raceClock{top:3vh;display:flex;align-items:center;gap:16px;padding:8px 18px;font:italic 800 27px/1 var(--race);font-variant-numeric:tabular-nums}
+#gateCount{color:var(--acid);font:700 13px Barlow,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+#raceMessage{top:23%;background:var(--acid);color:#0a1320;font:italic 900 clamp(21px,3vw,46px) var(--race);padding:4px 20px;text-transform:uppercase}
+#raceMessage:empty {display:none}
+#positionBoard{right:var(--pad);top:16%;font-size:14px;padding:8px 14px;min-width:165px;max-width:24vw}
+#positionBoard div{padding:3px 0}
+#positionBoard b{opacity:.83}
+body:has(#racePanel:not([hidden])) #scorePanel{display:none}
+@media(max-width:850px) {
+  #raceClock{top:11vh;font-size:22px}
+  #positionBoard{font-size:11px;max-width:140px;min-width:0;top:20%;padding:5px 8px}
+}
+@media(max-width:640px) {
+  .raceGrid{display:flex;flex-direction:column}
+  #courseList{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #courseList button{padding:9px 6px;gap:5px}
+  #courseList b{font-size:15px}
+  #courseList i{font-size:16px}
+  #courseList small{display:none}
+  #raceModes{gap:4px;margin-bottom:10px}
+  #raceModes button,.racePair button{padding:9px;font-size:13px}
+  #raceHeadline h2{font-size:24px}
+  #competition p{font-size:13px}
+  #raceMessage{top:35%;white-space:normal;width:max-content;max-width:95vw}
+}
+@media(max-height:500px){
+  #raceClock{top:2vh;gap:7px;font-size:19px;padding:7px}
+  #gateCount{font-size:11px}
+  #positionBoard{top:16%;font-size:10px}
+}

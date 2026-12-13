@@ -3,6 +3,7 @@ import { texture, mesh } from './graphics.js'
 import { tunnel } from './road.js'
 import { size } from './lyon.js'
 import { streetLighting } from './weather.js'
+import { drawRetaining } from './retaining.js'
 import { water, terrain, evict, streetSteps, surface, pathSteps } from './terrain.js'
 import { architecture, landmarks } from './architecture.js'
 import { furniture, lightShops } from './furniture.js'
@@ -11,6 +12,8 @@ import { facade, walls, photosPending, retainPhotos, releasePhotos } from './fac
 import { heads, state } from './signals.js'
 import { trams } from './tram.js'
 import { unpackStreets } from './street-pack.js'
+import { enclosureSteps } from './enclosures.js'
+import { skylineRing } from './horizon.js'
 import { drawGuards } from './guards.js'
 import { debris } from './debris.js'
 
@@ -205,7 +208,7 @@ function sky(scene) {
   return dome
 }
 
-export function buildWorld(scene) {
+export function buildWorld(scene, settle = false) {
   const dome = sky(scene)
   const illuminate = streetLighting(scene)
   scene.fog = new T.FogExp2(0xffdfc5, 0.0044)
@@ -271,6 +274,7 @@ export function buildWorld(scene) {
     }
   }
 
+  const horizon=skylineRing(scene,loaded,distant)
   function updateGuards(key) {
     if(guards.has(key))discard(guards,key)
     const deck=loaded.get(key)
@@ -305,6 +309,7 @@ export function buildWorld(scene) {
     const b=batch()
     if(detail==='paths') {
       yield* pathSteps(t,b)
+      yield* enclosureSteps(t,b)
     } else if(detail) {
       furniture(t,b,broken)
     } else {
@@ -324,6 +329,7 @@ export function buildWorld(scene) {
       b.slabs = slabs
       if (packed) yield* packed.replay(b,roadMat)
       else yield* streetSteps(t,b,roadMat)
+      drawRetaining(t.key,b)
       yield
       architecture(t,b,materials)
     }
@@ -423,6 +429,7 @@ export function buildWorld(scene) {
     // are present. Finish the distant blocks under the normal frame budget.
     first=first && queue.some(item=>item.dist<365)
     for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
+    const buildingHorizon=horizon(camera, first||job||queue.length ? 0 : settle?Infinity:moved>300?24:4)
 
     // Day and night.
     const rain = weather === 'rain'
@@ -501,10 +508,10 @@ export function buildWorld(scene) {
     sun.position.copy(camera.position).addScaledVector(above.normalize(), 95)
     const outdoors = 0.62 + 0.93 * (1 - light.night) - 0.18 * light.dusk
     ambient.intensity = T.MathUtils.lerp(outdoors, 0.56, shelter)
-    const haze = (orbit ? 0.00265 : 0.00235) + cover * cover * 0.0023
+    const haze = (orbit ? 0.00121 : 0.00106) + cover * cover * 0.0023
     scene.fog.density = T.MathUtils.lerp(haze, 0.008, shelter)
     scene.fog.color.copy(light.fog).lerp(tunnelFog, shelter)
-    light.pending = queue.length > 0 || !!job || photosPending()
+    light.pending = queue.length > 0 || !!job || buildingHorizon || photosPending()
     light.waiting = first
     return light
   }

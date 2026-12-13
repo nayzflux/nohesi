@@ -19,6 +19,9 @@
         <div><small>RECORD</small><strong id="best">0</strong></div>
       </div>
       <nav>
+        <button id="races" title="Courses et multijoueur" aria-label="Courses et multijoueur">
+          <svg viewBox="0 0 24 24"><path d="M4 21V4h16v12H4"/><path class="solid" d="M4 4h4v4H4zm8 0h4v4h-4zM8 8h4v4H8zm8 0h4v4h-4zM4 12h4v4H4zm8 0h4v4h-4z"/></svg>
+        </button>
         <button id="atlas" title="Plan de Lyon (T)" aria-label="Plan de Lyon">
           <svg viewBox="0 0 24 24"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3Z M9 2v17 M15 5v17"/></svg>
         </button>
@@ -40,7 +43,11 @@
         <svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></svg>
         <span id="zone">Quais du Rhône</span>
       </div>
-      <div id="guide" hidden><b id="turn">↑</b><span id="guideText"></span></div>
+      <div id="guide" hidden>
+        <div class="turnIcon"><svg viewBox="0 0 32 32"><path id="turn"/></svg></div>
+        <div class="instruction"><b id="guideDistance"></b><span id="guideText"></span><span id="trip"></span></div>
+        <i id="guideProgress"></i>
+      </div>
     </div>
     <div id="hints">
       <span><kbd>Z</kbd> Accélérer</span><span><kbd>Q</kbd><kbd>D</kbd> Tourner</span><span><kbd>S</kbd> Freiner</span>
@@ -63,83 +70,173 @@
     <div id="toast" role="status"></div>
     <small id="liveTransit" hidden></small>
   </div>
-  <dialog id="menu">
-    <div class="menuHead"><h1>Pause</h1><button id="close" aria-label="Reprendre">×</button></div>
+  <dialog id="menu" aria-labelledby="menuTitle">
+    <div class="menuHead">
+      <h1 id="menuTitle">Pause</h1>
+      <button id="close" aria-label="Reprendre" title="Reprendre (Échap)"><svg viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></svg></button>
+    </div>
     <div class="tabs">
       <button data-tab="ride" class="active">Session</button>
+      <button data-tab="competition">Courses</button>
       <button data-tab="city">Plan</button>
       <button data-tab="setup">Réglages</button>
       <button data-tab="controls">Commandes</button>
     </div>
     <section id="ride">
-      <h2>Porsche 911 GT3 RS</h2>
-      <p id="stats"></p>
-      <button id="resume" class="primary">Reprendre la route</button>
-      <button id="recover">Replacer la voiture</button>
-      <button id="restart">Nouvelle session</button>
-    </section>
-    <section id="city" hidden>
-      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position. <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> · IGN · Métropole de Lyon · CRAIG</small></p>
-      <div id="mapActions">
-        <span id="picked">Molette pour zoomer, glisser pour déplacer. Clique n’importe où pour t’y téléporter ou t’y faire guider.</span>
-        <button id="teleport" disabled>S’y téléporter</button>
-        <button id="guideTo" disabled>Guider (GPS)</button>
-        <button id="unguide" hidden>Arrêter le guidage</button>
+      <div class="garage">
+        <h2>Porsche <span>911 GT3 RS</span></h2>
+        <p id="stats"></p>
+        <svg viewBox="0 0 568 155" aria-hidden="true">
+          <defs>
+            <linearGradient id="livery" x2="0" y2="1">
+              <stop stop-color="#fff5aa"/><stop offset=".18" stop-color="#ffdc67"/>
+              <stop offset=".55" stop-color="#ffc13d"/><stop offset="1" stop-color="#bd6513"/>
+            </linearGradient>
+            <g id="rim" stroke="#66758c">
+              <circle r="42" fill="#080c13" stroke="#101520" stroke-width="5"/>
+              <circle r="34" fill="#151d2b" stroke-width="2"/>
+              <circle r="26" fill="#283142" stroke-width="2"/>
+              <path d="M17-20q16 17 2 38l-8-4q8-11-2-29z" fill="#fadb52" stroke="none"/>
+              <g stroke-width="2.6" id="spoke"><path d="M-21-26 0-5 21-26M0-5v-29"/></g>
+              <use href="#spoke" transform="rotate(72)"/><use href="#spoke" transform="rotate(144)"/>
+              <use href="#spoke" transform="rotate(216)"/><use href="#spoke" transform="rotate(288)"/>
+              <circle r="7" stroke-width="3" fill="#0c1220"/>
+              <circle r="2" fill="#c9dbeb"/>
+            </g>
+          </defs>
+          <ellipse cx="288" cy="140" rx="271" ry="9" fill="#090e18"/>
+          <path fill="#101620" stroke="#8995a8" d="m454 21 86-4 4 11-68 1 11 25-13-3-8-22h-10z"/>
+          <path fill="url(#livery)" stroke="#ffd972" d="M21 122 30 88Q53 59 171 51C257 1 276 6 335 10q30 2 127 36l48 7q16 2 17 17l-3 16 11 13-7 24-43 4-5-27H108l-40 29-51-1Z"/>
+          <path fill="#172032" d="M180 51Q248 12 291 13c40-1 67 5 120 33l-55 1Z"/>
+          <path fill="#384559" d="M194 48Q259 12 303 16l-37 30Zm132-31q29 1 70 26l-52 1Z"/>
+          <path fill="#9cafbf" d="M243 30q40-15 60-13l-35 2Z"/>
+          <path stroke="#26303c" d="m313 14 6 32m-96-1-8 9q-7 48 10 60l103-2 23-63M161 72l26-4M177 79l12-3M319 57h18"/>
+          <path fill="#161f2c" d="m214 54-7-10q-11-2-18 6l12 3 2 6zM401 29l57 19-32-3zm86 26 33 4 7 11h-24z"/>
+          <path fill="#ff6062" d="m496 58 26 4 3 4h-18z"/>
+          <path fill="#f5fff4" d="M41 82q12-12 42-15L65 79z"/>
+          <path fill="#26313d" d="M29 91h25l-16 20-15 2zm55-28 17-3 38-1 4 4zm6 6 50-2-2 4H86zm245 34 19-36 33-5-9 24-24 19z"/>
+          <path fill="#0c121d" d="m19 118 68 3-13 9H13zm128 7 32-9 190-4 40-7 95-5-9 16 36-8-6 15-48 8H147z"/>
+          <path stroke="#ffba35" stroke-width="2.8" d="m179 119 189-4"/>
+          <path stroke="#31343b" stroke-width="3" d="M176 98h54m48 0h54"/>
+          <text x="235" y="103" font-family="Barlow Condensed" font-size="16" font-style="italic" font-weight="800" fill="#192132">GT3 RS</text>
+          <path fill="#0d131e" d="M65 127V99a52 52 0 1 1 104 0v28Zm316 0V99a52 52 0 1 1 104 0v28Z"/>
+          <use href="#rim" x="117" y="98"/><use href="#rim" x="433" y="98"/>
+        </svg>
       </div>
+      <button id="resume" class="primary">Reprendre la route<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 7 7-7 7m9-14 7 7-7 7"/></svg></button>
+      <div class="rideActions">
+        <button id="recover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l2-6h12l2 6m-17 1h18v7H3zM6 14h2m8 0h2M5 18v2m14-2v2"/></svg>Replacer la voiture</button>
+        <button id="restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Nouvelle session</button>
+      </div>
+      <button id="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 11 10-9 10 9M5 9v12h5v-7h4v7h5V9"/></svg>Retour à l’accueil</button>
+    </section>
+    <section id="competition" hidden></section>
+    <section id="city" hidden>
       <div class="cityGrid">
-        <canvas id="overview" width="960" height="960" aria-label="Plan de Lyon"></canvas>
-        <div id="departures"></div>
+        <div class="planFrame">
+          <canvas id="overview" width="960" height="960" aria-label="Plan de Lyon, cliquer sur une rue pour préparer un itinéraire"></canvas>
+          <div class="mapTools">
+            <button id="zoomIn" title="Zoom avant" aria-label="Zoom avant">+</button>
+            <button id="zoomOut" title="Zoom arrière" aria-label="Zoom arrière">−</button>
+            <button id="locateCar" title="Ma position" aria-label="Ma position"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5m0 10v5M2 12h5m10 0h5"/></svg></button>
+            <button id="fitCity" title="Vue d’ensemble" aria-label="Vue d’ensemble"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+          </div>
+          <button id="fitRoute" hidden>Voir le trajet</button>
+        </div>
+        <div class="directory">
+          <div class="searchBox">
+            <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input id="streetSearch" type="search" placeholder="Rue, place, quartier…" autocomplete="off" aria-label="Rechercher une rue ou un départ">
+          </div>
+          <div class="directoryTitle"><small id="resultTitle">DÉPARTS RAPIDES</small><span id="resultCount"></span></div>
+          <div id="departures"></div>
+          <div id="streetResults" hidden></div>
+        </div>
+      </div>
+      <div id="mapActions">
+        <div class="routeDetails" aria-live="polite">
+          <b id="picked">Choisis une destination</b>
+          <span id="routeInfo">Clique sur la carte ou recherche une rue.</span>
+        </div>
+        <button id="unguide" hidden>Arrêter le guidage</button>
+        <button id="teleport" disabled>S’y téléporter</button>
+        <button id="guideTo" class="primary" disabled>Guider (GPS)</button>
+      </div>
+      <div class="cityFoot">
+        <span>Un départ rapide relance la session. La flèche verte indique ta position.</span>
+        <span>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · IGN · Métropole de Lyon · CRAIG</span>
       </div>
     </section>
     <section id="setup" hidden>
-      <label>ABS<input type="checkbox" id="abs" checked></label>
-      <label>Antipatinage et stabilité<input type="checkbox" id="tc" checked></label>
-      <label>Aide au contre-braquage<input type="checkbox" id="catch" checked></label>
-      <label>Inertie du volant<input type="checkbox" id="steeringInertia" checked aria-describedby="steerHelp"></label>
-      <p id="steerHelp">Active le braquage progressif et le retour amorti au centre. Décoche pour une direction immédiate.</p>
-      <label>Forces et pédales<input type="checkbox" id="telemetryEnabled" checked></label>
-      <label>Ombres et haute résolution<input type="checkbox" id="quality" checked></label>
-      <label>Effets de vitesse<input type="checkbox" id="speedFx" checked></label>
-      <label>Volume du jeu<input type="range" min="0" max="1" step=".05" value=".5" id="volume"></label>
-      <label>Densité du trafic<input type="range" min="0" max="2" step=".1" value="1" id="density"></label>
-      <label>Météo
-        <select id="weather">
-          <option value="clear">Éclaircies</option>
-          <option value="cloudy">Couvert</option>
-          <option value="rain">Pluie</option>
-        </select>
-      </label>
-      <label>Cycle jour / nuit<input type="checkbox" id="dayCycle" checked></label>
-      <label>Heure <b id="hourText"></b><input type="range" min="0" max="24" step=".25" value="17.5" id="hour"></label>
-      <h2>Volant et pédalier</h2>
-      <select id="device" aria-label="Périphérique"></select>
-      <p id="deviceHint"></p>
-      <div id="bindings" hidden>
-        <label>Direction<select id="steer"></select></label>
-        <label>Accélérateur<select id="gas"></select></label>
-        <label>Frein<select id="brake"></select></label>
-        <p id="values"></p>
-        <button id="calibrate">Calibrer les axes</button>
+      <div>
+        <h2>Aides à la conduite</h2>
+        <label>ABS<input type="checkbox" id="abs" checked></label>
+        <label>Antipatinage et stabilité<input type="checkbox" id="tc" checked></label>
+        <label>Aide au contre-braquage<input type="checkbox" id="catch" checked></label>
+        <label>Inertie du volant<input type="checkbox" id="steeringInertia" checked aria-describedby="steerHelp"></label>
+        <p id="steerHelp">Pour une direction immédiate, désactive le braquage progressif et le retour amorti.</p>
+      </div>
+      <div>
+        <h2>Affichage et son</h2>
+        <label>Forces et pédales<input type="checkbox" id="telemetryEnabled" checked></label>
+        <label>Ombres et haute résolution<input type="checkbox" id="quality" checked></label>
+        <label>Effets de vitesse<input type="checkbox" id="speedFx" checked></label>
+        <label>Volume du jeu<input type="range" min="0" max="1" step=".05" value=".5" id="volume"></label>
+      </div>
+      <div>
+        <h2>Environnement</h2>
+        <label>Densité du trafic<input type="range" min="0" max="2" step=".1" value="1" id="density"></label>
+        <label>Météo
+          <select id="weather">
+            <option value="clear">Éclaircies</option>
+            <option value="cloudy">Couvert</option>
+            <option value="rain">Pluie</option>
+          </select>
+        </label>
+        <label>Cycle jour / nuit<input type="checkbox" id="dayCycle" checked></label>
+        <label>Heure <b id="hourText"></b><input type="range" min="0" max="24" step=".25" value="17.5" id="hour"></label>
+      </div>
+      <div>
+        <h2>Volant et pédalier</h2>
+        <select id="device" aria-label="Périphérique"></select>
+        <p id="deviceHint"></p>
+        <div id="bindings" hidden>
+          <label>Direction<select id="steer"></select></label>
+          <label>Accélérateur<select id="gas"></select></label>
+          <label>Frein<select id="brake"></select></label>
+          <p id="values"></p>
+          <button id="calibrate">Calibrer les axes</button>
+        </div>
       </div>
     </section>
     <section id="controls" hidden>
-      <p>Clavier AZERTY, QWERTY ou flèches directionnelles.</p>
-      <label>Accélérer <b>Z / W / ↑</b></label>
-      <label>Freiner, puis reculer <b>S / ↓</b></label>
-      <label>Tourner <b>Q / A / ← &nbsp; D / →</b></label>
-      <label>Cockpit · Plan de Lyon <b>V · T</b></label>
-      <label>Vue aérienne <b>B</b></label>
-      <label>Orienter la caméra <b>Glisser la souris · stick droit</b></label>
-      <label>Regarder derrière · maintenir <b>X</b></label>
-      <label>Appel de phares · Klaxon <b>E / RB · H / A</b></label>
-      <label>Caméra · Son <b>C · M</b></label>
-      <label>Replacer · Pause <b>R · Échap</b></label>
-      <label>Flashback · maintenir <b>F / LB</b></label>
-      <p>Manette Xbox ou équivalent — stick gauche, RT pour accélérer, LT pour freiner, Y pour la vue, X pour replacer et Start pour la pause.</p>
-      <p>Enchaîne les dépassements. Après 4 secondes sans dépassement, les points sont validés. Un choc annule le combo en cours.</p>
+      <div>
+        <h2>Conduite</h2>
+        <label>Accélérer <b><kbd>Z</kbd><kbd>W</kbd><kbd>↑</kbd> / RT</b></label>
+        <label>Freiner, puis reculer <b><kbd>S</kbd><kbd>↓</kbd> / LT</b></label>
+        <label>Tourner à gauche <b><kbd>Q</kbd><kbd>A</kbd><kbd>←</kbd></b></label>
+        <label>Tourner à droite <b><kbd>D</kbd><kbd>→</kbd></b></label>
+        <label>Appel de phares <b><kbd>E</kbd> / RB</b></label>
+        <label>Klaxon <b><kbd>H</kbd> / A</b></label>
+        <label>Flashback · maintenir <b><kbd>F</kbd> / LB</b></label>
+        <label>Replacer <b><kbd>R</kbd> / X</b></label>
+        <p>Utilise un clavier AZERTY ou QWERTY, les flèches ou le stick gauche de la manette.</p>
+      </div>
+      <div>
+        <h2>Vue et session</h2>
+        <label>Changer de vue <b><kbd>C</kbd> / Y</b></label>
+        <label>Cockpit <b><kbd>V</kbd></b></label>
+        <label>Vue aérienne <b><kbd>B</kbd></b></label>
+        <label>Orienter la caméra <b>Souris / stick droit</b></label>
+        <label>Regarder derrière · maintenir <b><kbd>X</kbd></b></label>
+        <label>Plan de Lyon <b><kbd>T</kbd></b></label>
+        <label>Son <b><kbd>M</kbd></b></label>
+        <label>Pause <b><kbd>Échap</kbd> / Start</b></label>
+        <p>Enchaîne les dépassements. Après 4 secondes sans dépassement, les points sont validés. Un choc annule le combo en cours.</p>
+      </div>
     </section>
   </dialog>
-  <div id="loading">Chargement des quais…</div>
+  <div id="loading" role="status"><div class="brand"><i></i><i></i><i></i>RHÔNE<span>RUSH</span></div>Chargement des quais…</div>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

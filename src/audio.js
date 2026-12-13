@@ -68,6 +68,8 @@ export function engine() {
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     layer('asphalt', noise, master, 'lowpass', 480, 1.3)
     layer('rain', noise, master, 'bandpass', 3400, 0.58)
+    layer('water', noise, master, 'lowpass', 260, 2)
+    layer('foam', noise, master, 'bandpass', 1800, .52)
     layer('wind', noise, master, 'bandpass', 890, 0.63)
     layer('rubber', noise, master, 'bandpass', 980, 22)
     layer('squeal', noise, master, 'bandpass', 1840, 76)
@@ -175,7 +177,16 @@ export function engine() {
     const throttle = car.throttle
     const high = unit((rpm - 5600) / 2400)
     const low = unit((3500 - rpm) / 1900)
-    const drive = rewinding ? 0.09 : 1
+    // Low displaced-water impact, followed by a hiss and a softer second
+    // wash when the droplets fall back. The envelopes use the game clock.
+    const wet=game.splash
+    const age=wet?game.elapsed-wet.time:0
+    const force=wet && !rewinding ? wet.energy : 0
+    const surge=Math.exp(-3.2*age)
+    const fall=Math.exp(-((age-1.05)**2)*9)
+    mix('water',force*(2.15*surge+.24*fall),1,145+470*surge)
+    mix('foam',force*(1-Math.exp(-age*15))*(.88*Math.exp(-age*2.7)+.21*fall),1,1150+1900*surge)
+    const drive = rewinding ? 0.09 : wet ? Math.exp(-age*7) : 1
     const loadGain = (0.32 + throttle * 0.48) * drive * (car.shiftTime > 0 ? 0.42 : 1)
     master.gain.setTargetAtTime(volume * 1.45, time, 0.025)
     echo.gain.setTargetAtTime(tunnel(location.s) ? 0.4 : 0, time, 0.18)

@@ -7,8 +7,10 @@
 :root {
   --acid: #d3ff39;
   --white: #fafbf7;
-  --ink: #131722;
-  --pad: clamp(18px, 3vw, 56px);
+  --ink: #111726;
+  --muted: #b6c3d6;
+  --line: #c4daff24;
+  --pad: clamp(16px, 2.45vw, 56px);
   --race: 'Barlow Condensed', sans-serif;
   color: var(--white);
   font: 600 16px Barlow, sans-serif;
@@ -31,24 +33,39 @@ body { margin: 0; overflow: hidden }
 #loading {
   display: grid;
   place-items: center;
-  font: italic 800 2rem var(--race);
-  background: var(--ink);
+  align-content: center;
+  gap: 20px;
+  text-align: center;
+  font: 700 12px Barlow;
+  text-transform: uppercase;
+  letter-spacing: .14em;
+  background: radial-gradient(ellipse at 50% 30%, #233755, #101623 65%);
+  color: var(--muted);
 }
+#loading .brand { font-size: clamp(36px, 7vw, 118px); color: var(--white) }
+#loading:has(.brand)::after {
+  content: '';
+  width: min(230px, 65vw);
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--acid), transparent) 0% 50% / 50% 100% no-repeat #ffffff13;
+  animation: charge 1.15s ease-in-out infinite alternate;
+}
+@keyframes charge { to { background-position: 100% 50% } }
 #hud {
-  background: linear-gradient(180deg, #0d13294d, transparent 22%, transparent 62%, #0c0e1e70);
+  background: linear-gradient(180deg, #0d162c80, transparent 19%, transparent 65%, #0b13236b);
   pointer-events: none;
   text-shadow: 0 2px 6px #10101d55;
 }
-header, nav, .brand, #scorePanel, #hints, #hints span, .place, .menuHead, .tabs, label {
+#hud header, #hud nav, .brand, #scorePanel, #hints, #hints span, .place, .menuHead, .tabs, #menu label {
   display: flex;
   align-items: center;
 }
-header {
+#hud header {
   justify-content: space-between;
-  padding: clamp(18px, 4vh, 46px) var(--pad);
+  padding: clamp(14px, 3vh, 40px) var(--pad);
 }
 .brand {
-  font: italic 900 clamp(27px, 3.2vw, 57px)/1 var(--race);
+  font: italic 900 clamp(25px, 3.15vw, 57px)/1 var(--race);
   letter-spacing: -.035em;
   transform: skew(-5deg);
 }
@@ -63,7 +80,7 @@ header {
 .brand i:nth-child(2) { opacity: .73 }
 .brand i:nth-child(3) { margin-right: .18em }
 .brand span { color: var(--acid); margin-left: .09em }
-nav { pointer-events: auto; gap: 10px }
+#hud nav { pointer-events: auto; gap: clamp(5px, .55vw, 12px) }
 button, select {
   color: inherit;
   font: inherit;
@@ -72,19 +89,25 @@ button, select {
   border-radius: 8px;
   padding: 12px;
   cursor: pointer;
+  transition: background-color .15s, color .15s, border-color .15s;
 }
-button:hover, button:focus-visible { background: #ffffff27; outline: 1px solid var(--acid) }
-nav button, #close {
-  border-radius: 50%;
-  background: #121725b8;
-  border: 1px solid #ffffff36;
-  width: clamp(38px, 3.35vw, 54px);
+button:hover { background-color: #ffffff21 }
+button:focus-visible, #setup :focus-visible { outline: 2px solid var(--acid); outline-offset: 2px }
+#hud nav button, #close {
+  border-radius: 10px;
+  background-color: #101725d4;
+  border: 1px solid #d5e0ff40;
+  width: clamp(36px, 3.15vw, 54px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
   padding: 0;
+  box-shadow: 0 2px 6px #0f17262b;
 }
-nav button:hover { color: var(--acid); background: #111624 }
+#hud nav #races { color: var(--ink); background: var(--acid); border-color: transparent; margin-right: .25em }
+#hud nav #races:hover { background: #e6ff85 }
+#hud nav #races svg { transform: skew(-9deg) }
+#hud nav button:hover, #close:hover { color: var(--acid); background: var(--ink); border-color: var(--acid) }
 svg {
   width: 49%;
   fill: none;
@@ -93,21 +116,31 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-svg.solid { fill: currentColor; stroke: none }
+svg.solid, svg .solid { fill: currentColor; stroke: none }
 #scorePanel {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  gap: 1.65rem;
-  padding: 9px 28px 11px;
-  background: #131925bf;
-  clip-path: polygon(6% 0, 100% 0, 94% 100%, 0 100%);
+  padding: 8px 17px;
+  background: linear-gradient(105deg, #111a2bf2, #111725cd);
+  border-block: 1px solid var(--line);
+  clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%);
 }
-#scorePanel div { min-width: 66px; text-align: center }
-#scorePanel div + div { border-left: 1px solid #ffffff50; padding-left: 1.55rem }
+#scorePanel::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 6px;
+  width: 4px;
+  background: var(--acid);
+  transform: skew(-13deg);
+}
+#scorePanel div { min-width: clamp(90px, 7.5vw, 130px); padding: 0 .85rem; text-align: center; transform: skew(-10deg) }
+#scorePanel div + div { border-left: 1px solid #d7e5ff45 }
 small { font: 700 11px Barlow; letter-spacing: .16em }
-#scorePanel small { display: block; color: var(--acid) }
-#scorePanel div + div small { color: #dce0e9 }
+#scorePanel small, #scorePanel strong { display: block; transform: skew(10deg) }
+#scorePanel small { font-size: clamp(10px, .78vw, 14px); color: var(--acid); margin-bottom: 2px }
+#scorePanel div + div small { color: #becbe0 }
+body.racing #scorePanel, body.racing #hints, body.racing #combo { display: none }
 strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
 #combo, #hints, #toast {
   position: absolute;
@@ -124,7 +157,14 @@ strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
 }
 #pending { font-size: 40px; color: var(--acid) }
 #timer { height: 3px; background: var(--acid); transform-origin: left }
-#toast { top: 30%; font-weight: 700 }
+#toast { top: 30%; font-weight: 700; font-size: clamp(13px, 1.12vw, 19px); white-space: normal; text-align: center }
+#toast:not(:empty), #retry, #hints {
+  background: #0e1626d9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: .65em 1em;
+  box-shadow: 0 3px 12px #080f1c25;
+}
 #telemetry {
   position: absolute;
   left: 50%;
@@ -161,7 +201,7 @@ strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
 .rewinding #flashback { display: block }
 #gps {
   position: absolute;
-  bottom: 4.2vh;
+  bottom: 3.2vh;
   left: var(--pad);
   width: clamp(138px, min(15vw, 24vh), 255px);
   text-align: center;
@@ -170,20 +210,23 @@ strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
   display: block;
   width: 100%;
   border-radius: 50%;
-  border: 3px solid #f5f6efdb;
-  box-shadow: 0 3px 20px #1116285e;
+  border: 2px solid #f5f6efc7;
+  box-shadow: 0 0 0 5px #0c162d96, 0 3px 20px #1116285e;
 }
 .place {
   justify-content: center;
   font-size: clamp(13px, 1.11vw, 19px);
   gap: .38em;
   white-space: nowrap;
-  margin-top: 11px;
+  margin: 14px -10px 0;
+  padding: .36em .5em;
+  background-color: #0e1626cf;
+  border-radius: 7px;
 }
-.place svg { width: 1.14em; color: var(--acid) }
+.place svg { width: 1.1em; flex: none; color: var(--acid) }
 #dial {
   position: absolute;
-  bottom: 1.6vh;
+  bottom: 1.2vh;
   right: calc(var(--pad) - 12px);
   width: clamp(202px, min(21vw, 33vh), 358px);
   aspect-ratio: 1;
@@ -191,27 +234,34 @@ strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
 #tach { width: 100%; height: 100% }
 .reading { position: absolute; inset: 0; text-align: center; container-type: inline-size }
 #gear {
-  color: var(--acid);
+  width: 17%;
+  margin: 23% auto 1%;
+  padding: .03em 0 .15em;
+  border-radius: 12%;
+  transform: skew(-10deg);
+  color: var(--ink);
+  background: var(--acid);
+  text-shadow: none;
   font: italic 800 11cqw/1 var(--race);
-  padding-top: 21%;
 }
 #speed {
-  font: italic 800 35cqw/.91 var(--race);
+  font: italic 800 32cqw/.91 var(--race);
   letter-spacing: -.035em;
   padding-right: .045em;
 }
-.reading small { font-size: 5.2cqw; letter-spacing: .18em }
+.reading small { display: block; font-size: 5cqw; letter-spacing: .18em; margin-top: 1%; color: #dde6f5 }
 #assists {
   display: flex;
   justify-content: center;
-  gap: 1em;
+  gap: .6em;
   font: 700 4.7cqw Barlow;
-  margin-top: 6%;
+  margin-top: 4%;
   color: var(--acid);
 }
+#assists span { border: 1px solid currentColor; border-radius: .36em; padding: .15em .42em .22em; line-height: 1 }
 #hints {
-  gap: 23px;
-  bottom: 4.7vh;
+  gap: 18px;
+  bottom: 3.2vh;
   font-size: clamp(13px, 1.05vw, 18px);
   transition: opacity .45s;
 }
@@ -220,59 +270,171 @@ kbd {
   text-align: center;
   min-width: 1.94em;
   line-height: 1.84;
-  border: 1px solid #ffffffb0;
+  border: 1px solid #ffffff66;
   border-bottom-width: 3px;
   border-radius: 5px;
   margin-right: 7px;
   font-family: Barlow;
   font-weight: 700;
-  background: #101623b3;
+  background: #9fb6da1a;
 }
 dialog {
-  width: min(440px, 94vw);
-  max-height: 92vh;
-  background: #151a25;
+  width: min(550px, 95vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  background: linear-gradient(135deg, #1a2539 0, #111827 40%, #0e1522);
   color: var(--white);
-  border: 1px solid #ffffff22;
-  border-radius: 18px;
-  padding: 24px;
+  border: 1px solid #d5e0ff38;
+  border-radius: 16px;
+  padding: clamp(14px, 2vw, 26px);
+  box-shadow: 0 15px 70px #080f1c99;
+  scrollbar-color: #506078 transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
 }
-dialog::backdrop { background: #0c0e18a8; backdrop-filter: blur(7px) }
+dialog::backdrop { background: #0b11229e; backdrop-filter: blur(6px) }
 .menuHead, label { justify-content: space-between }
-h1, h2 { font: italic 800 44px var(--race); margin: 0; text-transform: uppercase }
+h1, h2 { font: italic 800 40px/1.05 var(--race); margin: 0; text-transform: uppercase }
 h2 { font-size: 27px; margin-top: 18px }
-#close { width: 36px; font-size: 22px }
-.tabs { gap: 16px; margin: 14px 0; border-bottom: 1px solid #ffffff33 }
-.tabs button { padding: 11px 0; background: transparent; border-radius: 0 }
-.tabs .active { color: var(--acid); border-bottom: 3px solid }
+#menuTitle::before {
+  content: '';
+  display: inline-block;
+  height: .68em;
+  width: .13em;
+  margin: 0 .26em 0 .27em;
+  transform: skew(-18deg);
+  background: var(--acid);
+  box-shadow: -.19em 0 #d3ff396b;
+}
+#close { width: 36px; background: #ffffff08 }
+.tabs { gap: 22px; margin: 9px 0 18px; border-bottom: 1px solid var(--line) }
+.tabs button {
+  padding: 12px 0;
+  background: transparent;
+  border-radius: 0;
+  position: relative;
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.tabs button:hover { color: var(--white) }
+.tabs .active { color: var(--acid) }
+.tabs .active::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 3px;
+  background: var(--acid);
+  transform: skew(-20deg);
+}
 section button { width: 100%; margin-top: 9px }
-.primary, .primary:hover { color: var(--ink); background: var(--acid); font-weight: 700 }
+.primary { color: var(--ink); background: var(--acid); font-weight: 700 }
+.primary:hover { background: #e4ff81 }
+.garage {
+  position: relative;
+  padding: 18px 20px 10px;
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  border-radius: 10px;
+  overflow: hidden;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 60% 100%, #425577, transparent 80%), #182236;
+}
+.garage::before {
+  content: '';
+  position: absolute;
+  transform: skew(-22deg);
+  right: 12%;
+  top: 0;
+  height: 100%;
+  width: 14%;
+  background: #edf5ff0a;
+  box-shadow: -16px 0 #1c283b, -25px 0 #edf5ff0a;
+  z-index: -1;
+}
+.garage h2 { margin: 0; font-size: clamp(25px, 4vw, 32px) }
+.garage h2 span { color: var(--acid) }
+.garage svg { display: block; width: 100%; stroke: none; stroke-width: 1.5 }
+#stats { font-size: 14px; margin: 5px 0 9px; color: #d3deef; font-variant-numeric: tabular-nums }
+#ride button { display: flex; justify-content: center; align-items: center; gap: .55em; font-weight: 700; min-height: 46px; font-size: 15px }
+#ride button svg { width: 1.27em }
+#ride #resume {
+  margin: 16px 0 1px;
+  text-transform: uppercase;
+  font: italic 800 22px/1.2 var(--race);
+  letter-spacing: .015em;
+}
+#resume svg { stroke-width: 2.8; max-width: 22px }
+.rideActions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+#ride #home { color: var(--muted); background: none; margin: 6px 0 -10px; font-size: 14px }
+#ride #home:hover { color: var(--white) }
 label { min-height: 41px; border-bottom: 1px solid #ffffff15 }
 input { accent-color: var(--acid) }
-input[type=checkbox] { width: 21px; height: 21px }
 p { color: #c1c7d0; line-height: 1.45 }
 select { background: #292f3e; max-width: 100%; padding: 7px }
-#device { margin-top: 12px; width: 100% }
-@media (max-width: 820px), (max-height: 570px) {
-  #scorePanel { top: 74px; gap: 12px; padding: 7px 17px }
-  #scorePanel div + div { padding-left: 12px }
-  #scorePanel div { min-width: 45px }
-  #combo { top: 135px }
+dialog:has(#setup:not([hidden]), #controls:not([hidden])) { width: min(790px, 95vw) }
+#setup:not([hidden]), #controls:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+:is(#setup, #controls) > div {
+  background: #a4c4ff0b;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px 16px;
+  font-size: 15px;
+}
+:is(#setup, #controls) h2 { color: var(--acid); font-size: 21px; margin: 0 0 8px }
+:is(#setup, #controls) label { gap: 6px; min-height: 39px }
+:is(#setup, #controls) label:last-of-type { border: 0 }
+:is(#setup, #controls) p { font-size: 13px; margin: 6px 0 0; color: var(--muted); line-height: 1.35 }
+#controls b { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #ccd9ed; text-align: right }
+#controls kbd { border-color: #9fade15e; padding-inline: .5em; margin: 0; color: var(--white) }
+#setup input, #setup label { cursor: pointer }
+#setup label:hover { color: var(--acid) }
+#setup input[type=checkbox] {
+  appearance: none;
+  margin: 0;
+  flex: 0 0 36px;
+  height: 20px;
+  border-radius: 15px;
+  background: #495674;
+  position: relative;
+  transition: background-color .15s;
+}
+#setup input[type=checkbox]::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--white);
+  transition: transform .15s;
+}
+#setup input[type=checkbox]:checked { background-color: var(--acid) }
+#setup input[type=checkbox]:checked::before { transform: translateX(16px); background: var(--ink) }
+#setup input[type=range] { width: 45%; margin: 0 }
+#setup select { background-color: #2a364c; border: 1px solid var(--line); font-size: 14px; padding: 5px 7px }
+#setup label select { max-width: 55% }
+#hourText { margin-right: auto; color: var(--acid) }
+#device { margin-top: 4px; width: 100% }
+#bindings { margin-top: 10px }
+@media (max-width: 800px), (max-height: 570px) {
+  #scorePanel { top: 72px; padding: 5px 14px }
+  #scorePanel div { min-width: 65px; padding: 0 .65rem }
+  #combo { top: 129px }
   #hints { bottom: 1.6vh; gap: 8px }
   #gps { width: min(26vw, 22vh); bottom: 7vh }
   #dial { width: min(36vw, 33vh); bottom: 5vh }
-  .place { font-size: 11px }
-  nav { gap: 5px }
+  .place { font-size: 11px; margin-top: 9px }
+  #hud nav { gap: 5px }
 }
-@media (max-height: 570px) and (min-width: 640px) {
+@media (max-height: 570px) and (min-width: 650px) {
   #scorePanel { top: 12px }
   #combo { top: 65px }
-}
-
-#steerHelp {
-  font-size: 14px;
-  margin: 7px 0 12px;
-  line-height: 1.35;
 }
 .inside #dial, .inside #gps, .inside #telemetry, .inside #hints {
   display: none;
@@ -284,72 +446,178 @@ select { background: #292f3e; max-width: 100%; padding: 7px }
   white-space: normal;
 }
 dialog.wide {
-  width: min(940px, 96vw);
+  --side: min(60vw, 710px, max(320px, 96dvh - 233px));
+  width: min(96vw, calc(var(--side) + 360px));
+  max-height: 96dvh;
+  padding: 18px 22px;
+  scrollbar-color: #506078 transparent;
 }
+.wide h1 { font-size: 34px; line-height: 1.05 }
+.wide .tabs { margin: 6px 0 15px; gap: 25px }
+.wide .tabs button { padding: 7px 0 9px }
 .cityGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  align-items: center;
-  gap: 20px;
+  grid-template-columns: var(--side) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 18px;
 }
-#overview {
-  width: 100%;
-  max-width: 62vh;
-  border-radius: 12px;
-  justify-self: center;
+.planFrame { position: relative; overflow: hidden; border-radius: 12px }
+#overview { width: 100%; display: block; cursor: crosshair; touch-action: none }
+#overview:active { cursor: grabbing !important }
+#city button { margin: 0 }
+.mapTools { position: absolute; top: 10px; right: 10px; display: grid; gap: 5px }
+.mapTools button, #fitRoute {
+  width: 33px;
+  height: 33px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+  background: #101621ed;
+  border: 1px solid #ffffff27;
 }
-#departures { max-height: 60vh; overflow-y: auto }
-#departures button {
+.mapTools button:hover, #fitRoute:hover { color: var(--acid) }
+#fitRoute { position: absolute; bottom: 10px; right: 10px; font-size: 13px; padding: 0 12px; width: auto }
+#fitRoute[hidden] { display: none }
+.directory { display: flex; flex-direction: column; min-width: 0; height: var(--side) }
+.searchBox { display: flex; align-items: center; padding: 0 11px; gap: 9px; border-radius: 9px; background: #ffffff0b; border: 1px solid #ffffff20 }
+.searchBox:focus-within { border-color: var(--acid) }
+.searchBox svg { width: 18px; color: #b6c1d2 }
+#streetSearch { background: transparent; padding: 11px 0; color: var(--white); font: inherit; outline: none; border: 0; width: 100%; min-width: 0; color-scheme: dark; user-select: text }
+#streetSearch::placeholder { color: #99a6ba }
+.directoryTitle { display: flex; align-items: center; justify-content: space-between; color: #98a8bf; margin: 16px 5px 8px }
+#resultCount { color: var(--acid); font-size: 13px }
+#departures, #streetResults { overflow-y: auto; scrollbar-color: #43506a transparent; scrollbar-width: thin; padding-right: 5px; overscroll-behavior: contain }
+.directory button {
   text-align: left;
-  padding: clamp(4px, 0.78vh, 10px) 10px;
-  margin: 1px 0;
+  border-radius: 6px;
+  padding: 8px;
   font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
 }
+.directory button:hover, .directory button:focus-visible, #departures .selected { background: #303a50; outline-offset: -1px }
 #departures button::before {
   content: attr(data-number);
-  display: inline-block;
-  color: var(--acid);
-  width: 33px;
-  font-weight: bold;
+  flex: 0 0 24px;
+  border-radius: 50%;
+  color: #cad3dd;
+  background: #ffffff12;
+  text-align: center;
+  line-height: 24px;
+  font-size: 12px;
 }
-#departures .selected {
-  background: #39445b;
-}
-@media (max-width: 720px) {
-  .cityGrid {
-    grid-template-columns: 1fr;
-  }
-  .tabs {
-    gap: 10px;
-  }
-  .tabs button {
-    font-size: 13px;
-  }
-}
-
-#guide {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5em;
-  margin-top: 6px;
-  padding: 5px 10px;
-  border-radius: 9px;
-  background: #101621cc;
-  font-size: clamp(12px, 1vw, 17px);
-  white-space: nowrap;
-}
-#guide[hidden] { display: none }
-#turn { color: var(--acid); font-size: 1.7em; line-height: 1 }
+#departures .selected::before { color: var(--ink); background: var(--acid) }
+#streetResults button { padding: 11px 7px; justify-content: space-between }
+#streetResults span { font-size: 12px; color: var(--acid); white-space: nowrap }
 #mapActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 0 0 10px;
+  margin-top: 14px;
+  border-top: 1px solid #ffffff22;
+  padding-top: 14px;
 }
-#mapActions span { flex: 1 1 240px; font-size: 14px }
-#mapActions button { width: auto; padding: 7px 14px; margin: 0 }
-#mapActions button:disabled { opacity: .45; cursor: default }
-#overview { cursor: crosshair }
-.inside #guide { display: none }
+.routeDetails { flex: 1; min-width: 0 }
+#picked { display: block; font-size: 18px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; overflow: hidden }
+#routeInfo { color: #b0bfd0; font-size: 14px }
+#mapActions button { white-space: nowrap; padding: 11px 16px; width: auto; font-size: 14px }
+#mapActions button:disabled { opacity: .46; pointer-events: none }
+#unguide { color: #ff96a8 }
+.cityFoot { color: #9cacc1; display: flex; justify-content: space-between; gap: 8px; margin-top: 14px; font-size: 11px }
+.cityFoot a { color: inherit }
+#guide {
+  position: absolute;
+  bottom: calc(100% + 13px);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: clamp(225px, 21vw, 320px);
+  text-align: left;
+  background: #101621ed;
+  border-radius: 12px;
+  border: 1px solid #ffffff30;
+  padding: 12px;
+  overflow: hidden;
+  font-size: clamp(13px, 1vw, 16px);
+  box-shadow: 0 4px 18px #10152355;
+}
+#guide[hidden] { display: none }
+.turnIcon { color: var(--ink); background: var(--acid); border-radius: 10px; flex: 0 0 3.2em; aspect-ratio: 1; display: grid; place-items: center }
+.turnIcon svg { width: 63%; stroke-width: 3.6 }
+.instruction { display: grid; min-width: 0; gap: 2px }
+#guideDistance { font: italic 800 1.85em/1 var(--race) }
+#guideText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#trip { font-size: .88em; color: #b7c8dd }
+#guideProgress { position: absolute; bottom: 0; left: 0; width: 100%; height: 3px; background: var(--acid); transform-origin: left; transition: transform .25s linear }
+@media (max-width: 740px) and (min-height: 571px), (max-width: 620px) {
+  dialog.wide { --side: min(100%, 47vh); width: min(96vw, 520px); padding: 14px }
+  .cityGrid { grid-template-columns: 1fr; gap: 12px }
+  .planFrame { width: var(--side); justify-self: center }
+  .directory { height: 160px }
+  .directoryTitle { margin: 9px 5px 4px }
+  .tabs, .wide .tabs { gap: 0; justify-content: space-between }
+  .tabs button { font-size: clamp(11px, 3.25vw, 15px) }
+  #mapActions { flex-wrap: wrap }
+  #mapActions button { padding: 9px; font-size: 13px; flex-grow: 1 }
+  .routeDetails { flex: 1 1 100% }
+  .cityFoot { flex-wrap: wrap }
+  #guide { padding: 8px; gap: 7px; width: min(212px, 65vw); font-size: 12px }
+  #hints { font-size: 11px }
+}
+@media (max-height: 570px) and (min-width: 621px) {
+  dialog.wide { --side: max(210px, 96dvh - 163px); padding: 10px 16px }
+  dialog:not(.wide):has(#ride:not([hidden])) { width: min(96vw, 780px) }
+  #menu .menuHead { position: absolute; top: 7px; right: 16px }
+  #menu h1 { display: none }
+  #menu .tabs { margin-top: 0; margin-bottom: 8px; padding-right: 45px }
+  #menu .tabs button { padding: 7px 0 9px }
+  #ride:not([hidden]) { display: grid; grid-template-columns: 1.65fr 1fr; gap: 7px 13px; align-items: center }
+  .garage { grid-row: span 3; padding: 14px }
+  #ride .rideActions { grid-template-columns: 1fr; gap: 7px }
+  #ride button, #ride #resume, #ride #home { margin: 0; padding-block: 9px; min-height: 36px }
+  #ride #resume { font-size: 19px }
+  #mapActions { margin-top: 7px; padding-top: 7px }
+  .cityFoot { margin-top: 6px }
+  .cityFoot span:first-child { display: none }
+  #mapActions button { padding: 8px; font-size: 13px }
+  .mapTools { top: 5px; right: 5px; gap: 3px }
+  .mapTools button { width: 26px; height: 26px; font-size: 16px }
+  #guide { bottom: 100%; font-size: 11px; padding: 7px }
+}
+@media (max-height: 570px) and (min-width: 621px) and (max-width: 800px) {
+  #hud nav button { width: 32px }
+  #scorePanel { top: 10px }
+  #combo { top: 60px }
+  #hints { font-size: 11px }
+}
+@media (max-width: 420px) {
+  #hud header { padding: 14px 10px }
+  #hud .brand { font-size: min(5.5vw, 22px) }
+  #hud nav button { width: min(8.9vw, 36px); border-radius: 8px }
+  #hud nav { gap: 4px }
+  #scorePanel { top: 62px }
+  #hints { bottom: 1vh; gap: 4px }
+  kbd { min-width: 1.45em; margin-right: 4px }
+}
+@media (max-width: 650px) {
+  dialog:has(#setup:not([hidden]), #controls:not([hidden])) { width: min(480px, 95vw) }
+  #setup:not([hidden]), #controls:not([hidden]) { grid-template-columns: minmax(0, 1fr) }
+  :is(#setup, #controls) > div { padding: 12px; font-size: 14px }
+  #ride .rideActions button { font-size: 13px; padding-inline: 5px; gap: 4px }
+  .rideActions { gap: 7px }
+  #toast { width: max-content; max-width: 90vw }
+  #hints { bottom: 1vh; padding: .4em .65em; font-size: 11px }
+  #gps, #dial { bottom: calc(3vh + 36px) }
+  #combo { font-size: 21px }
+  #pending { font-size: 28px }
+}
+@media (max-width: 369px) {
+  #ride .rideActions svg { display: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading::after { animation: none }
+  #hud *, #menu *, #setup input[type=checkbox]::before { transition: none }
+}

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { porsche, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
 import { optics } from './optics.js'
+import { createRaceView } from './race-view.js'
 import { buildWorld } from './scenery.js'
 import { road, trafficPose, segmentAt } from './road.js'
 import { surfaceY } from './surface.js'
@@ -9,6 +10,7 @@ import { smooth, clamp, vehicleScale } from './physics.js'
 import { texture } from './graphics.js'
 import { createCockpit } from './cockpit.js'
 import { effects, halo } from './effects.js'
+import { spray, waterHeight } from './splash.js'
 import { guidance } from './guide.js'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
@@ -16,7 +18,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
 import { ground, landHeight } from './terrain.js'
-import { inBuilding } from './placement.js'
+import { blockAt } from './placement.js'
 
 function reflections() {
   const map = texture(512, 256, ctx => {
@@ -36,7 +38,7 @@ function reflections() {
   return map
 }
 
-export function createView(canvas) {
+export function createView(canvas, settle = false) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -44,11 +46,12 @@ export function createView(canvas) {
   scene.environment = reflections()
   scene.environmentIntensity = 0.39
   const camera = new T.PerspectiveCamera(54, 1, 0.09, 2400)
-  const updateWorld = buildWorld(scene)
+  const updateWorld = buildWorld(scene, settle)
   const rain = rainfall(scene)
   const player = porsche()
   player.root.scale.setScalar(vehicleScale)
   const fx = effects(scene, player)
+  const updateSpray = spray(scene)
   scene.add(player.root)
   const colors = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
   const prototypes = colors.map((color, i) => {
@@ -59,6 +62,7 @@ export function createView(canvas) {
   const traffic = new Map()
   const eye = new T.Vector3()
   const updateGuide = guidance(scene)
+  const raceView = createRaceView(scene)
   // Headlights of the player's car: a real light for the road, lenses and a pool for the look.
   const lamps = new T.Group()
   scene.add(lamps)
@@ -113,8 +117,11 @@ export function createView(canvas) {
   resize()
 
   function render(game, mode, dt, rewinding = false, orbit, extra = {}) {
+    raceView(extra.race,dt)
     const look = extra.look ?? { yaw: 0, pitch: 0 }
-    const { car, location } = game
+    const { car, location, splash } = game
+    // Keep the lens above the river, even when the last view was in-car.
+    if(splash && mode>=2)mode=0
     const speed = clamp(Math.abs(car.speed) / 78, 0, 1)
     const base = road(location.s)
     // The eased slope kept by the simulation avoids a nod at every joint of the road profile.
@@ -122,7 +129,7 @@ export function createView(canvas) {
     player.root.position.set(car.x, car.y + 0.018, car.z)
     player.root.rotation.set(pitch, -car.yaw, Math.atan(car.bank ?? 0), 'YXZ')
     player.root.visible = mode < 2
-    fx.update(game, rewinding)
+    fx.update(game, rewinding || !!splash)
     const [fl, fr, rl, rr] = car.wheels
     player.shell.rotation.x = (rl.travel + rr.travel - fl.travel - fr.travel) / 3.9
     player.shell.rotation.z = (fl.travel + rl.travel - fr.travel - rr.travel) / 2.6
@@ -130,7 +137,7 @@ export function createView(canvas) {
     player.wheels.forEach((w, i) => {
       w.rotation.order = 'YXZ'
       w.rotation.x = -car.wheels[i].angle / vehicleScale
-      w.rotation.y = i < 2 ? -car.steer : 0
+      w.rotation.y = i < 2 ? -(car.wheels[i].steer ?? car.steer) : 0
     })
     for (const object of traffic.values()) object.model.visible = false
     for (let i = 0; i < game.traffic.length; i++) {
@@ -176,7 +183,8 @@ export function createView(canvas) {
     const cockpit = mode === 3
     const first = mode >= 2
     const far = mode === 1
-    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push)
+    const afloat = splash ? 1-Math.exp(-4*(game.elapsed-splash.time)) : 0
+    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push) + afloat*1.35
     const height = vehicleScale * (cockpit ? 1.15 - push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
     const yaw = (first ? car.yaw : heading) + look.yaw
     const age = game.impact ? game.elapsed - game.impact.time : 1
@@ -189,17 +197,18 @@ export function createView(canvas) {
       car.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
       car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
     )
+    if(splash)camera.position.y=splash.y+height+1.6*afloat
     // Trace the boom from the roof. Retract immediately against a wall at a
     // hairpin, then ease out. A hillside above a bore isn't a camera blocker.
     let reach = 1
     if (!first && !orbit && !segmentAt(location.s).tunnel) {
-      const p = camera.position, roof = car.y + 1.52
+      const p = camera.position, roof = (splash?.y??car.y) + 1.52
       const steps = Math.ceil(back / .43)
       for (let i = 1; i <= steps; i++) {
         const t = i / steps
         const x = car.x + (p.x-car.x)*t, z = car.z + (p.z-car.z)*t
         const y = roof + (p.y-roof)*t
-        if (inBuilding(x,z,y-.2,.38,.45) || landHeight(x,z)>y-.32) {
+        if (blockAt(x,z,y-.2,.38,.45) || (landHeight(x,z)>y-.32 && waterHeight(x,z)===undefined)) {
           reach = Math.max(.09,(i-1)/steps)
           break
         }
@@ -208,7 +217,8 @@ export function createView(canvas) {
       p.set(car.x+(p.x-car.x)*arm, roof+(p.y-roof)*arm, car.z+(p.z-car.z)*arm)
     } else arm = 1
     const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm)
-    camera.rotation.set(tilt + pitch * Math.cos(look.yaw) - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
+    const cameraPitch = splash ? -.11-.15*afloat : pitch*Math.cos(look.yaw)
+    camera.rotation.set(tilt + cameraPitch - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
     const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
@@ -217,7 +227,7 @@ export function createView(canvas) {
     camera.fov = fov + 16*(1-arm)
     if (orbit) {
       const {range,angle,tilt}=orbit
-      const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-126,15,4],[97,-1095,16]]
+      const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-113.4,-4.1,4],[97,-1095,16]]
         .find(([x,z])=>Math.hypot(car.x-x,car.z-z)<235)
       const [x,z,height]=focus ?? [car.x,car.z,3]
       const y=ground(x,z)+height
@@ -231,10 +241,12 @@ export function createView(canvas) {
     render.ready = !daylight.waiting
     if (!render.ready) return true
     rain(game, daylight, orbit)
-    updateGuide(orbit ? null : extra.route, game.elapsed)
+    updateSpray(game,daylight)
+    updateGuide(orbit || splash ? null : extra.route, game.elapsed)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
     const night = daylight.night + daylight.dusk * 0.5
     const lightsOn = night > 0.25 || daylight.rain || daylight.inside
+    lamps.visible = !splash
     lamps.position.copy(player.root.position)
     lamps.quaternion.copy(player.root.quaternion)
     if (lightsOn) {

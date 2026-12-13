@@ -1,9 +1,10 @@
-import { nearest, road, width, walkWidth, segmentAt, wrap } from './road.js'
+import { nearbySegments, nearest, road, width, walkWidth, segmentAt, wrap } from './road.js'
 import { terrain, landHeight, walkHeight, ground } from './terrain.js'
 import { volume, obstructs } from './clearance.js'
 import { size, unpack } from './lyon.js'
 import models from './map/models.js'
 import bearings from './map/benches.js'
+import { blockedByFence } from './enclosures.js'
 import { signage } from './signs.js'
 import { stationTracks, crossesTrack, onPlatform, tramPlatform } from './stations.js'
 
@@ -97,6 +98,24 @@ export function blockAt(x,z,y,radius=.9,height=1.3) {
       const tile=terrain(i*size,j*size)
       if(tile)best=contact(solids(tile),x,z,y,radius,height,best)
     }
+  if(!best)return
+  // Projected roof triangles include the space under a recessed facade.
+  // Limit a contact by the same road prism as streetWalls, including its
+  // elevation. A roof above an arcade must not act as a wall on the road.
+  for(const q of nearbySegments(x,z,18)){
+    const u=x-q.a.x,v=z-q.a.z
+    const t=u*q.dx+v*q.dz
+    if(t<-.28 || t>q.len+.28)continue
+    const rise=y-q.a.y-t*q.grade
+    if(rise<-.38 || rise+height>(q.tunnel?6.05:4.15))continue
+    const a=q.a.half??q.width,b=q.b.half??q.width
+    const lateral=v*q.dx-u*q.dz
+    const free=a+(b-a)*t/q.len+.28-Math.abs(lateral)
+    if(free>=radius)return
+    if(free<0 || radius-free>=best.depth)continue
+    const side=Math.sign(lateral)
+    best={nx:q.dz*side,nz:-q.dx*side,depth:radius-free}
+  }
   return best
 }
 
@@ -229,6 +248,7 @@ export function placement(tile) {
       const box=volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw)
       if(obstructs(box,.16,-.32,4.2) || stop&&crossesTrack(box,tracks))return
       if(inBuilding(x,z,y,tree?radius+.18:w*.51,h))return
+      if(kind==='bench' && blockedByFence(x,z,y,yaw,w,d,h))return
       if(d>1.3)for(const dir of [-1,1]) {
         const a=x+Math.sin(yaw)*d*.46*dir,b=z-Math.cos(yaw)*d*.46*dir
         if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
@@ -242,6 +262,16 @@ export function placement(tile) {
     const side=p?.offset<0?-1:1
     const keep=attempt(originalX,originalZ,p?.yaw??0,side)
     if(keep || kind==='wood')return keep
+    if(kind==='bench') {
+      // Slight survey offsets can put the seat through the park railings.
+      // Keep its bearing and try the grass side first, away from the road.
+      const yaw=facing??p?.yaw??0
+      const normal=p?.yaw??yaw
+      for(const gap of [.55,1.05,1.55,-.55,-1.05,-1.55]){
+        const seat=attempt(originalX+side*gap*Math.cos(normal),originalZ+side*gap*Math.sin(normal),yaw,side)
+        if(seat)return seat
+      }
+    }
     const fallback=()=>{
       if(!transit(point))return
       if(!compact)return place(point,true)

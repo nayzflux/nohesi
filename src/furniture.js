@@ -9,9 +9,12 @@ import { signage, lightSigns } from './signs.js'
 import { kit, signPost, townSign, streetPlate, trafficLight, streetLamp, gantry, stopPost, shelter, tramStation, tramTotem, metroTotem,
   bench, bin, bollard, fountain, bikeRack } from './fixtures.js'
 
-// One material for all shops. Each 256 px row is a different trade.
+// One material for all shops. Trade displays alternate with an actual
+// clear entrance in the centre of each storefront, using the last row.
+const rows=17
 function shopWindow() {
-  const map = texture(768, 8 * 256, ctx => {
+  const map = texture(576, rows * 160, ctx => {
+    ctx.scale(576/768,160/256)
     const rect = (ink, x, y, w, h) => {
       ctx.fillStyle = ink
       ctx.fillRect(x, y, w, h)
@@ -22,12 +25,17 @@ function shopWindow() {
       ctx.ellipse(x,y,w,h,angle,0,Math.PI*2)
       ctx.fill()
     }
-    for (let row=0; row<8; row++) {
+    const backgrounds=['#84694b','#9c643d','#aa7851','#bbe2dc','#a29085','#776c3e','#87a8b8','#958d7e',
+      '#a7b9b8','#86644c','#785441','#7ca4ae','#b68272','#7f6a58','#879aa5','#748467','#4c5051']
+    for (let row=0; row<rows; row++) {
       ctx.save()
       ctx.translate(0,row*256)
+      ctx.beginPath()
+      ctx.rect(0,0,768,256)
+      ctx.clip()
       const interior = ctx.createLinearGradient(0, 0, 0, 256)
       interior.addColorStop(0, '#1b2935')
-      interior.addColorStop(0.26, ['#84694b','#9c643d','#aa7851','#bbe2dc','#a29085','#776c3e','#87a8b8','#958d7e'][row])
+      interior.addColorStop(0.26, backgrounds[row])
       interior.addColorStop(1, '#18232c')
       ctx.fillStyle = interior
       ctx.fillRect(0, 0, 768, 256)
@@ -95,6 +103,90 @@ function shopWindow() {
           rect('#372b29',x-39,146,78,57)
           rect('#a09a97',x-5,203,10,39)
           oval('#777679',x,242,30,4)
+        }else if(row===8){
+          // Pairs of spectacles on clear suspended shelves.
+          for(let j=0;j<4;j++){
+            const v=75+j*40
+            for(const u of [x-30,x+30]){
+              rect('#303336',u-9,v-3,18,3)
+              for(const s of [-1,1]){
+                oval('#22262d',u+11*s,v,11,8)
+                oval('#a2c6cb',u+11*s,v,8.5,6)
+              }
+            }
+            rect('#bfdbe2',x-62,v+9,124,3)
+          }
+        }else if(row===9){
+          // Varied spine widths and face-out covers on the bottom shelf.
+          for(let j=0;j<3;j++){
+            const v=105+55*j, w=j===2?32:10
+            for(let u=x-62;u<x+60;u+=w){
+              const h=32+(u*5+j*7)%14
+              rect(['#c96948','#fcdfac','#4d7b79','#673e34','#596285'][(u+j)%5],u,v-h,w-1,h)
+              rect('#f6e2b9',u+1,v-h+5,w-4,2)
+            }
+            rect('#362621',x-64,v,128,6)
+          }
+        }else if(row===10){
+          for(let j=0;j<2;j++){
+            const v=135+j*80
+            for(let u=x-50;u<x+55;u+=25){
+              rect('#243626',u-9,v-40,18,39)
+              oval('#243626',u,v-40,9,7)
+              rect('#253523',u-4,v-62,8,21)
+              rect(['#a43737','#cfb88f','#863045'][(u+j)%3],u-4,v-65,8,10)
+              rect('#ebd7b0',u-8,v-29,16,19)
+            }
+            rect('#573a29',x-64,v,128,7)
+          }
+        }else if(row===11){
+          for(const v of [60,141]){
+            rect('#a6b0ae',x-58,v,116,79)
+            rect('#e5e8e4',x-56,v+2,112,16)
+            rect('#27688a',x+19,v+5,28,8)
+            for(const [w,ink] of [[30,'#535e61'],[27,'#ebf2ed'],[23,'#284651']])oval(ink,x,v+46,w,w)
+            oval('#7daaba',x-9,v+41,9,5,-.87)
+          }
+        }else if(row===12){
+          for(const v of [125,190]){
+            rect('#be9c7d',x-64,v,128,5)
+            oval('#ece0c5',x,v-4,47,5)
+            rect('#714535',x-34,v-30,68,25)
+            rect('#e9c198',x-34,v-20,68,6)
+            oval('#f0d7b6',x,v-30,35,6)
+            for(let j=-2;j<3;j++)oval('#ba4033',x+11*j,v-35,5,6)
+          }
+        }else if(row===13){
+          rect('#392927',x-52,188,104,28)
+          oval('#eee1c8',x,123,36,65)
+          oval('#eadbc4',x,85,55,20)
+          for(let j=-10;j<=10;j++)oval('#bc9457',x+j*4,136-j*j*.51,2.4,3)
+          oval('#fffaec',x,144,6,9)
+        }else if(row===14){
+          for(const v of [105,166])for(const u of [x-40,x,x+40]){
+            rect('#242832',u-13,v-25,26,50)
+            rect(['#60a8bc','#c87d64','#889f55'][(i+u+v)%3],u-11,v-22,22,44)
+            rect('#e1e6e1',u-19,v+25,38,5)
+          }
+        }else if(row===15){
+          for(const v of [134,208]){
+            for(let j=-1;j<2;j++){
+              const u=x+j*39
+              rect('#b87551',u-14,v-29,28,30)
+              for(let k=-2;k<3;k++){
+                oval('#658556',u+k*8,v-44,7,23,k*.26)
+                oval(['#ffcf73','#f4e3cc','#df6972'][(i+j+1)%3],u+k*7,v-58-Math.cos(k)*11,7,7)
+              }
+            }
+            rect('#594231',x-64,v,128,6)
+          }
+        }else if(row===16){
+          rect('#21343e',x-63,38,126,218)
+          rect('#637273',x-53,60,106,151)
+          rect('#3c4647',x-38,60,76,151)
+          rect('#d5cead',x-42,117,30,37)
+          for(let j=0;j<4;j++)rect('#606264',x-39,124+j*7,23,2)
+          rect('#9eafb5',x-62,173,124,3)
         }
       }
       ctx.fillStyle = '#1526358a'
@@ -124,20 +216,22 @@ function windowPane(shop, face) {
   const { x, y, z, yaw, half } = shop
   const dx = Math.cos(yaw)
   const dz = Math.sin(yaw)
-  const corner = (side, height) => {
-    const u = side * (half - 0.12)
-    return [x + dx * u - dz * 0.32, y + height, z + dz * u + dx * 0.32]
+  const corner = (u, h) => [x+dx*u-dz*.32, y+h, z+dz*u+dx*.32]
+  const pane = (l,r,row,start,end) => {
+    const bottom = (rows-1-row+.018)/rows, top=bottom+.964/rows
+    face(corner(l,.29),corner(r,.29),corner(r,2.26),corner(l,2.26),
+      0xffffff,display,1,1,[start,bottom,end,bottom,end,top,start,top])
   }
-  const start = Math.abs(x + z) % 1
-  const end = start + half / 3
-  const bottom = (7 - (shop.trade?.row ?? 0) + .018) / 8
-  const top = bottom + .964 / 8
-  face(corner(-1, 0.29), corner(1, 0.29), corner(1, 2.26), corner(-1, 2.26),
-    0xffffff, display, 1, 1, [start, bottom, end, bottom, end, top, start, top])
+  const row=shop.trade?.row??0
+  const count=Math.max(1,Math.round(half-.58))
+  const first=Math.abs(Math.round(x*3+z))%6
+  pane(.12-half,-.46,row,first/6,(first+count)/6)
+  pane(-.46,.46,16,0,1/6)
+  pane(.46,half-.12,row,(first+count)/6,(first+count*2)/6)
 }
 
 // Text boards (shop fascias, street plates, stop names, gantries) share one
-// small canvas per tile: 256 × 64 px cells, four to a row.
+// small canvas per tile, four cells per row.
 const letter = (ctx, text, x, y, size, colour, width) => {
   ctx.font = 'bold ' + size + 'px Arial, Helvetica, sans-serif'
   ctx.textAlign = 'center'
@@ -159,14 +253,36 @@ function wrap(text, limit) {
 const styles = {
   // "#88392e" for cream letters on a painted fascia, "#f4f1e8|#1d5b3a" to choose the ink.
   shop(ctx, W, text, colour) {
-    const [ground, ink = '#fffae5'] = colour.split('|')
+    const [ground, ink = '#fffae5', style, sub, number] = colour.split('|')
     ctx.fillStyle = ground
     ctx.fillRect(0, 0, W, 64)
+    if(style==='heritage'){
+      ctx.strokeStyle=ink
+      ctx.lineWidth=1.6
+      ctx.strokeRect(4,4,W-8,56)
+      ctx.fillStyle=ink
+      for(const x of [12,W-12])ctx.fillRect(x-2,30,4,4)
+    }
+    const plate=number && W>360 ? 49 : 0
+    if(plate){
+      ctx.fillStyle='#efece1'
+      ctx.fillRect(16,11,45,42)
+      ctx.fillStyle='#193b84'
+      ctx.fillRect(18,13,41,38)
+      letter(ctx,number,38,32,24,'#f4f3e7',37)
+    }
+    const title = style==='heritage' || style==='modern' ? text.toUpperCase() : text
+    const lines=wrap(title,Math.max(14,Math.floor((W-plate)/15)))
+    const label = sub && W>315 && !title.toLowerCase().includes(sub.toLowerCase()) && lines.length===1
     ctx.fillStyle = ink
-    ctx.font = 'bold 32px Barlow, sans-serif'
+    const size = lines.length===2 ? 23 : label ? 29 : 35
+    ctx.font = style==='heritage' ? 'bold '+size+'px Georgia, serif' :
+      style==='bistro' ? 'italic bold '+size+'px Georgia, serif' :
+      'bold '+size+'px Barlow, sans-serif'
     ctx.textAlign = 'center'
     ctx.textBaseline = 'alphabetic'
-    ctx.fillText(text, W / 2, 43, W - 24)
+    lines.forEach((line,i)=>ctx.fillText(line,(W+plate)/2,lines.length===2 ? 28+i*23 : label ? 33 : 43,W-plate-36))
+    if(label)letter(ctx,sub.toUpperCase(),(W+plate)/2,47,15,ink,W-plate-52)
   },
   // Enamelled street plate of Lyon: white letters and fillet on deep blue.
   '@plate'(ctx, W, text) {
@@ -236,9 +352,12 @@ styles['@way'] = (ctx, W, text) => {
 }
 
 function lettering(labels) {
-  let height = 64
-  while (height < Math.ceil(labels.length / 4) * 64) height *= 2
-  const map = texture(1024, height, ctx => {
+  // Dense blocks on the Presqu'île have up to 175 shops before placement.
+  // Keep the entire street visible under the same 2-megapixel atlas budget.
+  const rows = Math.ceil(labels.length/4)
+  const cell = rows<=32 ? 64 : Math.floor(Math.sqrt(2097152/(16*rows)))
+  const map = texture(16*cell,rows*cell,ctx=>{
+    ctx.scale(cell/64,cell/64)
     labels.forEach(([text, style, aspect], i) => {
       // A board is rarely as wide as its 4:1 cell. Draw in units of its own
       // proportions so that the letters keep their shape on the model.
@@ -255,22 +374,19 @@ function lettering(labels) {
   })
   const material = new T.MeshBasicMaterial({ map, side: T.FrontSide, vertexColors: true })
   material.userData.local = true
-  material.userData.rows = height / 64
+  material.userData.rows = rows
   return material
 }
 
-// Up to 64 shop fascias per tile, as before, and as many boards of the street
-// furniture: the canvas is only as tall as the rows in use.
+// Street signs and shop fascias share the same batch and texture.
 function signwriter(prop, face) {
   const labels = [], boards = [], cells = new Map()
-  let fascias = 0
   // color is a CSS colour for a shop fascia, or one of the @ styles above.
   function board(text, color, x, y, z, yaw, w, h, depth = 0.075) {
     const aspect = Math.round(w / h * 4) / 4
     const key = color + '\n' + text + '\n' + aspect
     if (!cells.has(key)) {
-      if (labels.length >= 128) return
-      if (color[0] !== '@') fascias++
+      if (labels.length >= 256) return
       cells.set(key, labels.length)
       labels.push([text, color, aspect])
     }
@@ -289,7 +405,7 @@ function signwriter(prop, face) {
       face(p(-1, -1), p(1, -1), p(1, 1), p(-1, 1), 0xf2eee3, material, 1, 1, [u, v, u + 0.25, v, u + 0.25, v + step, u, v + step])
     }
   }
-  return { board, finish, full: () => fascias >= 64 || labels.length >= 128 }
+  return { board, finish, full: () => labels.length >= 256 }
 }
 
 // Rough centres of the districts and towns around Lyon, to name the built-up

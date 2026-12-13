@@ -1,4 +1,6 @@
-import { bindMap, overview } from './atlas.js'
+import { welcome } from './welcome.js'
+import { competition } from './competition.js'
+import { bindMap, overview, previewRoute, showRoute } from './atlas.js'
 import { createGame, advance, recover } from './game.js'
 import { controls } from './input.js'
 import { createView } from './view.js'
@@ -6,8 +8,7 @@ import { engine } from './audio.js'
 import { updateHud } from './hud.js'
 import { flashback, duration } from './flashback.js'
 import { departureFrom } from './road.js'
-import { guide, follow } from './gps.js'
-import { showRoute } from './atlas.js'
+import { itinerary, follow, estimate, metres } from './gps.js'
 
 const get = id => document.getElementById(id)
 const menu = get('menu')
@@ -39,6 +40,7 @@ let nav = null
 let navClock = 0
 let lostFor = 0
 let chosen = null
+let preview = null
 let clock = settings.hour
 const look = { yaw: 0, pitch: 0, held: false, rest: 0 }
 const timeline = flashback()
@@ -98,9 +100,16 @@ function soundIcon() {
   get('sound').setAttribute('aria-pressed', settings.sound)
 }
 
-function tab(name) {
-  menu.classList.toggle('wide', name === 'city')
-  if (name === 'city') overview(game)
+function tab(name,multi) {
+  if(name==='ride')get('stats').textContent=(game.distance / 1000).toFixed(2).replace('.', ',')+' km parcourus · '+game.score.total+' points'
+  menu.classList.toggle('wide', name === 'city' || name === 'competition')
+  get('menuTitle').textContent = name === 'city' ? 'Plan de Lyon' : name==='competition' ? 'Courses' : 'Pause'
+  if(name==='competition') races.chooseMode(multi)
+  if (name === 'city') {
+    if (chosen) pickSpot(chosen)
+    else routeDetails()
+    overview(game)
+  }
   for (const button of document.querySelectorAll('[data-tab]')) {
     button.classList.toggle('active', button.dataset.tab === name)
     get(button.dataset.tab).hidden = button.dataset.tab !== name
@@ -108,7 +117,16 @@ function tab(name) {
 }
 
 function action(name) {
+  if(welcoming)return
   dirty = true
+  if(races.racing) {
+    if(name==='recover'){
+      races.recover()
+      menu.close()
+      return
+    }
+    if(['restart','atlas'].includes(name)){openRaces();return}
+  }
   if (orbit || name === 'explore') {
     orbit = orbit ? null : {angle: .52, tilt: .69, range: 235}
     document.body.classList.toggle('exploring', !!orbit)
@@ -116,7 +134,6 @@ function action(name) {
     if (name === 'explore') return
   }
   if ((name === 'pause' || name === 'atlas') && !menu.open) {
-    get('stats').textContent = (game.distance / 1000).toFixed(2).replace('.', ',') + ' km parcourus · ' + game.score.total + ' points'
     tab(name === 'atlas' ? 'city' : 'ride')
     menu.showModal()
   } else if (['pause', 'resume', 'close', 'atlas'].includes(name)) {
@@ -140,7 +157,7 @@ function action(name) {
   } else if (name === 'restart') {
     game = createGame(settings.best, settings, departure.s, departure.reverse)
     game.streaming = true
-    if (route) navigate(route)
+    navigate(route)
     timeline.reset(game)
     view.reset()
     started = false
@@ -148,39 +165,115 @@ function action(name) {
   }
 }
 
-function navigate(target) {
-  const heading = Math.cos(game.car.yaw - game.location.yaw) < 0 ? -1 : 1
-  route = guide(game.location.s, heading, target.to ?? target.s, target.label)
-  nav = route && follow(route, game.car.x, game.car.z)
+// A race has its own departure, fixed route and checkpoint recovery.
+const races=competition({
+  game:()=>game, open:openRaces, toast, unguide:()=>navigate(null),
+  reset(start,path){
+    const spawn=start??departure
+    game=createGame(settings.best,settings,spawn.s,spawn.reverse)
+    if(path||races.racing){
+      game.density=0
+      game.traffic.length=0
+    }
+    game.streaming=true
+    timeline.reset(game)
+    view.reset()
+    view.render.ready=false
+    started=rewinding=false
+    navigate(path,path)
+  }
+})
+function openRaces(multi){
+  dirty=true
+  tab('competition',multi)
+  if(!menu.open)menu.showModal()
+}
+get('races').onclick=()=>openRaces()
+let welcoming=false
+const query=new URLSearchParams(location.search)
+let homePending=!query.has('s')&&!query.has('depart')
+// Use the riverfront for the opening shot. The driving session keeps its
+// own departure and the pause menu can return to it without moving the car.
+let opening=homePending ? createGame(0,settings,115) : null
+if(opening) opening.streaming=true
+function home(){
+  if(races.connected||races.racing||races.pending){
+    races.leave()
+    action('restart')
+  }
+  menu.close()
+  welcoming=true
+  document.body.classList.add('welcoming')
+  welcome(choice=>{
+    welcoming=false
+    if(opening){opening=null;view.reset()}
+    dirty=true
+    document.body.classList.remove('welcoming')
+    audio.start()
+    if(choice==='competition'||choice==='multi')openRaces(choice==='multi')
+    else if(choice!=='ride'){tab(choice);menu.showModal()}
+  })
+}
+get('home').onclick=home
+function routeDetails() {
+  get('picked').textContent = chosen?.label ?? route?.label ?? 'Choisis une destination'
+  get('guideTo').hidden = get('teleport').hidden = Boolean(route && !chosen)
+  get('guideTo').disabled = !preview
+  get('teleport').disabled = !chosen
+  get('unguide').hidden = !route
+  const info=get('routeInfo')
+  const details=chosen ? preview : nav
+  if (details) {
+    const distance = details.remaining ?? details.total
+    info.textContent = metres(distance) + ' · ' + estimate(details.duration) +
+      (preview?.shifted ? ' · Voie opposée' : route && !chosen ? ' · Guidage actif' : '')
+  } else info.textContent = chosen ? 'Aucun itinéraire accessible' : 'Clique sur la carte ou recherche une rue.'
+}
+function positionOnRoute() {
+  const {x,y,z}=game.car
+  nav=route && follow(route,x,z,y)
+}
+function navigate(target, prepared) {
+  route = target ? prepared ?? itinerary(game,target) : null
+  positionOnRoute()
+  chosen = preview = null
   lostFor = 0
   showRoute(route)
-  get('unguide').hidden = !route
+  const search = get('streetSearch')
+  if (search.value) {
+    search.value = ''
+    search.oninput()
+  }
+  routeDetails()
+  dirty = true
   return route
 }
-
 function pickSpot(spot) {
   chosen = spot
-  get('picked').textContent = spot.label
-  get('teleport').disabled = get('guideTo').disabled = false
+  preview = itinerary(game,spot)
+  previewRoute(preview)
+  routeDetails()
 }
 
 bindMap(() => game, spot => {
+  if(races.racing)return openRaces()
   departure = spot
   action('restart')
 }, pickSpot)
 get('teleport').onclick = () => {
+  if(races.racing)return openRaces()
   departure = chosen
   action('restart')
 }
 get('guideTo').onclick = () => {
-  const found = navigate(chosen)
+  if(races.racing)return openRaces()
+  const found = navigate(chosen,preview)
   menu.close()
-  toast(found ? 'Itinéraire · ' + (found.total / 1000).toFixed(1).replace('.', ',') + ' km' : 'Aucun itinéraire vers ce point')
+  if(found)toast(found.label + ' · ' + metres(found.total))
 }
 get('unguide').onclick = () => {
-  route = nav = null
-  showRoute(null)
-  get('unguide').hidden = true
+  if(races.racing)return openRaces()
+  navigate(null)
   overview(game)
 }
 
@@ -216,14 +309,17 @@ window.addEventListener('keydown', audio.start)
 window.addEventListener('pointerdown', audio.start)
 window.addEventListener('resize', () => { dirty = true })
 window.addEventListener('blur', () => {
-  if (started && !menu.open) action('pause')
+  if (started && !menu.open && !races.connected) action('pause')
 })
 document.fonts.ready.then(() => { dirty = true })
 let previous = performance.now()
 function frame(now) {
-  const dt = Math.min(0.06, Math.max(0, (now - previous) / 1000))
+  const elapsed=Math.max(0,now-previous)
+  const dt = Math.min(0.06, elapsed / 1000)
   previous = now
   const input = poll()
+  const race=races.tick(now,elapsed,menu.open||orbit,view.render.ready)
+  if(race || welcoming)dirty=true
   // Camera: mouse drag, right stick, and a key to look behind.
   if (!look.held && (look.rest -= dt) < 0) {
     look.yaw *= Math.exp(-dt * 6)
@@ -237,27 +333,30 @@ function frame(now) {
   if (input.lookX || input.lookY || input.lookBack !== look.back) dirty = true
   look.back = input.lookBack
   if (!get('liveTransit').hidden && !orbit && !menu.open) dirty = true
-  if (!menu.open && !orbit) {
+  if (!menu.open && !orbit && !welcoming && !race?.frozen) {
     if (input.gas || input.brake || input.steer) started = true
-    rewinding = started && input.rewind
+    rewinding = started && input.rewind && !race
     if (rewinding) {
       game = timeline.rewind(game, dt)
+      if(route)positionOnRoute()
       dirty = true
     } else if (started) {
-      game.density = settings.density
+      game.density = races.racing?0:settings.density
       advance(game, input, dt)
-      timeline.remember(game)
+      if(!race) timeline.remember(game)
       dirty = true
       if (settings.dayCycle) clock = (clock + dt * 24 / 1200) % 24
       // Follow the route; recalculate after leaving it for a moment.
-      if (route && (navClock -= dt) <= 0) {
+      if (route && !game.splash && (navClock -= dt) <= 0) {
         navClock = 0.25
-        nav = follow(route, game.car.x, game.car.z)
+        positionOnRoute()
         lostFor = nav.lost ? lostFor + 0.25 : 0
-        if (nav.arrived) {
+        if (races.racing) {
+          if(nav.lost)toast('Hors parcours · R pour revenir')
+        } else if (nav.arrived) {
           toast('Vous êtes arrivé · ' + route.label)
           get('unguide').onclick()
-        } else if (lostFor > 1.4) navigate(route)
+        } else if (lostFor > 1.4 && !navigate(route)) toast('Itinéraire indisponible')
       }
     }
     if (game.score.record > settings.best) {
@@ -267,7 +366,7 @@ function frame(now) {
     toastTime -= dt
     if (toastTime <= 0 && get('toast').textContent) get('toast').textContent = ''
   }
-  audio.update(game, orbit || menu.open || !settings.sound ? 0 : settings.volume, rewinding, settings.weather === 'rain')
+  audio.update(game, welcoming || orbit || menu.open || !settings.sound ? 0 : settings.volume, rewinding, settings.weather === 'rain')
   if (dirty && !menu.open) {
     document.body.classList.toggle('rewinding', rewinding)
     if (rewinding) {
@@ -276,14 +375,18 @@ function frame(now) {
       get('progress').style.transform = 'scaleX(' + left / duration + ')'
     }
     const recent = game.impact && game.elapsed - game.impact.time < 2.4
-    get('retry').hidden = !recent || rewinding
+    get('retry').hidden = !recent || rewinding || !!race
     get('telemetry').hidden = !settings.telemetryEnabled || !started || rewinding || recent
     const cockpit = settings.camera === 3
     document.body.classList.toggle('inside', cockpit)
     updateHud(game, started, route, nav)
     get('hourText').textContent = String(Math.floor(clock)).padStart(2, '0') + ' h ' + String(Math.floor(clock % 1 * 60)).padStart(2, '0')
-    dirty = view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, weather: settings.weather, fx: settings.speedFx, input })
-    if (view.render.ready) get('loading').style.display = 'none'
+    if(welcoming&&!matchMedia('(prefers-reduced-motion: reduce)').matches)gaze.yaw=.14*Math.sin(now*.00018)
+    dirty = view.render(opening??game, orbit || welcoming || opening ? 0 : settings.camera, dt, rewinding, orbit, { race, look: gaze, route, clock, weather: settings.weather, fx: settings.speedFx, input })
+    if (view.render.ready) {
+      get('loading').style.display = 'none'
+      if(homePending){homePending=false;home()}
+    }
   }
   requestAnimationFrame(frame)
 }

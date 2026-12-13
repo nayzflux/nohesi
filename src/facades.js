@@ -33,7 +33,10 @@ float facadeBox(vec2 p, vec2 extent) {
   return max(q.x, q.y);
 }
 // p: metres from the left end and above the base of the wall.
-void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out vec3 glow) {
+vec4 surveyAt(highp sampler2D tableMap, int index) {
+  return texelFetch(tableMap, ivec2(index % 1024,index / 1024),0);
+}
+void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, highp sampler2D tableMap, inout vec3 colour, out vec3 glow) {
   glow = vec3(0.0);
   float pitch = max(fa.x, 0.05), first = fa.y, storey = max(fa.z, 0.05), sill = fa.w;
   float ww = fb.x, wh = fb.y, bays = fb.z, floors = fb.w;
@@ -55,7 +58,12 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out v
   if (bays < 0.5) return;
 
   float col = clamp(floor((p.x - first) / pitch + 0.5), 0.0, bays - 1.0);
-  float du = p.x - first - col * pitch;
+  int address=int(fd.w + 0.5);
+  vec4 bay = surveyAt(tableMap,address+int(col));
+  float du = p.x - first - col * pitch - bay.x;
+  ww = bay.y;
+  float era = bay.z;
+  float house = bay.w;
   float zoneTop = sill - 0.42;
   float zone = zoneTop - street;
   bool lower = p.y < zoneTop || floors < 0.5;
@@ -82,19 +90,48 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out v
       pierced = 1.0;
     }
   } else {
+    vec4 floorInfo = surveyAt(tableMap,address+int(bays)+int(lev));
+    dv -= floorInfo.x;
+    hw = floorInfo.y;
+    // Bits mark unsupported openings (gable slopes, archways, real voids).
+    float holes = col < 24.0 ? floorInfo.z : floorInfo.w;
+    if(col<48.0 && mod(floor(holes / exp2(mod(col,24.0))),2.0) > 0.5) pierced=0.0;
+    railed *= step(1.7, hw);
     // String course at each floor of a stone front.
     float line = p.y - zoneTop - lev * storey;
     colour = mix(colour, wall * 1.12 + 0.03, classic * smoothstep(px, -px, abs(line - 0.09) - 0.075));
     colour = mix(colour, wall * 0.78, classic * 0.6 * smoothstep(px, -px, abs(line + 0.02) - 0.035));
   }
 
-  if (pierced > 0.5) {
+  if (pierced > 0.5 && ww > 0.3) {
     vec2 extent = vec2(ww, hw) * 0.5;
-    float d = facadeBox(vec2(du, dv - extent.y), extent);
+    // Low segmental heads on a share of the older stone façades.
+    float arch = classic * step(0.5,era) * step(era,3.5) * step(0.48,house) * step(1.55,hw);
+    float rise = clamp(abs(du)/extent.x,0.0,1.0);
+    float intrados = arch * min(0.23,ww*.14) * rise*rise;
+    float d = max(facadeBox(vec2(du, dv - extent.y), extent),dv+intrados-hw);
     float id = facadeHash(vec2(col + seed, lev * 7.0 + seed * 0.37));
     float id2 = fract(id * 57.31);
     float border = classic * 0.15 + loft * 0.05;
+    // Mineral jambs and shadow on the inner reveal. Across both axes
+    // architectural details fade once smaller than their pixel footprint.
+    float detail = 1.0 - smoothstep(.042,.16,px);
+    float shadow = facadeBox(vec2(du-.04, dv - extent.y+.055),extent+border);
+    colour *= 1.0 - .18 * old * detail * smoothstep(px,-px,shadow);
     colour = mix(colour, wall * 1.1 + 0.05, step(0.01, border) * smoothstep(px, -px, d - border));
+    float voussoir = facadeBox(vec2(du,dv-hw-.066),vec2(.115,.118));
+    colour = mix(colour,wall*1.14+.09,arch*detail*smoothstep(px,-px,voussoir));
+    float reveal = smoothstep(px,-px,d-.046) * smoothstep(-px,px,d+.01);
+    colour *= 1.0 - .32 * detail * reveal;
+    // Folded, louvred wooden shutters need a wide pier between bays.
+    float shutters = old*step(.33,house)*step(house,.70)*step(1.0,pitch-ww);
+    if(shutters>0.5 && detail>0.0){
+      float halfWing=min(.3*ww,(pitch-ww)*.22);
+      float wing=facadeBox(vec2(abs(du)-extent.x-halfWing-.025,dv-extent.y),vec2(halfWing,extent.y));
+      float ribs=.87+.13*smoothstep(.15,.55,fract(dv*11.0));
+      vec3 wood=mix(${lin(0x546765)},${lin(0x784c39)},step(.54,house));
+      colour=mix(colour,wood*mix(1.12,ribs,smoothstep(px,-px,wing+.045)),shutters*detail*smoothstep(px,-px,wing));
+    }
     float ledge = facadeBox(vec2(du, dv + 0.06), vec2(extent.x + 0.14, 0.06));
     colour = mix(colour, wall * 1.12 + 0.06, (1.0 - glazed) * smoothstep(px, -px, ledge));
     float shade = facadeBox(vec2(du, dv + 0.16), vec2(extent.x + 0.14, 0.04));
@@ -113,6 +150,8 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out v
     glass *= 1.0 - 0.3 * smoothstep(0.06, 0.0, du + extent.x - thick);
 
     float bars = (1.0 - modern) * step(0.85, ww) * step(ww, 2.6) * smoothstep(px, -px, abs(du) - 0.028);
+    float mullion = step(0.5,era) * step(era,1.5) * old * step(.88,ww);
+    bars = max(bars, mullion * smoothstep(px,-px, abs(du)-.071));
     bars = max(bars, old * step(1.6, hw) * smoothstep(px, -px, abs(dv - hw * 0.7) - 0.028));
     bars = max(bars, loft * smoothstep(px, -px, abs(dv - hw * 0.36) - 0.02));
     float panes = max(1.0, floor(ww / 1.15 + 0.5));
@@ -121,11 +160,16 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out v
 
     // Blinds drawn part of the way down, wooden jalousies on the canut lofts.
     float drawn = step(id2, 0.45) * (0.2 + 0.6 * fract(id2 * 9.7));
-    float blind = step(1.0 - drawn, t);
+    float blind = smoothstep(-px,px,dv-(1.0-drawn)*hw)*step(.01,drawn);
     float slat = mix(0.9 + 0.1 * step(0.5, fract(dv / 0.1)), 0.95, clamp(px / 0.05, 0.0, 1.0));
     vec3 opening = mix(mix(glass, frame, bars), trim * slat, blind);
     colour = mix(colour, frame, inside);
     colour = mix(colour, opening, pane);
+    // Lyon's horizontal blind pelmets, painted and pierced above the glass.
+    float pelmet=old*step(1.6,hw)*step(.27,house)*detail;
+    float edge=hw-.125+.035*cos(du*37.0);
+    float lace=smoothstep(-px,px,dv-edge)*inside;
+    colour=mix(colour,trim*(.72+.11*cos(du*37.0)),pelmet*lace);
 
     // Wrought-iron guard in front of the tall windows.
     float rail = railed * step(0.0, dv) * step(dv, 0.97) * smoothstep(px, -px, abs(du) - extent.x - 0.05);
@@ -136,7 +180,7 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out v
 
     float lit = step(fract(id * 31.7), 0.34);
     vec3 lamp = mix(${lin(0xffc98a)}, ${lin(0xb9cbe0)}, step(0.86, fract(id * 91.3)));
-    glow = lamp * pane * (1.0 - bars) * lit * (1.0 - 0.85 * blind) * (0.55 + 0.45 * (1.0 - t));
+    glow = lamp * pane * (1.0 - bars) * lit * (1.0 - 0.85 * blind) * (0.55 + 0.45 * (1.0 - t)) * (1.0-pelmet*lace);
   }
 
   if (shop > 0.5 && foot > 0.0) {
@@ -179,14 +223,15 @@ function compile(shader) {
       vec3 facadeGlow;
       facade(vMapUv, texelFetch(map, facadeAt, 0), texelFetch(map, facadeAt + ivec2(1, 0), 0),
         texelFetch(map, facadeAt + ivec2(2, 0), 0), texelFetch(map, facadeAt + ivec2(3, 0), 0),
-        diffuseColor.rgb, facadeGlow);`)
+        map, diffuseColor.rgb, facadeGlow);`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= facadeGlow;')
 }
 
-// One material and one small float texture per tile: a row of sixteen numbers
-// for each wall, addressed by the second UV set of its triangles.
+// The first four texels for each wall describe its regular grid. A pointer
+// in the last one addresses the irregular bays and rows that follow.
 export function ledger() {
   const rows = []
+  const details = []
   let material
   return {
     get material() {
@@ -199,15 +244,22 @@ export function ledger() {
       }
       return material
     },
-    add(values) {
+    add(values, axes=[]) {
+      values[15]=details.length/4
+      details.push(...axes)
       rows.push(values)
       return rows.length - 1
     },
     finish() {
       if (!material) return
-      const height = Math.ceil(rows.length / 256)
+      const start = rows.length*16
+      const height = Math.ceil((start+details.length)/4096)
       const data = new Float32Array(4096 * height)
-      rows.forEach((row, i) => data.set(row, i * 16))
+      rows.forEach((row, i) => {
+        data.set(row,i*16)
+        data[i*16+15]+=start/4
+      })
+      data.set(details,start)
       material.map.image = { data, width: 1024, height }
       material.map.needsUpdate = true
     }
@@ -216,6 +268,54 @@ export function ledger() {
 
 const jalousies = [0x8d7b68, 0xa7a08c, 0x7f8a80, 0xb5ab95]
 const blinds = [0xd6d1c2, 0xcfc9b8, 0xdedbd2, 0xc4c7c8]
+
+// Signed 5 cm displacement from the regular city survey. The same offsets
+// position the shader, the stone door surround and the wrought iron balcony.
+function offset(record,i) {
+  const b=record.profile?.[i*2]??0
+  return (b>=128?b-256:b)*.05
+}
+function bayAt(record,i) {
+  return record.first+i*record.pitch+offset(record,i)
+}
+function sillAt(record,i) {
+  return record.sill+i*record.storey+offset(record,record.n+i)
+}
+
+export function openingsFor(wall,record) {
+  const {left,right,base,top}=wall
+  const {n,m,ww,wh,pitch,storey,profile}=record
+  if(!n)return []
+  const house=(record.seed??Math.floor(Math.abs(left))%997)/997
+  const data=[]
+  for(let i=0;i<n;i++){
+    const centre=bayAt(record,i)
+    const measured=(profile?.[i*2+1]||0)*.05||ww
+    // Rounding and a very irregular grid can otherwise split a window at
+    // the edge of the wall or print the same pane across two grid cells.
+    const limit=n>1 ? pitch-2*Math.abs(offset(record,i))-.12 : Infinity
+    const size=Math.max(0,Math.min(measured,limit,2*(Math.min(centre,right-left-centre)-.10)))
+    data.push(offset(record,i),size,record.era??0,house)
+  }
+  for(let j=0;j<m;j++) {
+    const sill=sillAt(record,j)
+    const measured=(profile?.[2*(n+j)+1]||0)*.05||wh
+    const height=Math.max(.35,Math.min(measured,storey-.48-offset(record,n+j)))
+    const low=base+sill-.04,high=base+sill+height+.07
+    // The full opening must fit the actual masonry at every height. On
+    // a gable, unsupported columns disappear rather than being sliced.
+    const spans=wall.triangles ? supportedSpans(wall,low,high,.32) : null
+    let a=0,b=0
+    for(let i=0;i<Math.min(n,48);i++) {
+      const u=left+bayAt(record,i), half=data[i*4+1]/2
+      if(high<=top && low>=base && (!spans || spans.some(([l,r])=>u-half>=l && u+half<=r)))continue
+      if(i<24)a+=2**i
+      else b+=2**(i-24)
+    }
+    data.push(offset(record,n+j),height,a,b)
+  }
+  return data
+}
 // The record is in the frame of the wall. `street` is the pavement level
 // and `fronts` tells whether the wall looks onto a street, where shops are.
 export function dress(batch, sheet, points, wall, record, street, fronts) {
@@ -226,7 +326,7 @@ export function dress(batch, sheet, points, wall, record, street, fronts) {
     const ground = record.ground >= 2 ? (fronts ? 2 : 1) : record.ground
     wall.row = sheet.add([record.pitch, record.first, record.storey, record.sill,
       record.ww, record.wh, record.n, record.m, Math.max(0, street - base), ground, record.style, seed,
-      trim.r, trim.g, trim.b, 0])
+      trim.r, trim.g, trim.b, 0],openingsFor(wall,record))
   }
   const uv = [], row = []
   for (const p of points) {
@@ -551,7 +651,7 @@ export function trim(batch, wall, seed, modern, material, record) {
   }
   const floors = record ? record.m : Math.round(height / (material.userData.storey ?? (modern ? 3.7 : 3.26)))
   const balcony = record
-    ? record.style === 0 && record.m >= 3 && seed % 3 && base + record.sill + (record.m >= 4 ? record.storey : 0) - 0.13
+    ? record.style === 0 && record.m >= 3 && seed % 3 && base + sillAt(record,record.m>=4?1:0) - 0.13
     : !modern && !material.userData.storey && floors >= 4 && seed % 3 && base + height * 2 / floors
   if (balcony && supported(balcony-.1,balcony+.95)) {
     const y=balcony
@@ -563,7 +663,7 @@ export function trim(batch, wall, seed, modern, material, record) {
   let u=(seed%bays+.5)*width/bays-width/2
   if (record) {
     if (!record.n) return
-    u = record.first + (seed % record.n) * record.pitch - width / 2
+    u = bayAt(record,seed%record.n) - width / 2
     if (Math.abs(u) > width / 2 - 1.2) return
   }
   if (!supported(q.y+.5,q.y+3.01)) return

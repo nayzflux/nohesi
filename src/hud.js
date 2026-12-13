@@ -1,3 +1,4 @@
+import { estimate, metres } from './gps.js'
 import { road, zone } from './road.js'
 import { drawStreets, drawRoute } from './atlas.js'
 import { clamp } from './physics.js'
@@ -8,6 +9,13 @@ const tach = get('tach').getContext('2d')
 const lime = '#d3ff39'
 const white = '#fafbf7'
 const format = new Intl.NumberFormat('fr-FR')
+
+// Keep text nodes stable while the car remains on the same road, gear or score.
+function label(id, value) {
+  const node = get(id)
+  const text = String(value)
+  if (node.textContent !== text) node.textContent = text
+}
 
 function line(ctx, color, width, ...points) {
   ctx.beginPath()
@@ -28,12 +36,27 @@ export function minimap(game, route) {
   map.scale(0.82, 0.82)
   map.translate(-car.x, -car.z)
   drawStreets(map, s)
-  drawRoute(map, route, 9, Math.max(0, (route?.index ?? 0) - 2))
-  map.fillStyle = '#313744'
+  drawRoute(map, route, 11, Math.max(0, (route?.index ?? 0) - 2), 510)
+  map.fillStyle = '#d5ebff'
   for (const t of game.traffic) {
     const p = road(t.s, t.offset)
     map.fillRect(p.x - 2, p.z - 3, 4, 6)
   }
+  map.restore()
+  // The world rotates around the car, but north follows the circular bezel.
+  map.save()
+  map.translate(190 - Math.sin(car.yaw) * 161, 190 - Math.cos(car.yaw) * 161)
+  map.beginPath()
+  map.arc(0, 0, 21, 0, Math.PI * 2)
+  map.fillStyle = '#091221'
+  map.fill()
+  map.strokeStyle = '#cad6e9'
+  map.lineWidth = 2
+  map.stroke()
+  map.textAlign = 'center'
+  map.fillStyle = white
+  map.font = '700 27px Barlow'
+  map.fillText('N', 0, 9)
   map.restore()
   map.save()
   map.translate(190, 218)
@@ -44,42 +67,69 @@ export function minimap(game, route) {
   map.restore()
 }
 
-function gauge(rpm) {
-  tach.clearRect(0, 0, 540, 540)
-  tach.save()
-  tach.translate(270, 270)
-  const shade = tach.createRadialGradient(0, 0, 98, 0, 0, 268)
-  shade.addColorStop(0, '#11182793')
-  shade.addColorStop(0.75, '#121622c9')
-  shade.addColorStop(1, '#10172500')
-  tach.fillStyle = shade
-  tach.fillRect(-270, -270, 540, 540)
-  const angle = n => (0.78 + n * 0.16) * Math.PI
-  function arc(radius, start, end, color, width) {
-    tach.beginPath()
-    tach.arc(0, 0, radius, angle(start), angle(end))
-    tach.lineWidth = width
-    tach.strokeStyle = color
-    tach.stroke()
-  }
-  arc(238, 0, 9, '#e8e8f082', 3)
-  arc(225, 0, 8, '#f0f3ff59', 15)
-  arc(225, 8, 9, '#ff483c', 15)
-  arc(225, 0, rpm / 1000, lime, 15)
-  tach.textAlign = 'center'
-  tach.textBaseline = 'middle'
-  tach.font = '700 24px Barlow'
+// Keep the graduations and diffuse instrument shadow out of the frame loop.
+const face = document.createElement('canvas')
+face.width = face.height = 540
+const angle = n => (0.78 + n * 0.16) * Math.PI
+const tickLength = 226 * 0.16 * Math.PI / 5
+function sweep(ctx, start, end, color) {
+  ctx.beginPath()
+  ctx.arc(0, 0, 226, angle(start), angle(end))
+  ctx.setLineDash([tickLength - 3, 3])
+  ctx.lineWidth = 20
+  ctx.strokeStyle = color
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
+function paintFace() {
+  const ctx = face.getContext('2d')
+  ctx.save()
+  ctx.clearRect(0, 0, 540, 540)
+  ctx.translate(270, 270)
+  const shade = ctx.createRadialGradient(0, 0, 65, 0, 0, 268)
+  shade.addColorStop(0, '#0f182a94')
+  shade.addColorStop(0.81, '#101829db')
+  shade.addColorStop(0.9, '#111827de')
+  shade.addColorStop(1, '#0b132300')
+  ctx.fillStyle = shade
+  ctx.fillRect(-270, -270, 540, 540)
+  ctx.beginPath()
+  ctx.arc(0, 0, 245, 0, Math.PI * 2)
+  ctx.lineWidth = 2
+  ctx.strokeStyle = '#d7e6ff61'
+  ctx.stroke()
+  sweep(ctx, 0, 8, '#d4e4ff52')
+  sweep(ctx, 8, 9, '#ff5547')
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = '700 25px Barlow'
   for (let i = 0; i <= 45; i++) {
     const a = angle(i / 5)
     const xy = r => [r * Math.cos(a), r * Math.sin(a)]
     const major = i % 5 === 0
     const color = i >= 40 ? '#ff6150' : white
-    line(tach, color, major ? 5 : 2, xy(213), xy(major ? 194 : 205))
+    line(ctx, color, major ? 5 : 2, xy(210), xy(major ? 190 : 203))
     if (major) {
-      tach.fillStyle = color
-      tach.fillText(i / 5, ...xy(174))
+      ctx.fillStyle = color
+      ctx.fillText(i / 5, ...xy(171))
     }
   }
+  ctx.restore()
+}
+paintFace()
+document.fonts.ready.then(paintFace)
+
+function gauge(rpm) {
+  const level = clamp(rpm / 1000, 0, 9)
+  tach.clearRect(0, 0, 540, 540)
+  tach.drawImage(face, 0, 0)
+  tach.save()
+  tach.translate(270, 270)
+  sweep(tach, 0, Math.min(8, level), lime)
+  if (level > 8) sweep(tach, 8, level, '#ffb19a')
+  tach.rotate(angle(level))
+  line(tach, white, 5, [210, 0], [243, 0])
   tach.restore()
 }
 
@@ -129,31 +179,38 @@ function telemetry(car) {
   ctx.restore()
 }
 
-const arrows = [[2.2, '↶'], [1.1, '←'], [0.42, '↖'], [-0.42, '↑'], [-1.1, '↗'], [-2.2, '→'], [-9, '↷']]
-const metres = d => d >= 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m'
+const forward='M16 28V4m-9 9 9-9 9 9'
+const turns=['M7 28V18Q7 7 19 7H26m-6 6 6-6-6-6','M7 28V18Q7 12 14 12H27m-7 7 7-7-7-7','M7 28V12a9 9 0 0 1 18 0v9m-6-6 6 6 6-6']
+const finish='M7 29V4m0 1c8-5 12 5 20 0v12c-8 5-12-5-20 0'
 
-// Next instruction of the GPS under the mini-map.
+// Repeat only the next manoeuvre, with the whole trip on a quieter line.
 function guidance(route, nav) {
   get('guide').hidden = !route || !nav
   if (!route || !nav) return
-  const { turn, remaining } = nav
-  const near = turn && turn.distance < 600
-  get('turn').textContent = near ? arrows.find(([limit]) => -turn.angle >= limit)[1] : '↑'
-  get('guideText').textContent = near ? metres(turn.distance) + ' · ' + turn.name : 'Arrivée dans ' + metres(remaining)
+  const {turn,remaining}=nav
+  const near=turn && turn.distance<600
+  const angle=near ? Math.abs(turn.angle) : 0
+  const icon=get('turn')
+  icon.setAttribute('d', near ? turns[angle>2.35 ? 2 : angle>1.1 ? 1 : 0] : !turn ? finish : forward)
+  icon.setAttribute('transform',near && turn.angle<0 ? 'translate(32 0) scale(-1 1)' : '')
+  label('guideDistance', nav.lost ? 'Recalcul…' : near && turn.distance < 6 ? 'Maintenant' : metres(turn?.distance ?? remaining))
+  label('guideText', near ? turn.name : turn ? 'Continuer tout droit' : route.label)
+  label('trip', metres(remaining) + ' · ' + estimate(nav.duration))
+  get('guideProgress').style.transform='scaleX('+clamp(1-remaining/(route.total||1),0,1)+')'
 }
 
 export function updateHud(game, started, route, nav) {
   const { score, car } = game
   get('hints').style.opacity = started ? 0 : 1
-  get('score').textContent = format.format(score.total)
-  get('best').textContent = format.format(score.record)
-  get('gear').textContent = car.speed < -0.3 ? 'R' : car.gear
-  get('speed').textContent = Math.round(Math.abs(car.speed) * 3.6)
-  get('zone').textContent = zone(game.location.s)
+  label('score', format.format(score.total))
+  label('best', format.format(score.record))
+  label('gear', car.speed < -0.3 ? 'R' : car.gear)
+  label('speed', Math.round(Math.abs(car.speed) * 3.6))
+  label('zone', zone(game.location.s))
   get('absLight').style.color = !game.aids.abs ? '#969698' : car.absActive ? '#ff9736' : lime
   get('tcLight').style.color = !game.aids.tc ? '#969698' : car.tcActive ? '#ff9736' : lime
-  get('message').textContent = score.flash > 0 ? score.message : ''
-  get('pending').textContent = score.pending ? format.format(score.pending) + '  ×' + score.multiplier : ''
+  label('message', score.flash > 0 ? score.message : '')
+  label('pending', score.pending ? format.format(score.pending) + '  ×' + score.multiplier : '')
   get('timer').style.transform = 'scaleX(' + clamp(score.time / 4, 0, 1) + ')'
   minimap(game, route)
   guidance(route, nav)

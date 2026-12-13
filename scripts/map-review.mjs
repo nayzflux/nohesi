@@ -107,7 +107,7 @@ try {
     const { terrain } = await import('/src/terrain.js')
     const { destinations, nearest } = await import('/src/road.js')
     const canvas = document.querySelector('canvas')
-    const view = createView(canvas)
+    const view = createView(canvas, true)
     const check = document.createElement('canvas')
     check.width = 110
     check.height = 66

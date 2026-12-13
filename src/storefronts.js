@@ -1,9 +1,14 @@
 import { nearest, road, width } from './road.js'
 import { clamp } from './physics.js'
-import { terrain } from './terrain.js'
-import { size } from './lyon.js'
+import { terrain, walkHeight } from './terrain.js'
+import { size, unpack } from './lyon.js'
+import details from './map/shop-details.js'
 import { inBuilding } from './placement.js'
 import { obstructs, volume } from './clearance.js'
+
+const profiles = unpack(details)
+const streetKey = (name = '') => name.toLowerCase().normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
 
 // Horizontal section of the real triangles. Never span a courtyard or an arch
 // just because the two pieces of masonry happen to be in the same plane.
@@ -75,7 +80,11 @@ export function registerFronts(fronts, wall) {
   const y = Math.max(street.y + 0.1, base - 0.4)
   if (top < y + 3.3) return
   for (const [start, end] of supportedSpans(wall,y+.55,y+3.15,2.35)) {
-    fronts.push({ start, end, dx, dz, plane, y, side, street: street.segment.id })
+    const record = wall.record
+    // Keep the survey's absolute bay origin even if an arch split the wall.
+    fronts.push({ start, end, dx, dz, plane, y, side, street: street.segment.id,
+      streetKey:streetKey(street.segment.name), first:left+(record?.first ?? 0),
+      pitch:record?.pitch, bays:record?.n, commercial:record?.ground >= 2 })
   }
 }
 
@@ -84,32 +93,55 @@ export function registerFronts(fronts, wall) {
 const trades = new Map()
 for (const [row, colours, awning, labels] of [
   [1,[0x692b28,0x243f35,0x2d353d],true,{restaurant:'Restaurant',bar:'Bar',cafe:'Café',fast_food:'Restauration'}],
-  [2,[0x68351f,0x824832,0x633129],true,{bakery:'Boulangerie',pastry:'Pâtisserie',chocolate:'Chocolaterie',confectionery:'Confiserie'}],
+  [2,[0x68351f,0x824832,0x633129],true,{bakery:'Boulangerie',tea:'Maison de thé',coffee:'Torréfaction'}],
   [3,[0x115e40,0x176555,0x204940],false,{pharmacy:'Pharmacie'}],
-  [4,[0x312c31,0x4f3d44,0x24344a],false,{clothes:'Mode',shoes:'Chaussures',tailor:'Tailleur',fashion:'Mode'}],
-  [5,[0x234d32,0x244739,0x73452d],true,{florist:'Fleuriste',greengrocer:'Primeur',supermarket:'Supermarché',convenience:'Épicerie',deli:'Épicerie fine'}],
+  [4,[0x312c31,0x4f3d44,0x24344a],false,{clothes:'Mode',shoes:'Chaussures',tailor:'Tailleur',fashion:'Mode',sports:'Sport',second_hand:'Friperie'}],
+  [5,[0x234d32,0x244739,0x73452d],true,{greengrocer:'Primeur',supermarket:'Supermarché',convenience:'Épicerie',deli:'Épicerie fine',cheese:'Fromagerie',grocery:'Épicerie'}],
   [6,[0x1d3d60,0x2f4353,0x592c31],false,{bank:'Banque',travel_agency:'Voyages',estate_agent:'Immobilier'}],
   [7,[0x403839,0x293f4c,0x663431],false,{hairdresser:'Coiffure',beauty:'Institut',cosmetics:'Cosmétiques',barber:'Barbier'}],
-  [0,[0x722725,0x80362c,0x623142],true,{butcher:'Boucherie',tobacco:'Tabac',newsagent:'Presse',books:'Librairie'}]
+  [8,[0x293d54,0x163b40,0x52293b],false,{optician:'Optique',hearing_aids:'Audition'}],
+  [9,[0x495540,0x612920,0x384356],true,{books:'Librairie',newsagent:'Presse',stationery:'Papeterie'}],
+  [10,[0x5e2636,0x313336,0x522f26],false,{wine:'Caviste',alcohol:'Cave'}],
+  [11,[0x145276,0x3b5961,0x326479],false,{laundry:'Laverie',dry_cleaning:'Pressing'}],
+  [12,[0x612e28,0x4c3a36,0x753b49],true,{pastry:'Pâtisserie',chocolate:'Chocolaterie',confectionery:'Confiserie'}],
+  [13,[0x2d2726,0x2a363e,0x43252a],false,{jewelry:'Bijouterie',watches:'Horlogerie',gold_buyer:'Or',fashion_accessories:'Accessoires'}],
+  [14,[0x282e37,0x2b405b,0x61311c],false,{mobile_phone:'Téléphonie',computer:'Informatique',electronics:'Électronique'}],
+  [15,[0x234d32,0x244739,0x364043],true,{florist:'Fleuriste',garden_centre:'Jardinerie'}],
+  [0,[0x722725,0x80362c,0x623142],true,{butcher:'Boucherie',tobacco:'Tabac',perfumery:'Parfumerie',gift:'Cadeaux'}]
 ]) for(const [type,label] of Object.entries(labels)) trades.set(type,{row,colours,awning,label})
 
 // Buildings are indexed by their centroid, shops by their OSM point.
 export function shopLocations(tile) {
   const fronts = []
+  const candidates = []
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
       const neighbour = terrain(tile.x0 + i * size, tile.z0 + j * size)
       if (neighbour?.fronts) fronts.push(...neighbour.fronts)
+      // Include competing points across a tile seam in the same allocation.
+      // Either shop can move up to 18 m, with 3.1 m of half frontage each.
+      for (const point of neighbour?.points ?? []) {
+        const [kind,X,Z] = point
+        if (kind!=='shop' || Math.abs(X/10-tile.x0-size/2)>size/2+43 ||
+            Math.abs(Z/10-tile.z0-size/2)>size/2+43) continue
+        candidates.push({point,owner:neighbour.key})
+      }
     }
   }
+  candidates.sort((a,b)=>a.point[1]-b.point[1] || a.point[2]-b.point[2])
   const shops = []
-  for (const [kind, X, Z, name, type] of tile.points) {
-    if (kind !== 'shop' || type==='vacant') continue
+  for (const {point:[,X,Z,name,type],owner} of candidates) {
+    const [address,number,cuisine,flags=0,full] = profiles[X+','+Z+','+type] ?? []
+    if (type==='vacant' || flags&1) continue
+    const streetName=streetKey(address)
     const trade=trades.get(type)
-    const text=name || trade?.label
+    const text=full || name || trade?.label
     if (!text) continue
     const px = X / 10
     const pz = Z / 10
+    // Duplicate point records occasionally describe the same shop entrance.
+    if (number && name && shops.some(s=>s.text===text && s.number===number &&
+      s.wall.streetKey===streetName && Math.hypot(s.x-px,s.z-pz)<10)) continue
     const street = nearest(px, pz, -1, 30, -1, undefined, q => !q.tunnel && !q.fast)
     if (!street) continue
     let best
@@ -128,21 +160,35 @@ export function shopLocations(tile) {
       }
       const half = Math.min(type==='supermarket'?3.1:2.1, (right-left)/2)
       if(half<1.06)continue
-      const u = clamp(desired, left+half, right-half)
+      let u = clamp(desired, left+half, right-half)
+      let aligned=false
+      if (wall.pitch && wall.bays) {
+        const bay=clamp(Math.round((u-wall.first)/wall.pitch),0,wall.bays-1)
+        const centre=wall.first+bay*wall.pitch
+        if(centre>=left+half && centre<=right-half && Math.abs(centre-u)<.65){
+          u=centre
+          aligned=true
+        }
+      }
       const x = u * dx - plane * dz
       const z = u * dz + plane * dx
-      const score = Math.hypot(x - px, z - pz) + (wall.street === street.segment.id ? 0 : 4)
-      if (score > 18 || score >= (best?.score ?? Infinity)) continue
+      const streetMatch=!!streetName && streetName===wall.streetKey
+      const distance = Math.hypot(x-px,z-pz)
+      const score = distance + (streetMatch ? -3 : wall.street === street.segment.id ? 0 : 4)
+        - (wall.commercial ? .7 : 0)
+      if (distance > 18 || score > 18 || score >= (best?.score ?? Infinity)) continue
       if (shops.some(s => Math.hypot(s.x - x, s.z - z) < s.half + half)) continue
       const yaw = Math.atan2(dz * side, dx * side)
       if(inBuilding(x-dz*side*.54,z+dx*side*.54,y+1,.08,.5))continue
       // Check the entire projection at corners, including the awning.
       if(obstructs(volume(x-dz*side*.5,y+1.5,z+dx*side*.5,half*2,3.3,1,yaw),.055,-.13,3.7))continue
-      best = { x, z, y, yaw, half, text, type, trade, score, wall }
+      if(Math.abs(walkHeight(x-dz*side*.66,z+dx*side*.66,y)-y)>.6)continue
+      best = { x, z, y, yaw, half, text, type, trade, score, wall, owner, aligned, streetMatch,
+        number:streetMatch?number:'', cuisine, terrace:!!(flags&2), noATM:!!(flags&4) }
     }
     if (best) shops.push(best)
   }
-  return shops
+  return shops.filter(s=>s.owner===tile.key)
 }
 
 export function storefront(shop, prop, board) {
@@ -151,7 +197,11 @@ export function storefront(shop, prop, board) {
   const dz = Math.sin(yaw)
   const index = Math.abs(Math.round(x * 10 + z * 10)) % 5
   const frame = shop.trade?.colours[index%3] ?? [0x88392e, 0x26554c, 0x26374a, 0x965227, 0x53303b][index]
-  const color = '#' + frame.toString(16)
+  const row=shop.trade?.row
+  const heritage=[2,9,10,12,13].includes(row) || (row===1 && shop.type!=='fast_food' && index%2===0)
+  const style=heritage?'heritage':row===1?'bistro':row===4||row===8?'modern':'plain'
+  const ink=heritage?'#ffe2ac':'#fffae5'
+  const color=['#'+frame.toString(16),ink,style,shop.cuisine,shop.number].join('|')
   const span = 2 * half
   function add(u, h, out, w, height, depth, tint, pitch = 0) {
     prop(x + dx * u - dz * out, y + h, z + dz * u + dx * out,
@@ -170,13 +220,24 @@ export function storefront(shop, prop, board) {
   add(0.33, 1.05, 0.36, 0.032, 0.48, 0.05, 0xd7b88b)
   add(0, 2.72, 0.19, span, 0.69, 0.4, frame)
   add(0, 3.1, 0.22, span, 0.08, 0.5, 0xcbb994)
-  if (shop.trade?.awning ?? (index % 2 === 0)) {
+  if (shop.terrace || (shop.trade?.awning ?? (index % 2 === 0))) {
     add(0, 2.36, 0.53, span, 0.07, 0.84, frame, 0.18)
     add(0, 2.24, 0.94, span, 0.13, 0.04, frame)
-    const stripes = Math.round(span / 0.44)
+    const stripes = shop.terrace || index%2===1 ? Math.round(span / .48) : 0
     for (let i = 0; i < stripes; i++) {
       const u = (i + 0.5) * span / stripes - half
       add(u, 2.408, 0.53, 0.13, 0.016, 0.84, 0xf1dfbb, 0.18)
+    }
+    if(!stripes)add(0,2.205,.963,span,.025,.02,0xf1dfbb)
+    if(shop.terrace)for(const dir of [-1,1]){
+      add(dir*(half-.12),2.13,.63,.03,.035,.68,0x443935,-.28)
+    }
+  } else if(heritage) {
+    // Paired sign lights on short projecting bronze arms.
+    for (const dir of [-1,1]) {
+      add(dir*half*.58,3.09,.55,.055,.05,.47,0x655235)
+      add(dir*half*.58,3.025,.77,.3,.095,.15,0x463c2d)
+      add(dir*half*.58,2.97,.77,.26,.02,.12,0xffedb5)
     }
   }
   // All projecting elements remain inside the metre of checked clearance.
@@ -189,18 +250,18 @@ export function storefront(shop, prop, board) {
       add(u+side*.035,2.52,.72,.037,.17,.52,0x42ee84)
     }
     for (const v of [-1,1])add(v*bay,.68,.34,space,.14,.025,0xe2eadc)
-  } else if (shop.type==='bank') {
+  } else if (shop.type==='bank' && !shop.noATM) {
     const w=Math.min(space,.76)
     add(-bay,1.04,.39,w,1.64,.18,0xc3c8c8)
     add(-bay,1.37,.49,w*.71,.33,.041,0x283743)
     add(-bay,.96,.53,w*.67,.09,.21,0x69767a)
     add(-bay,.77,.49,w*.53,.053,.04,0x252930)
-  } else if (shop.trade?.row===1) {
+  } else if (row===1) {
     add(bay,1.32,.37,.45,.72,.08,0xb0834d)
     add(bay,1.32,.415,.39,.66,.025,0x233d38)
     for(let i=0;i<5;i++)add(bay,1.53-i*.10,.43,i%2?.28:.19,.017,.01,0xd3cdb3)
     for(const dir of [-1,1])add(dir*bay,.48,.36,space,.45,.08,frame)
-  } else if (shop.trade?.row===2) {
+  } else if (row===2 || row===12 || row===13) {
     for(const dir of [-1,1]) {
       add(dir*bay,.61,.38,space,.08,.17,0xae7442)
       add(dir*bay,2.05,.35,space,.055,.05,0xd8b582)
@@ -210,6 +271,14 @@ export function storefront(shop, prop, board) {
       add(dir*bay,.37,.55,space,.34,.45,0x97633f)
       for(let i=-1;i<=1;i++)add(dir*bay+space*.3*i,.62,.55,space*.31,.18,.38,i===0?0xc88031:0x789550)
     }
+  } else if (row===9 || row===10) {
+    // Raised timber kick panels and small brass mouldings below the display.
+    for (const dir of [-1,1]){
+      add(dir*bay,.49,.35,space,.39,.08,frame)
+      add(dir*bay,.69,.38,space,.025,.04,0xd4b777)
+    }
+  } else if(row===11 || row===14){
+    for(const dir of [-1,1])add(dir*bay,1.08,.34,space,.075,.025,0xdce9ea)
   }
   board(text, color, x - dz * 0.405, y + 2.74, z + dx * 0.405, yaw, span - 0.1, 0.54)
 }

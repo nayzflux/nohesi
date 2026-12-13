@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { architecture, missingFaces } from '../src/architecture.js'
+import { architecture, missingFaces, streetWalls } from '../src/architecture.js'
 import { supportedSpans } from '../src/storefronts.js'
 import { trim } from '../src/facades.js'
 import { buildings } from '../src/placement.js'
 import { terrain } from '../src/terrain.js'
 import { prism, reserve } from '../src/clearance.js'
+import { segmentAt, road, width } from '../src/road.js'
 
 const box=[[0,0,0],[6,0,0],[6,0,5],[0,0,5],[0,9,0],[6,9,0],[6,9,5],[0,9,5]]
 const floor=[0,1,2,2,3,0], roof=[4,5,6,6,7,4]
@@ -41,6 +42,14 @@ test('courtyards and through-passages have no opposite skin to stitch to',()=>{
   assert.deepEqual(missingFaces([...box,...outer],indices,0),[])
 })
 
+test('repair a gable and roof meeting only at one corner as separate loops',()=>{
+  const indices=[...floor,...front,...back,...ends.slice(0,6),4,7,3,6,7,4]
+  const patches=missingFaces(box,indices,0)
+  assert.equal(patches.length,6)
+  const ids=p=>p.map(v=>box.indexOf(v)).sort().join(',')
+  assert.deepEqual([ids(patches.slice(0,3)),ids(patches.slice(3))].sort(),['0,3,4','4,5,6'])
+})
+
 test('a repaired wall still passes through the road and tunnel cutting stage',()=>{
   const q={a:{x:3,y:0,z:-2},b:{x:3,y:0,z:2},tunnel:true,len:4,dx:0,dz:1,width:1,grade:0}
   const faces=[]
@@ -51,13 +60,93 @@ test('a repaired wall still passes through the road and tunnel cutting stage',()
   for(const tri of faces)assert.equal(prism(tri,q,.27,0,6.04),null)
 })
 
+const clearance={margin:.28,bottom:-.38,top:4.15,tunnelTop:6.05}
+const wallMaterial={userData:{}}
+const materials={stone:Array(4).fill(wallMaterial),business:wallMaterial,church:wallMaterial,
+  hall:wallMaterial,quays:wallMaterial,renaissance:wallMaterial,canut:wallMaterial}
+
+test('street-level rays meet the rendered façades at Rue de Savoie and in Vieux Lyon',()=>{
+  const sites=[
+    [508300006,[1]], // Rue Montcharmont
+    [513900012,[-1,1]], // Rue de Pazzi
+    [517300155,[-1,1]], // Rue du Bœuf
+    [618700022,[-1,1]] // Rue Ferrachat
+  ]
+  for(const [s,sides] of sites) {
+    const {x,y,z}=road(s),q=segmentAt(s)
+    const hits=[1,2.4,3.8].map(h=>({h}))
+    const along=p=>(p[0]-x)*q.dx+(p[2]-z)*q.dz
+    const offset=p=>(p[2]-z)*q.dx-(p[0]-x)*q.dz
+    function triangle(a,b,c) {
+      const ax=along(a),bx=along(b)-ax,cx=along(c)-ax
+      const by=b[1]-a[1],cy=c[1]-a[1],det=bx*cy-cx*by
+      if(Math.abs(det)<.00001)return
+      for(const row of hits) {
+        const height=y+row.h-a[1]
+        const u=(-ax*cy-height*cx)/det,v=(height*bx+ax*by)/det
+        if(u<0||v<0||u+v>1)continue
+        const depth=offset(a)*(1-u-v)+offset(b)*u+offset(c)*v
+        const side=Math.sign(depth)
+        row[side]=Math.min(row[side]??Infinity,Math.abs(depth))
+      }
+    }
+    architecture(terrain(x,z),{prop(){},face(a,b,c,d){
+      triangle(a,b,c)
+      if(d)triangle(a,c,d)
+    }},materials)
+    for(const row of hits)for(const side of sides) {
+      assert.ok(row[side]>=width(s)&&row[side]<4.5,
+        q.name+' at '+row.h+' m, side '+side+' wall distance '+row[side])
+    }
+  }
+})
+
+test('street cut preserves wall UV, survey ID, overhead return and a tapered road',()=>{
+  const q={a:{x:0,y:0,z:0,half:2},b:{x:10,y:1,z:0,half:3},len:10,dx:1,dz:0,grade:.1}
+  const material={}
+  const faces=[]
+  const raw={face(...args){faces.push(args)}}
+  const walls=streetWalls(raw,reserve(raw,{...clearance,roads:[q]}),[q])
+  const points=[[0,-1,1.9],[10,-1,1.9],[10,10,1.9],[0,10,1.9]]
+  walls.face(...points,0xffffff,material,1,1,[0,-1,10,-1,10,10,0,10],[82,0,82,0,82,0,82,0])
+  let recessed=0,returns=0
+  for(const [a,b,c,d,,mat,,,uv,row] of faces) {
+    const tri=d?[a,b,c,d]:[a,b,c]
+    assert.equal(prism(tri,q,.27,-.37,4.14),null)
+    if(!mat) {
+      if(tri.every(([x,y])=>Math.abs(y-.1*x-4.16)<1e-6))returns++
+      continue
+    }
+    if(a[2]<2)continue
+    recessed++
+    assert.equal(mat,material)
+    for(const [i,[x,y,z]] of tri.entries()) {
+      assert.ok(Math.abs(z-2.29-.1*x)<1e-6)
+      assert.ok(Math.abs(uv[2*i]-x)<1e-6&&Math.abs(uv[2*i+1]-y)<1e-6)
+      assert.equal(row[2*i],82)
+    }
+  }
+  assert.ok(recessed>0&&returns>0)
+})
+
+test('a passage across a block is not lined across its entrance',()=>{
+  const q={a:{x:3,y:0,z:-2},b:{x:3,y:0,z:2},len:4,dx:0,dz:1,width:1,grade:0}
+  const faces=[]
+  const raw={face:(...args)=>faces.push(args)}
+  const wall=streetWalls(raw,reserve(raw,{...clearance,roads:[q]}),[q])
+  wall.face(box[0],box[1],box[5],box[4],0xffffff)
+  assert.ok(faces.length)
+  for(const [a,b,c] of faces) {
+    assert.equal(prism([a,b,c],q,.27,0,4.14),null)
+    assert.ok([a,b,c].every(p=>p[2]===0))
+  }
+})
+
 test('Farges model 58 receives its missing roof triangle in the rendered batch',()=>{
   const tile=terrain(-925,30)
   const [,xyz]=buildings(tile)[58]
   const vertices=[9,11,50].map(i=>xyz.slice(3*i,3*i+3).map(v=>v/10).join(',')).sort().join('/')
   let matches=0
-  const wall={userData:{}}
-  const materials={stone:Array(4).fill(wall),business:wall,church:wall,hall:wall,quays:wall,renaissance:wall,canut:wall}
   architecture(tile,{prop(){},face(a,b,c,d,colour,material){
     if(!d&&!material&&[a,b,c].sort().join('/')===vertices)matches++
   }},materials)

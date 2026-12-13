@@ -67,8 +67,13 @@ function transmission(car, throttle, dt) {
 // Critically damped steering column. The exact solution preserves the angular
 // velocity when the driver reverses direction, even at low frame rates.
 function steer(car, input, enabled, dt, assist) {
+  // Extra lock for tight city turns eases away between 15 and 60 km/h.
+  // Keep the calibrated wheel linear in its central half for small corrections.
+  const ramp = clamp((Math.abs(car.speed) - 4) / 12.5, 0, 1)
+  const city = 1 - ramp * ramp * (3 - 2 * ramp)
+  const lock = input.wheel ? Math.max(0, 2 * Math.abs(input.steer) - 1) : 1
   const limit = input.wheel ? 0.53 : 0.52 / (1 + car.speed ** 2 * 0.014) + 0.006
-  let target = input.steer * limit
+  let target = input.steer * (limit + 0.175 * city * lock)
   // Keyboard and gamepad cannot reach opposite lock in time: once the body
   // slides, the front wheels are turned towards the direction of travel.
   car.catching = 0
@@ -78,7 +83,8 @@ function steer(car, input, enabled, dt, assist) {
     // Aim along the path of the front axle: the yaw rate is part of it, so the
     // correction unwinds as the tail comes back instead of flicking the other way.
     const path = Math.atan2(car.lateral + car.yawRate * 1.49, car.speed)
-    target = clamp(target * (1 - 0.6 * car.catching) + car.catching * path, -0.5, 0.5)
+    const stop = Math.max(0.5, Math.abs(target))
+    target = clamp(target * (1 - 0.6 * car.catching) + car.catching * path, -stop, stop)
   }
   if (!enabled) {
     car.steer = target
@@ -86,7 +92,7 @@ function steer(car, input, enabled, dt, assist) {
     return
   }
 
-  const response = input.analog ? 46 : car.catching ? 34 : input.steer ? 16 : 20
+  const response = input.analog ? 46 : car.catching ? 34 : (input.steer ? 16 : 20) + 8 * city
   const error = car.steer - target
   const momentum = car.steerVelocity + response * error
   const decay = Math.exp(-response * dt)
@@ -108,11 +114,13 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     car.reverseTime = 0
   }
   const reversing = car.reverseTime > 0.55
-  car.brakePressure = smooth(car.brakePressure, reversing ? 0 : input.brake, 27, dt)
+  car.brakePressure = smooth(car.brakePressure, reversing ? 0 : input.brake, 54, dt)
   const brake = car.brakePressure
   car.brakeHeat = clamp(car.brakeHeat + (brake * velocity * 0.005 - car.brakeHeat * 0.11) * dt, 0, 1)
   car.braking = brake > 0.04
-  let power = transmission(car, car.throttle, dt)
+  // On a keyboard a driver often starts braking before releasing the gas.
+  // Cut engine torque progressively and fully disengage on a firm stop.
+  let power = transmission(car, car.throttle, dt) * Math.max(0, 1 - 1.6 * brake)
   // Stability control: past a moderate slip angle it trims the throttle and
   // brakes one side to pull the yaw rate back to what the steering asks for.
   const slide = velocity > 7 ? Math.atan2(car.lateral, velocity) * speedSign : 0
@@ -134,6 +142,7 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   car.tcActive = false
   car.absActive = false
   const downforce = 1.32 * velocity ** 2
+  const steerTangent = Math.tan(car.steer)
   for (const w of car.wheels) {
     const share = w.front ? 0.395 : 0.605
     const staticLoad = mass * gravity * share / 2
@@ -152,7 +161,9 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     w.load = Math.max(30, staticLoad + spring)
     const limit = grip * (1 - 0.3 * soft) * contact * 1.28 * w.load * (w.load / staticLoad) ** -0.1
 
-    const angle = w.front ? car.steer : 0
+    // Inside and outside front tyres follow different radii (Ackermann).
+    const angle = w.front ? Math.atan2(steerTangent, 1 - w.x * steerTangent / wheelbase) : 0
+    w.steer = angle
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
     const forward = car.speed - car.yawRate * w.x
@@ -165,7 +176,7 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     let driveTorque = w.front ? 0 : power * radius / 2
     const rimSpeed = Math.abs(w.omega * radius)
     if (rimSpeed * 3.6 > gearLimits[car.gear - 1] * 1.1) driveTorque = 0
-    let brakeTorque = brake * (w.front ? 2460 : 1870)
+    let brakeTorque = brake * (w.front ? 3150 : 2110)
     if (aids.tc && !w.front && (power > 0 || reversing)) {
       const target = 0.092 - Math.max(0, slip * Math.sign(power) - 0.09)
       const allowed = limit * radius * clamp(target * 11.6, 0, 1.04)
@@ -174,14 +185,21 @@ export function drive(car, input, aids, dt = step, grip = 1) {
         car.tcActive = true
       }
     }
-    if (aids.abs && brake && velocity > 2 && slip * speedSign < -0.115) {
-      brakeTorque = 0
-      car.absActive = true
-    }
-
     // Implicit wheel slip keeps contact stable at walking speed. Both forces share one grip budget.
     const stiffness = 12 * limit / reference
     const freeOmega = w.omega + driveTorque * dt / inertia
+    // Predict the brake pressure that will leave this wheel at peak slip.
+    // Releasing each caliper completely on alternate ticks made the car
+    // weave when the left and right tyres went out of phase on a hard stop.
+    const bite = 1 + .21 * brake
+    if (aids.abs && brake && velocity > 2 && along * speedSign > 0) {
+      const target = (along - speedSign * .105 * reference) / radius
+      const available = limit * bite * radius + speedSign * (freeOmega - target) * inertia / dt
+      if (available < brakeTorque) {
+        brakeTorque = Math.max(0, available)
+        car.absActive = true
+      }
+    }
     const brakeSign = Math.sign(freeOmega || along)
     const desiredOmega = freeOmega - brakeSign * brakeTorque * dt / inertia
     const demand = (desiredOmega * radius - along) * stiffness / (1 + stiffness * radius ** 2 * dt / inertia)
@@ -189,7 +207,11 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     const cornering = -limit * Math.tanh(slipAngle * 10) * (1 - 0.11 * clamp((Math.abs(slipAngle) - 0.17) * 3, 0, 1))
     const sliding = clamp((Math.abs(slip) - 0.16) / 0.7, 0, 1)
     const availableGrip = limit * (1 - 0.19 * sliding)
-    const scale = Math.max(1, Math.hypot(demand, cornering) / availableGrip)
+    // Longitudinal braking has more bite than cornering. The two axes still
+    // share a single friction ellipse, scaled by the surface and wheel load.
+    const scale = availableGrip > 0
+      ? Math.max(1, Math.hypot(demand * along < 0 ? demand / bite : demand, cornering) / availableGrip)
+      : 1
     const fx = demand / scale
     const fy = cornering / scale
     const rolling = freeOmega - fx * radius * dt / inertia
@@ -213,6 +235,12 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   if (stability) {
     const wanted = clamp(car.speed * Math.tan(car.steer) / wheelbase, -11 / velocity, 11 / velocity)
     torque -= 2050 * 3.4 * stability * (car.yawRate - wanted)
+  }
+  // On a very fast straight, damp tiny differences in left/right brake
+  // load. Release this intervention as soon as the driver turns in.
+  if (aids.tc && velocity > 40 && brake && contact) {
+    const straight = Math.max(0, 1 - Math.abs(car.steer) * 100)
+    torque -= 7000 * car.yawRate * brake * straight * Math.min(1, contact, (velocity-40)/15)
   }
   car.yawRate += torque / 2050 * dt
   if (velocity < 0.12 && !power && Math.abs(car.lateral) < 0.1) {

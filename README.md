@@ -1,6 +1,6 @@
 # Rhône Rush
 
-Jeu de conduite solo sur une carte de Lyon et des communes voisines de 174 km², avec une boucle de 32,75 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.
+Jeu de conduite solo et multijoueur local sur une carte de Lyon et des communes voisines de 174 km², avec une boucle de 32,75 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.
 
 ## Jouer
 
@@ -23,17 +23,44 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 | Pause et réglages | Échap ou P | Start |
 | Couper le son | M | Bouton à l’écran |
 
+## Courses et salons privés
+
+L’accueil montre les quais en 3D. Choisir **Balade libre**, **Courses** ou **Multijoueur** au clavier ou à la souris. Le drapeau à damier du tableau de bord ouvre aussi les courses. **Pause → Session** permet de retourner à l’accueil. Les liens de test avec `?s=325100141` (quai Jayr) ou `?depart=farges` démarrent directement sur la route.
+
+| Parcours | Format | Distance |
+| --- | --- | --- |
+| Les deux ponts | Circuit | 3,09 km |
+| Montée de Fourvière | Sprint | 1,06 km |
+| Vieux Lyon | Sprint | 2,96 km |
+| Sous la colline | Sprint | 4,74 km |
+| Gerland | Sprint | 4,70 km |
+| Grand tour de Lyon | Circuit | 32,75 km |
+
+Passer les portes dans l’ordre et dans le sens du tracé. Le jeu vérifie la position et le niveau au franchissement, y compris entre deux images. **R** replace la voiture à la dernière porte validée. En course, le guidage reste sur le tracé, la circulation automobile est suspendue et le rembobinage est indisponible. Le contre-la-montre mémorise le meilleur temps local par parcours.
+
+Pour jouer sur le même PC, lancer `npm run build` puis `npm run preview` et ouvrir l’adresse indiquée dans deux fenêtres. Sur plusieurs PC du même réseau privé, lancer `npm run preview -- --host 0.0.0.0` puis utiliser la même adresse réseau privée de l’hôte dans tous les navigateurs. Éviter d’exposer ce serveur de test sur Internet. En mode fichier, la balade et le chrono solo restent disponibles.
+
+1. L’hôte choisit le parcours ou la balade, saisit son pseudo et clique sur **Créer un salon**.
+2. Les autres pilotes sélectionnent **Multijoueur**, renseignent le code à dix caractères et cliquent sur **Rejoindre**.
+3. En course, l’hôte donne le départ. Le serveur fixe un départ commun quatre secondes plus tard. Le chronomètre continue pendant l’ouverture des menus. Le classement départage les pilotes par porte validée puis par ordre d’arrivée. L’hôte peut ramener le groupe au salon. Si l’hôte part, un autre pilote prend sa place.
+
+Un salon accueille six pilotes. Le serveur conserve les positions en mémoire et supprime une place après 90 secondes d’inactivité. Les voitures des autres pilotes sont interpolées et sans collision. Le trafic en balade, les dégâts et les objets cassés sont locaux. Le serveur horodate l’arrivée mais fait confiance aux portes déclarées par chaque navigateur. Ces courses amicales ne disposent pas d’un contrôle antitriche.
+
 ## Explorer Lyon
 
 **T** ou **Pause → Plan** affiche la carte orientée au nord. Le cercle vert marque la position actuelle. Cliquer sur le nom d’un des 27 repères démarre une nouvelle session à cet endroit et conserve le record. La session s’ouvre par défaut au parking du Jardin des Curiosités. La commande « Nouvelle session » ramène au dernier départ choisi. La mini-carte tourne avec la voiture et surligne l’axe actuel.
 
-Le plan se zoome à la molette et se déplace en le faisant glisser. Un clic n’importe où choisit la rue la plus proche. **S’y téléporter** y démarre une session. **Guider (GPS)** calcule un itinéraire qui respecte les sens uniques : un ruban fléché apparaît sur la chaussée, le tracé s’affiche sur la mini-carte et la prochaine direction est annoncée sous celle-ci. L’itinéraire est recalculé si on le quitte. **Arrêter le guidage** l’efface.
+La recherche accepte les noms de rues et affiche un aperçu, la distance et une durée estimée avant de lancer le guidage. Le plan se zoome à la molette et se déplace en le faisant glisser. Un clic n’importe où choisit la rue la plus proche. **S’y téléporter** y démarre une session. **Guider (GPS)** calcule un itinéraire qui respecte les sens uniques : un ruban fléché apparaît sur la chaussée, le tracé s’affiche sur la mini-carte et la prochaine direction est annoncée sous celle-ci. L’itinéraire est recalculé si on le quitte. **Arrêter le guidage** l’efface.
 
 La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
 
 Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI et aux retours LiDAR 2023 classés comme sol. Les triangles de la grille de 2 m sont redécoupés au bord des rues de surface. Les ponts et tunnels gardent leurs propres niveaux. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades sont dessinées par le jeu d’après un relevé des photographies de 2018 : nombre et position des travées et des étages, taille des fenêtres, couleur de l’enduit et de la toiture. Hors des neuf arrondissements, elles gardent les détails stylisés par quartier. Le mobilier reste stylisé. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
 
 Pour afficher les positions TCL disponibles, exécuter `npm run build` puis `npm run live` avec la configuration locale décrite dans la fiche de reprise. Le ZIP fonctionne hors ligne avec des trams simulés.
+
+Les gabarits des petites rues s’adaptent aux façades mesurées. Lorsqu’une chaussée traverse encore le bas d’un bâtiment, une paroi reculée et un plafond referment la découpe. La caméra et la collision suivent le passage libéré. Deux tubes voisins se partagent la largeur disponible pour conserver leur paroi centrale. La grille du terrain est maintenue sous les trémies et ses sommets sont abaissés au contact des trottoirs. Les écarts de largeur, les raccords et les matériaux sont des approximations.
+
+À distance, le jeu remplace les secteurs détaillés par les silhouettes simplifiées du terrain et des bâtiments. Les volumes secondaires et les arbres s’affichent jusqu’à environ 1,1 km et les plus grandes masses jusqu’à 1,8 km. La création des secteurs est répartie sur plusieurs images. Une téléportation peut encore provoquer un chargement visible.
 
 ## Ambiances
 
@@ -80,6 +107,8 @@ Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir 
 
 - `npm test` vérifie la dynamique, la géométrie de la boucle et la conduite sur une partie du parcours, la connexion des axes, un virage à un carrefour, les collisions, les clignotants, le rembobinage et les combos, ainsi que le rattrapage des glissades, les suspensions, le GPS, les feux, les appels de phares, les klaxons et la tenue du trafic.
 - `npm run build` prépare la version web dans `dist`. Les rues et les découpes du sol sont précalculées dans 3 024 fichiers compressés (environ 429 Mo sur disque). Le navigateur ne demande que les secteurs voisins. Le premier calcul prend plusieurs minutes. Les builds suivants réutilisent `.geo/streets` tant que les données et le générateur restent identiques.
+- Après le build, `npm run test:race` vérifie dans deux sessions Chrome le salon, le départ, la conduite, la succession de l’hôte et le retour au solo. La suite Node simule aussi le franchissement des portes sur les six tracés.
+- Après changement des axes ou des modèles, relancer `node scripts/fit-streets.mjs --write` avant la compilation. Vérifier les découpes avec `node scripts/check-building-walls.mjs`. Les scripts `python scripts/lyon_enclosures.py` et `python scripts/shop-details.py` utilisent l’extrait OSM préparé par `lyon_sources.py` pour reconstruire les clôtures et les métadonnées commerciales.
 - `npm run build:offline` produit le jeu autonome sans les fichiers de rues. En développement, en mode fichier ou si une tuile ne peut pas être chargée, le navigateur construit localement les rues.
 - Les données préparées sont intégrées dans `src/map`. Pour les régénérer depuis les archives locales, `python scripts/lyon_refine.py` utilise le MNT, les tuiles existantes et les relevés LiDAR réduits à 1 m. `python scripts/bench-bearings.py` lit les orientations explicites des bancs dans `.geo/lyon.osm.pbf`. Sans orientation, le jeu estime la direction d’après les voies voisines.
 - `npm run test:browser` teste le jeu compilé dans Chrome installé sur le PC. Les données de manette et de volant sont simulées.
@@ -100,12 +129,13 @@ Les véhicules sont à 84 % de leur taille initiale, y compris les volumes de co
 
 ## Régénérer le relevé des façades
 
-Le relevé est déjà intégré dans `src/map/facades.js` (environ 2 Mo) pour le jeu hors ligne. Aucune photographie n’est distribuée : le jeu ne reçoit que quelques octets par mur et les dessine lui-même, de jour comme de nuit.
+Le relevé est intégré dans `src/map/facades.js`, `previous-survey.js` et `openings.js`. Sur les 58 199 murs mesurés directement, 37 810 reçoivent des ajustements propres aux travées et aux étages. Les textures sont dessinées par le jeu, sans distribuer de photographie. La [méthode de mesure et les limites](scripts/geo/facades.md) détaillent le redressement des vues obliques de la Métropole, l’estimation des parties masquées et la synthèse des fenêtres. Le relevé date de 2018 et ne fait pas appel à Google Street View.
 
 1. `python scripts/geo/fetch_citygml.py --full` puis `python scripts/geo/survey_textures.py` rapatrient les maquettes CityGML et les planches de textures des neuf arrondissements (une vingtaine de gigaoctets sous `LYON_CITYGML`, `F:/lyon-citygml` par défaut).
 2. `npm run survey:walls` liste les murs tels que le jeu les construit, dans leur repère et dans leur ordre (`F:/lyon-work/facades/walls`, ou `LYON_FACADES`).
 3. `python scripts/geo/facade_index.py` indexe les contours texturés de la maquette. `python scripts/geo/facade_survey.py` redresse la photographie de chaque mur, y lit la couleur de l’enduit, les travées, les étages et la taille des fenêtres, puis accorde les murs d’un même bâtiment. `--sheet CLÉ` produit des planches comparant chaque photographie à son relevé.
 4. `python scripts/geo/facade_pack.py` corrige l’éclairage selon l’orientation, réduit les couleurs à deux palettes et écrit `src/map/facades.js`.
+5. Exécuter `python scripts/geo/facade_profiles.py --jobs 4`, puis `python scripts/geo/facade_openings.py` et `node scripts/facade-check.mjs` pour ajuster et vérifier les ouvertures.
 
 Python 3 avec NumPy, SciPy, OpenCV et pyproj suffit. `node scripts/facade-review.mjs .tests/facades nom=x,z,distance,angle,inclinaison` photographie un îlot en vue rasante.
 

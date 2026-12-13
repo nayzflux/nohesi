@@ -7,7 +7,7 @@ import { sample, surfaceY } from './surface.js'
 
 export function borders(tile, h, openings, stride, count) {
   const {x0,z0,key}=tile, n=count+1
-  const cells=new Map(), result=new Map(), structures=new Set()
+  const cells=new Map(), result=new Map(), structures=new Set(), caps=new Map()
   // A road lives with its midpoint, sometimes across the tile boundary.
   for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
     for(const q of roadTiles.get(key+di*1000+dj)??[]){
@@ -43,13 +43,52 @@ export function borders(tile, h, openings, stride, count) {
           if(openings?.has(k))continue
           // Keep the ground in a trench below an untagged elevated approach.
           const y=sample(q,x0+(i+.5)*stride,z0+(j+.5)*stride).y
-          if(y>Math.max(h[k],h[k+1],h[k+n],h[k+n+1])+1.65)continue
+          // If only one corner touches the upper pavement, subtracting
+          // its whole footprint would open the lower bank to the sky.
+          // Keep the continuous cut bed, as at a bridge abutment.
+          if(y>Math.min(h[k],h[k+1],h[k+n],h[k+n+1])+1.65){
+            structures.add(k)
+            // The high side of a trench may carry a blended junction,
+            // lower than the raw profile used for the initial cut. Keep
+            // both ground triangles and lower only vertices on that lane.
+            if(!edge.walk)for(const m of [k,k+1,k+n,k+n+1]){
+              const x=x0+(m%n)*stride,z=z0+Math.floor(m/n)*stride
+              const p=sample(q,x,z)
+              if(!p.inside || Math.abs(p.c)>p.half)continue
+              const roof=surfaceY(q,x,z)-.075
+              if(roof<h[m])caps.set(m,Math.min(caps.get(m)??Infinity,roof))
+            }
+            continue
+          }
           if(!cells.has(k))cells.set(k,[])
           cells.get(k).push(edge)
         }
       }
     }
   }
+  // Apply after classification so one cut cannot turn its neighbours
+  // into additional trench cells.
+  // In a trench, the upper wall already retains the bank. Corners
+  // outside the old road-only cut can still stick up through the lower
+  // sidewalk. Recess just the triangles that touch that sidewalk.
+  for(const k of structures){
+    const edges=cells.get(k)
+    if(!edges)continue
+    for(const edge of edges){
+      if(!edge.walk)continue
+      const x=x0+(k%n)*stride,z=z0+Math.floor(k/n)*stride
+      const y=sample(edge.q,x+stride*.5,z+stride*.5).y
+      const corners=[k,k+1,k+n,k+n+1]
+      if(!corners.some(m=>h[m]>y+.2)||corners.every(m=>h[m]>y+.2))continue
+      if(!clip([[x,z],[x+stride,z],[x+stride,z+stride],[x,z+stride]],edge.p))continue
+      for(const m of corners){
+        if(h[m]<=y+.04||h[m]-y>5.5)continue
+        const p=sample(edge.q,x0+(m%n)*stride,z0+Math.floor(m/n)*stride)
+        caps.set(m,Math.min(caps.get(m)??Infinity,p.y-.04))
+      }
+    }
+  }
+  for(const [m,y] of caps)h[m]=y
   for(const [k,edges] of cells){
     const x=x0+(k%n)*stride,z=z0+Math.floor(k/n)*stride
     // Keep an unbroken bed at approach transitions. It has already been
