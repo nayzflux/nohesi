@@ -2,96 +2,253 @@ import * as T from 'three'
 import { texture } from './graphics.js'
 import { nearest, road } from './road.js'
 import { section } from './storefronts.js'
-import { unpack } from './lyon.js'
-import { atlases, index } from './map/photos.js'
 
-export const photographs = unpack(index)
-const photos = new Map()
-const loading = new Set()
-let pending = 0
-
-export function photosPending() {
-  return pending > 0
+// Offline tools listen here to enumerate the walls exactly as they are built.
+export const probe = {}
+// Walls large enough to carry at least one opening get a survey record.
+export const surveyable = wall => wall.right - wall.left >= 2 && wall.top - wall.base >= 2.5
+// Footprints are recognised by their outline, so a re-baked tile cannot
+// attach a record to another building.
+export function footprintKey(rings) {
+  let hash = 2166136261
+  for (const v of rings[0]) hash = Math.imul(hash ^ (v & 0xffff), 16777619)
+  return (hash >>> 4) & 0xffffff
 }
 
-// Oblique aerial imagery preserves the real fenestration at a distance.
-// At street level the surveyed colours modulate crisp, night-lit details.
-function photoMaterial(base, id) {
-  if (!photos.has(id)) {
-    const image = new Image()
-    const texture = new T.Texture()
-    texture.colorSpace = T.SRGBColorSpace
-    texture.anisotropy = 4
-    image.src = atlases[id]
-    pending++
-    const ready = { value: 0 }
-    const task = image.decode().then(() => {
-      texture.image = image
-      texture.needsUpdate = true
-      ready.value = 1
-    }).finally(() => {
-      pending--
-      loading.delete(task)
-    })
-    loading.add(task)
-    photos.set(id, { texture, ready, styles: new Map(), tiles: 0 })
+// Surveyed facades are drawn by one shader from a few numbers per wall: the
+// real count and position of the bays and storeys, the size of the windows,
+// the render colour and the kind of ground floor. Nothing is photographic.
+const lin = hex => {
+  const c = new T.Color(hex)
+  return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`
+}
+const facadeShader = /* glsl */`
+flat varying float facadeRow;
+float facadeHash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float facadeBox(vec2 p, vec2 extent) {
+  vec2 q = abs(p) - extent;
+  return max(q.x, q.y);
+}
+// p: metres from the left end and above the base of the wall.
+void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, inout vec3 colour, out vec3 glow) {
+  glow = vec3(0.0);
+  float pitch = max(fa.x, 0.05), first = fa.y, storey = max(fa.z, 0.05), sill = fa.w;
+  float ww = fb.x, wh = fb.y, bays = fb.z, floors = fb.w;
+  float street = fc.x, groundKind = fc.y, style = fc.z, seed = fc.w;
+  vec3 trim = fd.rgb;
+  float px = clamp(max(fwidth(p.x), fwidth(p.y)), 0.0005, 2.0);
+  float classic = step(style, 0.5);
+  float loft = step(0.5, style) * step(style, 1.5);
+  float modern = step(2.5, style);
+  float glazed = step(3.5, style);
+  float old = classic + loft;
+  float foot = p.y - street;
+  // Damp at the foot of the wall, then a stone plinth.
+  vec3 wall = colour * (0.9 + 0.1 * smoothstep(0.0, 2.6, foot));
+  // Grain of the render, up close only.
+  wall *= 1.0 + (facadeHash(floor(p * 22.0)) - 0.5) * 0.07 * (1.0 - smoothstep(0.012, 0.05, px)) * (1.0 - glazed);
+  wall = mix(wall, wall * vec3(0.8, 0.79, 0.78), smoothstep(px, -px, foot - 0.62) * (1.0 - glazed));
+  colour = wall;
+  if (bays < 0.5) return;
+
+  float col = clamp(floor((p.x - first) / pitch + 0.5), 0.0, bays - 1.0);
+  float du = p.x - first - col * pitch;
+  float zoneTop = sill - 0.42;
+  float zone = zoneTop - street;
+  bool lower = p.y < zoneTop || floors < 0.5;
+  float lev = clamp(floor((p.y - zoneTop) / storey), 0.0, max(floors - 1.0, 0.0));
+  float dv = p.y - sill - lev * storey;
+  float hw = wh;
+  float pierced = 1.0;
+  float railed = old * step(1.75, wh) * step(wh, 3.3);
+  float shop = 0.0;
+  float shopTop = street + min(zone - 0.12, 3.45);
+  if (lower) {
+    railed = 0.0;
+    lev = -1.0;
+    pierced = 0.0;
+    if (groundKind > 1.5 && zone > 2.6) {
+      shop = 1.0;
+      // An entresol looks out above the tallest shopfronts.
+      hw = zoneTop - shopTop - 0.8;
+      dv = p.y - shopTop - 0.45;
+      pierced = step(0.7, hw);
+    } else if (groundKind > 0.5 && zone > 2.3) {
+      hw = clamp(zone - 1.55, 0.7, min(wh, 1.9));
+      dv = p.y - street - 1.1;
+      pierced = 1.0;
+    }
+  } else {
+    // String course at each floor of a stone front.
+    float line = p.y - zoneTop - lev * storey;
+    colour = mix(colour, wall * 1.12 + 0.03, classic * smoothstep(px, -px, abs(line - 0.09) - 0.075));
+    colour = mix(colour, wall * 0.78, classic * 0.6 * smoothstep(px, -px, abs(line + 0.02) - 0.035));
   }
-  const { texture, ready, styles } = photos.get(id)
-  if (styles.has(base)) return styles.get(base)
-  const material = base.clone()
-  material.userData.atlas = id
-  material.onBeforeCompile = shader => {
-    shader.uniforms.cityPhoto = { value: texture }
-    shader.uniforms.photoReady = ready
-    shader.vertexShader = 'attribute vec2 photoUV; varying vec2 cityUV;\n' + shader.vertexShader.replace(
-      '#include <uv_vertex>', '#include <uv_vertex>\ncityUV = photoUV;')
-    shader.fragmentShader = `
-      varying vec2 cityUV;
-      uniform sampler2D cityPhoto;
-      uniform float photoReady;
-    ` + shader.fragmentShader.replace('#include <color_fragment>', `
+
+  if (pierced > 0.5) {
+    vec2 extent = vec2(ww, hw) * 0.5;
+    float d = facadeBox(vec2(du, dv - extent.y), extent);
+    float id = facadeHash(vec2(col + seed, lev * 7.0 + seed * 0.37));
+    float id2 = fract(id * 57.31);
+    float border = classic * 0.15 + loft * 0.05;
+    colour = mix(colour, wall * 1.1 + 0.05, step(0.01, border) * smoothstep(px, -px, d - border));
+    float ledge = facadeBox(vec2(du, dv + 0.06), vec2(extent.x + 0.14, 0.06));
+    colour = mix(colour, wall * 1.12 + 0.06, (1.0 - glazed) * smoothstep(px, -px, ledge));
+    float shade = facadeBox(vec2(du, dv + 0.16), vec2(extent.x + 0.14, 0.04));
+    colour = mix(colour, wall * 0.74, (1.0 - glazed) * 0.7 * smoothstep(px, -px, shade));
+
+    float inside = smoothstep(px, -px, d);
+    float thick = mix(0.065, 0.045, modern);
+    float pane = smoothstep(px, -px, d + thick);
+    vec3 frame = mix(${lin(0xf1ebdd)}, ${lin(0x2d3238)}, modern);
+    float t = clamp(dv / hw, 0.0, 1.0);
+    float sweep = du / ww + 0.5 - (1.0 - t) * 0.34;
+    vec3 glass = mix(${lin(0x1b2530)}, ${lin(0x6b8494)}, id * id * 0.8 + glazed * 0.2);
+    glass = mix(glass, ${lin(0x9db8c9)}, 0.42 * smoothstep(0.04, 0.07, sweep) * smoothstep(0.24, 0.21, sweep));
+    glass *= 0.78 + 0.34 * t;
+    glass *= 1.0 - 0.45 * smoothstep(0.1, 0.0, hw - dv - thick);
+    glass *= 1.0 - 0.3 * smoothstep(0.06, 0.0, du + extent.x - thick);
+
+    float bars = (1.0 - modern) * step(0.85, ww) * step(ww, 2.6) * smoothstep(px, -px, abs(du) - 0.028);
+    bars = max(bars, old * step(1.6, hw) * smoothstep(px, -px, abs(dv - hw * 0.7) - 0.028));
+    bars = max(bars, loft * smoothstep(px, -px, abs(dv - hw * 0.36) - 0.02));
+    float panes = max(1.0, floor(ww / 1.15 + 0.5));
+    float post = abs(fract((du / ww + 0.5) * panes + 0.5) - 0.5) * ww / panes;
+    bars = max(bars, modern * step(1.5, panes) * smoothstep(px, -px, post - 0.022));
+
+    // Blinds drawn part of the way down, wooden jalousies on the canut lofts.
+    float drawn = step(id2, 0.45) * (0.2 + 0.6 * fract(id2 * 9.7));
+    float blind = step(1.0 - drawn, t);
+    float slat = mix(0.9 + 0.1 * step(0.5, fract(dv / 0.1)), 0.95, clamp(px / 0.05, 0.0, 1.0));
+    vec3 opening = mix(mix(glass, frame, bars), trim * slat, blind);
+    colour = mix(colour, frame, inside);
+    colour = mix(colour, opening, pane);
+
+    // Wrought-iron guard in front of the tall windows.
+    float rail = railed * step(0.0, dv) * step(dv, 0.97) * smoothstep(px, -px, abs(du) - extent.x - 0.05);
+    float iron = max(smoothstep(px, -px, abs(dv - 0.93) - 0.03), smoothstep(px, -px, abs(dv - 0.09) - 0.025));
+    float picket = smoothstep(px, -px, abs(fract(du / 0.13 + 0.5) - 0.5) * 0.13 - 0.014);
+    picket = mix(picket, 0.24, clamp(px / 0.045, 0.0, 1.0));
+    colour = mix(colour, ${lin(0x24262b)}, rail * max(iron, picket));
+
+    float lit = step(fract(id * 31.7), 0.34);
+    vec3 lamp = mix(${lin(0xffc98a)}, ${lin(0xb9cbe0)}, step(0.86, fract(id * 91.3)));
+    glow = lamp * pane * (1.0 - bars) * lit * (1.0 - 0.85 * blind) * (0.55 + 0.45 * (1.0 - t));
+  }
+
+  if (shop > 0.5 && foot > 0.0) {
+    // Two bays to a shop: painted timber front, stall riser, fascia.
+    float reach = bays > 1.5 ? pitch * 0.5 - 0.27 : ww * 0.5 + 0.5;
+    float unit = facadeHash(vec2(floor(col * 0.5) + seed, 3.0));
+    vec3 paint = unit < 0.16 ? ${lin(0x6f3029)} : unit < 0.32 ? ${lin(0x25473f)} : unit < 0.48 ? ${lin(0x26374a)} :
+      unit < 0.64 ? ${lin(0x2c2d31)} : unit < 0.8 ? ${lin(0x7a4a26)} : ${lin(0xd8d0bd)};
+    float height = shopTop - street;
+    float body = facadeBox(vec2(du, foot - height * 0.5), vec2(reach + 0.07, height * 0.5));
+    float glassTop = height - 0.62;
+    float window = facadeBox(vec2(du, foot - (0.46 + glassTop) * 0.5), vec2(reach - 0.08, (glassTop - 0.46) * 0.5));
+    float inShop = smoothstep(px, -px, body);
+    float inGlass = smoothstep(px, -px, window);
+    colour = mix(colour, paint, inShop);
+    // Sign board on the fascia, moulding above it.
+    float board = facadeBox(vec2(du, foot - height + 0.33), vec2(reach - 0.22, 0.17));
+    colour = mix(colour, mix(paint, vec3(0.9, 0.86, 0.74), 0.82), inShop * smoothstep(px, -px, board) * step(0.5, fract(unit * 5.3)));
+    colour = mix(colour, paint * 1.6 + 0.04, inShop * smoothstep(px, -px, abs(foot - height + 0.04) - 0.04));
+    float t = clamp((foot - 0.46) / (glassTop - 0.46), 0.0, 1.0);
+    vec3 glass = mix(${lin(0x1a232c)}, ${lin(0x55697a)}, 0.25 + 0.5 * t);
+    glass = mix(glass, ${lin(0x9db8c9)}, 0.3 * smoothstep(0.0, 0.03, du / reach + t * 0.5 - 0.2) * smoothstep(0.33, 0.3, du / reach + t * 0.5 - 0.2));
+    float post = smoothstep(px, -px, abs(du) - 0.035) * step(1.1, reach);
+    post = max(post, smoothstep(px, -px, abs(foot - glassTop + 0.5) - 0.03) * step(2.9, height));
+    colour = mix(colour, mix(glass, paint, post), inGlass);
+    glow += ${lin(0xffe2b0)} * inGlass * (1.0 - post) * step(fract(unit * 13.7), 0.5) * (0.4 + 0.5 * (1.0 - t));
+  }
+}
+`
+
+function compile(shader) {
+  shader.vertexShader = 'attribute vec2 photoUV;\nflat varying float facadeRow;\n' +
+    shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfacadeRow = photoUV.x;')
+  shader.fragmentShader = facadeShader + shader.fragmentShader
+    .replace('#include <map_fragment>', '')
+    .replace('#include <color_fragment>', `
       #include <color_fragment>
-      vec3 survey = texture2D(cityPhoto, cityUV).rgb;
-      float farWall = smoothstep(36.0, 98.0, length(vViewPosition));
-      vec3 colour = texture2D(cityPhoto, cityUV, 2.5).rgb;
-      vec3 detail = diffuseColor.rgb * (0.76 + 0.6 * colour);
-      vec3 distant = mix(diffuseColor.rgb, survey * 1.18, 0.73);
-      diffuseColor.rgb = mix(diffuseColor.rgb, mix(detail, distant, farWall), photoReady);
-    `)
-  }
-  walls.push(material)
-  styles.set(base, material)
-  return material
+      int facadeIndex = int(facadeRow + 0.5);
+      ivec2 facadeAt = ivec2((facadeIndex % 256) * 4, facadeIndex / 256);
+      vec3 facadeGlow;
+      facade(vMapUv, texelFetch(map, facadeAt, 0), texelFetch(map, facadeAt + ivec2(1, 0), 0),
+        texelFetch(map, facadeAt + ivec2(2, 0), 0), texelFetch(map, facadeAt + ivec2(3, 0), 0),
+        diffuseColor.rgb, facadeGlow);`)
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= facadeGlow;')
 }
 
-// Release GPU textures as soon as the last tile using an atlas leaves the cache.
-export function retainPhotos(group) {
-  const ids = new Set()
-  for (const mesh of group.children) {
-    const id = mesh.material.userData.atlas
-    if (id !== undefined) ids.add(id)
+// One material and one small float texture per tile: a row of sixteen numbers
+// for each wall, addressed by the second UV set of its triangles.
+export function ledger() {
+  const rows = []
+  let material
+  return {
+    get material() {
+      if (!material) {
+        const map = new T.DataTexture(new Float32Array(16), 4, 1, T.RGBAFormat, T.FloatType)
+        material = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, flatShading: true,
+          emissive: 0xffffff, emissiveIntensity: 0 })
+        Object.assign(material.userData, { wall: true, local: true, survey: true })
+        material.onBeforeCompile = compile
+      }
+      return material
+    },
+    add(values) {
+      rows.push(values)
+      return rows.length - 1
+    },
+    finish() {
+      if (!material) return
+      const height = Math.ceil(rows.length / 256)
+      const data = new Float32Array(4096 * height)
+      rows.forEach((row, i) => data.set(row, i * 16))
+      material.map.image = { data, width: 1024, height }
+      material.map.needsUpdate = true
+    }
   }
-  group.userData.atlases = ids
-  for (const id of ids) photos.get(id).tiles++
+}
+
+const jalousies = [0x8d7b68, 0xa7a08c, 0x7f8a80, 0xb5ab95]
+const blinds = [0xd6d1c2, 0xcfc9b8, 0xdedbd2, 0xc4c7c8]
+// The record is in the frame of the wall. `street` is the pavement level
+// and `fronts` tells whether the wall looks onto a street, where shops are.
+export function dress(batch, sheet, points, wall, record, street, fronts) {
+  const { left, base, dx, dz } = wall
+  if (wall.row === undefined) {
+    const seed = Math.abs(Math.round(left * 7 + base * 13 + wall.plane * 3)) % 997
+    const trim = new T.Color((record.style === 1 ? jalousies : blinds)[seed % 4])
+    const ground = record.ground >= 2 ? (fronts ? 2 : 1) : record.ground
+    wall.row = sheet.add([record.pitch, record.first, record.storey, record.sill,
+      record.ww, record.wh, record.n, record.m, Math.max(0, street - base), ground, record.style, seed,
+      trim.r, trim.g, trim.b, 0])
+  }
+  const uv = [], row = []
+  for (const p of points) {
+    uv.push(p[0] * dx + p[2] * dz - left, p[1] - base)
+    row.push(wall.row, 0)
+  }
+  batch.face(points[0], points[1], points[2], points[3] ?? null, record.tint, sheet.material, 1, 1, uv, row)
+}
+
+// Scenery tells the facades when a tile enters or leaves the scene, so that
+// the night lighting reaches its material and forgets it afterwards.
+export function retainPhotos(group) {
+  const own = group.children.map(mesh => mesh.material).filter(material => material.userData?.survey)
+  group.userData.facades = own
+  walls.push(...own)
 }
 
 export function releasePhotos(group) {
-  for (const id of group.userData.atlases) {
-    const entry = photos.get(id)
-    entry.tiles--
-    if (entry.tiles) continue
-    for (const material of entry.styles.values()) {
-      walls.splice(walls.indexOf(material), 1)
-      material.dispose()
-    }
-    entry.texture.dispose()
-    photos.delete(id)
-  }
+  for (const material of group.userData.facades ?? []) walls.splice(walls.indexOf(material), 1)
 }
 
-export function photosReady() {
-  return Promise.all(loading)
-}
+export const photosPending = () => false
+export const photosReady = () => Promise.resolve()
 
 // Each design has four different bays and four storeys. Runtime UVs fit
 // integer numbers of these modules to the measured extent of each wall.
@@ -314,7 +471,7 @@ export function wallLayout(points,indices) {
   return {faces,groups}
 }
 
-export function clad(batch,a,b,c,wall,tint,material,modern, seed, church = false, photo) {
+export function clad(batch,a,b,c,wall,tint,material,modern, seed, church = false) {
   const {left,right,base,top,dx,dz}=wall
   const width=right-left,height=top-base
   if(width<1.22 || height<2.1)return batch.face(a,b,c,null,tint)
@@ -325,27 +482,38 @@ export function clad(batch,a,b,c,wall,tint,material,modern, seed, church = false
     uv.push(((p[0]*dx+p[2]*dz-left)/width*bays+seed%4)/4,
       ((p[1]-base)/height*floors+(seed>>2)%4)/4)
   }
-  if (photo && typeof Image !== 'undefined') {
-    const [atlas, ...coords] = photo
-    const mapped = photoMaterial(material, atlas)
-    batch.face(a, b, c, null, tint, mapped, 1, 1, uv, coords.map(v => v / 65535))
-  } else {
-    batch.face(a, b, c, null, tint, material, 1, 1, uv)
-  }
+  batch.face(a, b, c, null, tint, material, 1, 1, uv)
+}
+
+// Street the wall looks onto, if any: where doors, plinths and shops belong.
+export function frontage(wall) {
+  if (wall.frontage !== undefined) return wall.frontage
+  const {left,right,base,plane,dx,dz}=wall
+  const mid=(left+right)/2
+  const x=mid*dx-plane*dz
+  const z=mid*dz+plane*dx
+  const q=nearest(x,z,-1,17,-1,undefined,s=>!s.tunnel)
+  wall.frontage=null
+  if(!q||q.distance<q.segment.width+.38||Math.abs(q.y-base)>2.6)return null
+  const at = road(q.s)
+  const side = Math.sign((at.x - x) * -dz + (at.z - z) * dx)
+  return wall.frontage={q,side,x,z}
+}
+
+const shade = (hex, gain, lift = 0) => {
+  const channel = shift => Math.max(0, Math.min(255, Math.round((hex >> shift & 255) * gain + lift)))
+  return channel(16) << 16 | channel(8) << 8 | channel(0)
 }
 
 // Physical cornices, balcony slabs and door surrounds on street-facing walls.
-export function trim(batch, wall, seed, modern, material) {
-  const {left,right,base,top,plane,dx,dz}=wall
+// A surveyed wall puts them on its real storeys and bays.
+export function trim(batch, wall, seed, modern, material, record) {
+  const {left,right,base,top,dx,dz}=wall
   const width=right-left,height=top-base
   if(width<6 || width>75 || height<6 || height>44)return
-  const mid=(left+right)/2
-  const x=wall.origin?wall.origin[0]+mid*dx:mid*dx-plane*dz
-  const z=wall.origin?wall.origin[1]+mid*dz:mid*dz+plane*dx
-  const q=nearest(x,z,-1,17,-1,undefined,s=>!s.tunnel)
-  if(!q||q.distance<q.segment.width+.38||Math.abs(q.y-base)>2.6)return
-  const at = road(q.s)
-  const side = Math.sign((at.x - x) * -dz + (at.z - z) * dx)
+  const front=frontage(wall)
+  if(!front)return
+  const {q,side,x,z}=front
   const yaw=Math.atan2(dz,dx)
   function add(u,y,depth,w,h,d,c){
     batch.prop(x+dx*u-dz*depth*side,y,z+dz*u+dx*depth*side,w,h,d,c,yaw)
@@ -354,22 +522,31 @@ export function trim(batch, wall, seed, modern, material) {
     if (!wall.triangles) return true
     return section(wall, y).some(([a, b]) => a <= left + 0.15 && b >= right - 0.15)
   }
-  if (supported(top - 0.25)) add(0, top - 0.25, 0, width, 0.26, 0.54, modern ? 0x9caab1 : 0xddc7ac)
-  const floors = Math.round(height / (material.userData.storey ?? (modern ? 3.7 : 3.26)))
-  if (!modern && !material.userData.storey && floors >= 4 && seed % 3 && supported(base + 2 * height / floors)) {
-    const y=base+height*2/floors
-    add(0,y,.27,width-.36,.19,.86,0xe7d2b3)
+  const stone=record?shade(record.tint,.93,22):0xddc7ac
+  if (supported(top - 0.25)) add(0, top - 0.25, 0, width, 0.26, 0.54, modern ? 0x9caab1 : stone)
+  const floors = record ? record.m : Math.round(height / (material.userData.storey ?? (modern ? 3.7 : 3.26)))
+  const balcony = record
+    ? record.style === 0 && record.m >= 3 && seed % 3 && base + record.sill + (record.m >= 4 ? record.storey : 0) - 0.13
+    : !modern && !material.userData.storey && floors >= 4 && seed % 3 && base + height * 2 / floors
+  if (balcony && supported(balcony)) {
+    const y=balcony
+    add(0,y,.27,width-.36,.19,.86,record?shade(record.tint,.95,18):0xe7d2b3)
     add(0,y+.87,.64,width-.4,.06,.06,0x39404a)
     for(let u=.35;u<width-.2;u+=.81)add(u-width/2,y+.46,.64,.04,.86,.04,0x39404a)
   }
   const bays=Math.max(2,Math.round(width/(modern?2.45:2.8+seed%5*.18)))
-  const u=(seed%bays+.5)*width/bays-width/2
+  let u=(seed%bays+.5)*width/bays-width/2
+  if (record) {
+    if (!record.n) return
+    u = record.first + (seed % record.n) * record.pitch - width / 2
+    if (Math.abs(u) > width / 2 - 1.2) return
+  }
   if (!supported(q.y + 1.4)) return
   // A stone threshold and basement bridge the DEM cut along the kerb.
-  add(0, q.y - 0.59, 0.025, width, 1.55, 0.095, modern ? 0x7d848a : 0xb7a285)
+  add(0, q.y - 0.59, 0.025, width, 1.55, 0.095, record ? shade(record.tint, .74) : modern ? 0x7d848a : 0xb7a285)
   add(u, q.y - 0.48, 0.27, 2.15, 1.17, 0.57, 0xc4b295)
-  add(u,q.y+1.49,.045,2.14,3.04,.16,0xdac6a8)
-  add(u,q.y+1.4,.15,1.77,2.81,.12,modern?0x243b4c:0x5c4439)
+  add(u,q.y+1.49,.045,2.14,3.04,.16,record?shade(record.tint,.9,24):0xdac6a8)
+  add(u,q.y+1.4,.15,1.77,2.81,.12,modern||record?.style>=2?0x243b4c:0x5c4439)
   add(u,q.y+2.42,.23,1.51,.49,.06,0x344653)
   add(u,q.y+1.09,.24,.055,2.18,.06,0xb38b5c)
 }

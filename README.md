@@ -31,7 +31,7 @@ Le plan se zoome à la molette et se déplace en le faisant glisser. Un clic n�
 
 La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
 
-Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades combinent des extraits photographiques de 2018 et des détails stylisés par quartier. Le mobilier reste stylisé. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
+Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades sont dessinées par le jeu d’après un relevé des photographies de 2018 : nombre et position des travées et des étages, taille des fenêtres, couleur de l’enduit et de la toiture. Hors des neuf arrondissements, elles gardent les détails stylisés par quartier. Le mobilier reste stylisé. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
 
 Pour afficher les positions TCL disponibles, exécuter `npm run build` puis `npm run live` avec la configuration locale décrite dans la fiche de reprise. Le ZIP fonctionne hors ligne avec des trams simulés.
 
@@ -91,11 +91,18 @@ Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir 
 
 Les véhicules sont à 84 % de leur taille initiale, y compris les volumes de collision. Les largeurs supplémentaires atteignent 42 cm par côté en ville et 12 cm sur voie rapide. Le champ de vision de base en poursuite passe à 51°. Les hauteurs des deux tubes routiers de la Croix-Rousse sont interpolées entre les portails pour éviter les remontées vers la colline.
 
-## Régénérer les textures de Lyon
+## Régénérer le relevé des façades
 
-Les atlas sont déjà intégrés dans `src/map/photos.js` pour le jeu hors ligne. Cette étape facultative lit plusieurs gigaoctets d’archives en flux et conserve uniquement les JPEG et coordonnées des zones de `scripts/geo/fetch_facades.py`. Avec Python, NumPy et pyproj, exécuter `python scripts/geo/fetch_facades.py` puis `npm run pack:facades` avec Chrome installé. Le cache se trouve dans `.geo/facades` ou sous `LYON_GEO`.
+Le relevé est déjà intégré dans `src/map/facades.js` (environ 2 Mo) pour le jeu hors ligne. Aucune photographie n’est distribuée : le jeu ne reçoit que quelques octets par mur et les dessine lui-même, de jour comme de nuit.
 
-Le compilateur recherche les trois sommets de chaque triangle dans un même contour de la [maquette CityGML de la Métropole](https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon). La sélection couvre des secteurs des cinq premiers arrondissements. Les textures aériennes peuvent contenir des arbres et des ombres. À proximité, les fenêtres, les enseignes et les lumières reprennent progressivement le dessus. Les façades sans correspondance utilisent les matériaux du quartier. Les références architecturales incluent les [fenêtres à meneaux du Vieux Lyon](https://www.patrimoine-lyon.org/secteur_unesco/situation-contexte/architecture-locale) et les [quais de Confluence](https://www.lyon-confluence.fr/fr/phase-1-des-rives-et-des-ambiances).
+1. `python scripts/geo/fetch_citygml.py --full` puis `python scripts/geo/survey_textures.py` rapatrient les maquettes CityGML et les planches de textures des neuf arrondissements (une vingtaine de gigaoctets sous `LYON_CITYGML`, `F:/lyon-citygml` par défaut).
+2. `npm run survey:walls` liste les murs tels que le jeu les construit, dans leur repère et dans leur ordre (`F:/lyon-work/facades/walls`, ou `LYON_FACADES`).
+3. `python scripts/geo/facade_index.py` indexe les contours texturés de la maquette. `python scripts/geo/facade_survey.py` redresse la photographie de chaque mur, y lit la couleur de l’enduit, les travées, les étages et la taille des fenêtres, puis accorde les murs d’un même bâtiment. `--sheet CLÉ` produit des planches comparant chaque photographie à son relevé.
+4. `python scripts/geo/facade_pack.py` corrige l’éclairage selon l’orientation, réduit les couleurs à deux palettes et écrit `src/map/facades.js`.
+
+Python 3 avec NumPy, SciPy, OpenCV et pyproj suffit. `node scripts/facade-review.mjs .tests/facades nom=x,z,distance,angle,inclinaison` photographie un îlot en vue rasante.
+
+Les photographies obliques montrent surtout le haut des murs. Les étages cachés par les toits d’en face prolongent le rythme observé jusqu’au rez-de-chaussée. Un mur entièrement masqué reprend les proportions du reste du bâtiment, ou à défaut du bâtiment lisible le plus proche. Les bâtiments sans photographie, hors de Lyon, gardent les matériaux du quartier. Les références architecturales incluent les [fenêtres à meneaux du Vieux Lyon](https://www.patrimoine-lyon.org/secteur_unesco/situation-contexte/architecture-locale) et les [quais de Confluence](https://www.lyon-confluence.fr/fr/phase-1-des-rives-et-des-ambiances).
 
 ## Organisation
 
@@ -107,7 +114,7 @@ Le compilateur recherche les trois sommets de chaque triangle dans un même cont
 - `src/road.js` définit le tracé, les limites des voies et l’index des carrefours. `src/game.js` gère les véhicules civils et le score. `src/signals.js` rattache les feux, stops et cédez-le-passage aux rues et donne la couleur de chaque feu. `src/gps.js` calcule les itinéraires et `src/guide.js` les dessine sur la route.
 - `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les chocs contre les murs, les talus et le bord de la carte sont dans `src/game.js`, avec la suspension verticale. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
 - `src/flashback.js` conserve les états récents de la simulation. Les particules de `src/effects.js` ont une durée de vie indépendante de cet historique.
-- `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène.
+- `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène. `src/survey.js` décode le relevé des façades et `src/facades.js` les dessine dans un seul matériau par tuile.
 - `src/main.js` relie la simulation aux commandes, au son et aux instruments.
 
 Les rasters LiDAR lus par `scripts/lyon_dem.py` et les maquettes CityGML lues par `scripts/lyon_monuments.py` s’obtiennent avec `python scripts/geo/fetch_dem.py` et `python scripts/geo/fetch_citygml.py --full`. Ils écrivent dans `F:/lyon-lidar` et `F:/lyon-citygml`, ou dans les dossiers donnés par `LYON_LIDAR` et `LYON_CITYGML`.

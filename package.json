@@ -10,7 +10,7 @@
     "test": "node --test test/simulation.test.js",
     "check:map": "node scripts/check-junctions.mjs && node scripts/check-relief.mjs && node scripts/check-surface.mjs",
     "review:map": "node scripts/map-review.mjs",
-    "pack:facades": "node scripts/pack-facades.mjs",
+    "survey:walls": "node scripts/facade-walls.mjs",
     "test:browser": "node scripts/browser-test.mjs"
   },
   "dependencies": {
