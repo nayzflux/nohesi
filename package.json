@@ -7,6 +7,8 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish",
     "check:streets": "node scripts/check-street-packs.mjs",
+    "fetch:pcrs": "python scripts/fetch-pcrs.py && python scripts/fetch-pcrs.py --facades",
+    "generate:kerbs": "node scripts/road-section.mjs --kerbs && python scripts/lyon_kerbs.py && node scripts/fit-margins.mjs",
     "generate:banks": "node scripts/bank-probes.mjs --probes && python scripts/bank_survey.py && node scripts/banks.mjs",
     "build:offline": "vite build --mode offline",
     "check:underpasses": "node scripts/check-underpasses.mjs",

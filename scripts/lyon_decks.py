@@ -162,20 +162,25 @@ def fit():
     # Match the 3D vertex including layer, never just a pair of XYs.
     candidates=np.flatnonzero((tunnel[i]!=tunnel[j])&(depth<55)&
                                (np.abs(dx[i]*dx[j]+dz[i]*dz[j])>.94))
-    def joints(k,offset):
+    def joints(k,offset,radius=55):
         pos=s[k]+offset
-        first,last=np.searchsorted(s,[pos-55,pos+55])
+        first,last=np.searchsorted(s,[pos-radius,pos+radius])
         vertices=set()
         for v in range(max(first-1,0),last):
             if route[v]!=route[k]:continue
-            if abs(s[v]-pos)<55:vertices.add(left[v])
-            if abs(s[v]+length[v]-pos)<55:vertices.add(right[v])
+            if abs(s[v]-pos)<radius:vertices.add(left[v])
+            if abs(s[v]+length[v]-pos)<radius:vertices.add(right[v])
         return vertices
     merges=set()
     for row in candidates:
         u,v=probes[row,2:4]
         if abs(point(i[row],u)[-1]-point(j[row],v)[-1])>2.5:continue
-        if joints(i[row],u)&joints(j[row],v):
+        # At a converging portal the surface flag can outlast the start
+        # of the descent. A surveyed inversion is evidence against imposing
+        # a full deck of clearance when both branches reach the same node.
+        h=point(i[row],u)[-1]-point(j[row],v)[-1]
+        radius=70 if h*(order[i[row]]-order[j[row]])<0 and depth[row]<10 else 55
+        if joints(i[row],u,radius)&joints(j[row],v,radius):
             probes[row,4]=0
             merges.add((below[row],j[row] if tunnel[i[row]] else i[row]))
     for i,j,u,v,sign,depth in probes[probes[:,4]!=0]:

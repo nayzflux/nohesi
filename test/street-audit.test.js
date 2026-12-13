@@ -1,9 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { road, segmentAt } from '../src/road.js'
+import { network, road, segmentAt, walkWidth } from '../src/road.js'
+import kerbs from '../src/map/kerbs.js'
+import margins from '../src/map/margins.js'
+import { unpack } from '../src/lyon.js'
 import { deflateSync } from 'node:zlib'
 import { recordStreets } from '../src/street-pack.js'
 import { roadIndex, auditTile, assertClear } from '../scripts/street-audit.mjs'
+
+test('PCRS profiles are shared by adjoining road sections and respect measured zero widths',()=>{
+  let vertices=0
+  for(const [id,profile] of Object.entries(unpack(kerbs.data))){
+    const {samples,segments}=network[id]
+    assert.equal(profile[0],samples.length)
+    for(let k=1;k<profile.length;k+=4){
+      const i=profile[k],a=segments[i-1],b=segments[i]
+      assert.equal(a.b,b.a)
+      assert.ok(a.b.half>0 && profile[k+1]<=0)
+      for(const q of [a,b])assert.ok(!q.order&&!q.private&&!q.fast&&!q.bridge&&!q.tunnel)
+      for(const side of [-1,1]){
+        const left=walkWidth(a,side,1),right=walkWidth(b,side,0)
+        if(profile[k+(side<0?2:3)]){
+          assert.ok(Math.abs(left-right)<1e-6 && left>=.445 && left<=6.405)
+        }
+      }
+      vertices++
+    }
+  }
+  assert.ok(vertices>0)
+})
+
+test('Street margins apply to the same section count and keep loop endpoints coincident',()=>{
+  for(const [id,profile] of Object.entries(unpack(margins.data))){
+    const {samples,loop}=network[id]
+    assert.equal(profile[0],samples.length)
+    for(let k=1;k<profile.length;k+=2){
+      assert.ok(samples[profile[k]].half>0)
+      assert.ok(samples[profile[k]].half<=profile[k+1]/100)
+    }
+    if(loop)assert.equal(samples[0].half,samples.at(-1).half)
+  }
+})
 
 test('street audit detects a wall from another tile crossing a sloped roadway',()=>{
   const q=segmentAt(622300041), index=roadIndex([[q]])

@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 // HUD or the facade survey don't require rebuilding Lyon.
 export function streetVersion() {
   const hash = createHash('sha256')
-  for (const name of ['map/tiles','map/relief','map/decks','map/streets','map/clearances','lyon','road','alignment',
+  for (const name of ['map/tiles','map/relief','map/decks','map/streets','map/clearances','map/kerbs','map/margins','lyon','road','alignment',
     'terrain','surface','structures','pavement','polygons','clearance','verge','street-pack','markings']) {
     hash.update(readFileSync(new URL('../src/' + name + '.js', import.meta.url)))
   }

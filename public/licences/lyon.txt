@@ -31,6 +31,11 @@ https://www.data.gouv.fr/datasets/modele-numerique-de-terrain-2023-de-la-metropo
 Nuage LiDAR 2023 de la Métropole de Lyon, retours classés sol pour le relief.
 https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon
 
+Métropole de Lyon · PCRS, Limite de voirie et Façade. Licence Ouverte 2.0.
+Extraction WFS du 13 décembre 2026. Ajustement des profils de chaussée et de trottoir.
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-limite-de-voirie
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-facade
+
 Métropole de Lyon · arbres d’alignement, WFS abr_arbres_alignement.abrarbre, décembre 2026
 https://data.grandlyon.com/
 

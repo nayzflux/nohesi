@@ -2,7 +2,11 @@
 // Each row identifies the tile & its local segment. No runtime network IDs
 // are inferred by matching street names or rounding a pair of GPS points.
 import { writeFileSync } from 'node:fs'
-import { roadTiles, walkWidth, network } from '../src/road.js'
+import kerbs from '../src/map/kerbs.js'
+
+const measuring=process.argv.includes('--kerbs')
+if(measuring)kerbs.data=''
+const {roadTiles, walkWidth, network}=await import('../src/road.js')
 
 const count=network.reduce((n,r)=>n+r.segments.length,0)
 const data=new Float64Array(count*26)
@@ -20,5 +24,5 @@ for(const [tile,street] of roadTiles) {
     i+=26
   }
 }
-writeFileSync(process.argv.includes('--survey')?'.geo/controls.f64':'.geo/road-section.f64',data)
+writeFileSync(measuring?'.geo/pcrs-roads.f64':process.argv.includes('--survey')?'.geo/controls.f64':'.geo/road-section.f64',data)
 console.log(count,'cross sections')
