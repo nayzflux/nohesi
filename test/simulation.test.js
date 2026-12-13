@@ -7,7 +7,11 @@ import { guide, follow } from '../src/gps.js'
 import { scan, controls, state, cycle } from '../src/signals.js'
 import { positions } from '../scripts/tcl.mjs'
 import { collide } from '../src/collisions.js'
-import { clearIntervals } from '../src/pavement.js'
+import { clearIntervals, lanes, pavements, shapes } from '../src/pavement.js'
+import { surfaceY, sample, partners } from '../src/surface.js'
+import { covered, contains } from '../src/polygons.js'
+import { groundAt } from '../src/ground.js'
+import { nearbySegments } from '../src/road.js'
 import { section } from '../src/storefronts.js'
 import { flashback, duration } from '../src/flashback.js'
 
@@ -526,4 +530,107 @@ test('Traffic enters a new street without changing position on the first frame',
   assert.ok(Math.abs(pose.grade + vehicle.bgrade) < 1e-8)
   vehicle.blend = 0
   assert.deepEqual(trafficPose(vehicle), road(vehicle.s))
+})
+
+// Sections of road around a point, for the checks of the common surface.
+const around = (x, z, radius) => nearbySegments(x, z, radius)
+
+test('Streets that meet lie on one surface: no step along any seam', () => {
+  // Gambetta × Garibaldi, a slip road at Croix-Rousse, the Part-Dieu forks.
+  for (const [x, z] of [[1558.6, 689.4], [-331, -2753], [1875, -378], [-1950, -445]]) {
+    let seams = 0
+    for (const q of around(x, z, 90)) {
+      for (const { p } of lanes(q)) for (let i = 0; i < p.length; i++) {
+        const u = p[i], v = p[(i + 1) % p.length], label = u[2]
+        if (label.k !== 'cut') continue
+        const span = covered(u, v, label.p)
+        if (!span) continue
+        for (const t of [span[0] + (span[1] - span[0]) * 0.02, span[1] - (span[1] - span[0]) * 0.02]) {
+          const px = u[0] + (v[0] - u[0]) * t, pz = u[1] + (v[1] - u[1]) * t
+          const step = Math.abs(surfaceY(q, px, pz) - surfaceY(label.q, px, pz))
+          assert.ok(step < 0.03, 'Step of ' + step.toFixed(3) + ' m at ' + px.toFixed(1) + ', ' + pz.toFixed(1))
+          seams++
+        }
+      }
+    }
+    assert.ok(seams > 20)
+  }
+})
+
+test('Every square metre of a junction belongs to exactly one carriageway', () => {
+  const crossing = around(1558.6, 689.4, 45)
+  const pieces = around(1558.6, 689.4, 80).flatMap(q => lanes(q).map(piece => ({ ...piece, q })))
+  let points = 0
+  for (const q of crossing) for (const shape of shapes(q).lane) {
+    const n = shape.p.length
+    const cx = shape.p.reduce((s, v) => s + v[0] / n, 0), cz = shape.p.reduce((s, v) => s + v[1] / n, 0)
+    for (let i = 0; i < n; i++) {
+      // Off the lines the outlines are cut along, so a point is never on an edge.
+      const v = shape.p[i], w = shape.p[(i + 1) % n]
+      const x = cx + (v[0] * 0.613 + w[0] * 0.387 - cx) * 0.917, z = cz + (v[1] * 0.613 + w[1] * 0.387 - cz) * 0.917
+      const level = sample(q, x, z).y
+      const owners = pieces.filter(piece => contains(piece.p, x, z, -1e-4) && Math.abs(sample(piece.q, x, z).y - level) < 1)
+      assert.equal(owners.length, 1, 'Owners at ' + x.toFixed(2) + ', ' + z.toFixed(2))
+      points++
+    }
+  }
+  assert.ok(points > 60)
+})
+
+test('No pavement lies across a carriageway of its own level', () => {
+  for (const q of around(1558.6, 689.4, 60)) {
+    for (const { p } of pavements(q)) {
+      const x = p.reduce((s, v) => s + v[0] / p.length, 0), z = p.reduce((s, v) => s + v[1] / p.length, 0)
+      const top = sample(q, x, z).y
+      for (const other of partners(q)) {
+        for (const shape of shapes(other).lane) {
+          if (!contains(shape.p, x, z, -0.02)) continue
+          assert.ok(Math.abs(sample(other, x, z).y - top) >= 1, 'Pavement of ' + q.name + ' on ' + other.name)
+        }
+      }
+    }
+  }
+})
+
+test('The car mounts a kerb and drives along the pavement', () => {
+  const start = destinations.find(d => d.label === 'Cours Gambetta').s
+  const game = createGame(0, { ...aids, density: 0 }, start)
+  game.traffic = []
+  // Half a metre from the kerb, pointing a little towards it.
+  const side = road(start, width(start) - playerHalfWidth - 0.5)
+  Object.assign(game.car, side, { yaw: side.yaw + 0.2, speed: 8 })
+  game.location = locate(game.car, start)
+  let onPavement = 0, highest = -Infinity
+  for (let i = 0; i < 60 * 2; i++) {
+    advance(game, { gas: 0.3, steer: i > 30 ? -0.25 : 0, analog: true, brake: 0 }, 1 / 60)
+    const under = groundAt(game.car.x, game.car.z, game.car.y)
+    if (under.walk) {
+      onPavement++
+      highest = Math.max(highest, game.car.y - surfaceY(under.q, game.car.x, game.car.z))
+    }
+    assert.ok(!game.impact || game.impact.severity < 3, 'Hit something at ' + (i / 60).toFixed(2) + ' s')
+  }
+  assert.ok(onPavement > 20, 'Never reached the pavement')
+  assert.ok(highest > 0.08 && highest < 0.3, 'Height on the pavement ' + highest)
+  assert.ok(game.car.speed > 5)
+})
+
+test('Past the edge of a drop the car leaves the ground, then lands and drives on', () => {
+  const car = createCar()
+  const game = createGame(0, aids, destinations[0].s)
+  game.traffic = []
+  Object.assign(game.car, { speed: 20 })
+  // Lift the car as if it had just run off a wall four metres high.
+  game.car.y += 4
+  game.car.vy = 0
+  let air = 0, landed = false
+  for (let i = 0; i < 240 && !landed; i++) {
+    advance(game, { gas: 0, steer: 0, brake: 0 }, 1 / 120)
+    if (game.car.air) air++
+    else if (air) landed = true
+  }
+  assert.ok(air > 60, 'Fell for ' + air + ' steps')
+  assert.ok(landed)
+  assert.ok(Math.abs(game.car.y - groundAt(game.car.x, game.car.z, game.car.y).y) < 0.12)
+  assert.ok(car.wheels.length === 4)
 })

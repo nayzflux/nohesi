@@ -10,6 +10,9 @@ const mix = (a, b, t) => a + (b - a) * t
 export const kerb = 0.13
 const margin = 1.2
 const apart = 1.6, joined = 0.6
+// Streets that join close by are given more room before they count as two
+// levels: the survey often has a slip road a metre off the road it enters.
+const wideApart = 2.2, wideJoined = 1.2
 
 // Local frame of a section of road between its two cross-sections. A mitred
 // cross-section is shared with the neighbouring section, so a point of the
@@ -123,7 +126,7 @@ function around(q) {
   const f = frame(q)
   const { a, b } = q
   const area = reach(q)
-  const low = Math.min(a.y, b.y) - apart - 1, high = Math.max(a.y, b.y) + apart + 1
+  const low = Math.min(a.y, b.y) - wideApart - 1, high = Math.max(a.y, b.y) + wideApart + 1
   const partners = [], adjacent = []
   const radius = q.len / 2 + Math.max(f.reachA, f.reachB) * 2 + 14
   for (const other of nearbySegments((a.x + b.x) / 2, (a.z + b.z) / 2, radius)) {
@@ -157,14 +160,22 @@ function junctionsNear(q) {
 // Two streets that join close by are one piece of road even where the survey
 // has them a metre apart: a slip road is not a flyover.
 export function linked(q, other) {
-  if (q.id === other.id) return Math.abs(q.s - other.s) < 120
-  const mine = junctionsNear(q)
-  for (const key of junctionsNear(other)) if (mine.has(key)) return true
-  return false
+  q.ties ??= new Map()
+  let tied = q.ties.get(other)
+  if (tied === undefined) {
+    tied = false
+    if (q.id === other.id) tied = Math.abs(q.s - other.s) < 120
+    else {
+      const mine = junctionsNear(q)
+      for (const key of junctionsNear(other)) if (mine.has(key)) tied = true
+    }
+    q.ties.set(other, tied)
+  }
+  return tied
 }
 
 const probe = { t: 0, c: 0, w: 0, y: 0, inside: false }
-const weights = [], levels = [], near = [], far = []
+const weights = [], levels = [], near = [], far = [], present = []
 
 // Height of the common surface at (x, z), seen from section q. Streets within
 // reach pull the surface towards their own profile; one that is clearly on
@@ -178,18 +189,23 @@ export function surfaceY(q, x, z) {
   let count = 1
   weights[0] = Math.max(own.w, 1e-3)
   levels[0] = base
-  near[0] = joined
-  far[0] = apart
+  present[0] = q
   for (const other of list) {
     const p = sample(other, x, z, probe, false)
-    if (p.w <= 0 || Math.abs(p.y - base) >= apart * 2) continue
-    const close = linked(q, other)
+    if (p.w <= 0 || Math.abs(p.y - base) >= wideApart * 2) continue
     weights[count] = p.w
-    near[count] = close ? joined * 2.5 : joined
-    far[count] = close ? apart * 2 : apart
+    present[count] = other
     levels[count++] = p.y
   }
   if (count === 1) return base
+  // How far apart two profiles may be and still be one road depends only on
+  // the streets present, never on which of them is asking.
+  for (let i = 0; i < count; i++) {
+    let close = false
+    for (let j = 0; j < count && !close; j++) close = i !== j && linked(present[i], present[j])
+    near[i] = close ? wideJoined : joined
+    far[i] = close ? wideApart : apart
+  }
   let y = base
   for (let pass = 0; pass < 8; pass++) {
     let total = 0, sum = 0

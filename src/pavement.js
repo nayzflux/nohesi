@@ -236,7 +236,7 @@ function carve(mine, cutters, kind, limit) {
         const [x, z] = centroid(common)
         const above = sample(shape.q, x, z).y - sample(other.q, x, z).y
         // Streets that join close by are cut as one level a little further.
-        const reach = kind !== 'road' && linked(shape.q, other.q) ? 3 : 1
+        const reach = kind !== 'road' && linked(shape.q, other.q) ? 2 : 1
         if (above <= -limit[0] * reach || above >= limit[1] * reach) {
           next.push(piece)
           continue
@@ -247,7 +247,8 @@ function carve(mine, cutters, kind, limit) {
       pieces = next
       if (!pieces.length) break
     }
-    for (const piece of pieces) result.push({ p: piece, shape })
+    // Shavings a few centimetres across are not worth a triangle.
+    for (const piece of pieces) if (Math.abs(area(piece)) > 0.002) result.push({ p: piece, shape })
   }
   return result
 }
