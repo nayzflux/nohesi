@@ -28,6 +28,8 @@ https://download.data.grandlyon.com/files/grandlyon/imagerie/2018/maquette/
 Métropole de Lyon, CRAIG, Sintégra, FEDER · modèles de terrain et de surface 2023
 https://drive.opendata.craig.fr/s/opendata?path=/altimetrie/2023_grand_lyon
 https://www.data.gouv.fr/datasets/modele-numerique-de-terrain-2023-de-la-metropole-de-lyon
+Nuage LiDAR 2023 de la Métropole de Lyon, retours classés sol pour le relief.
+https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon
 
 Métropole de Lyon · arbres d’alignement, WFS abr_arbres_alignement.abrarbre, décembre 2026
 https://data.grandlyon.com/

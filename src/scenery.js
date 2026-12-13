@@ -10,6 +10,25 @@ import { batch } from './map-mesh.js'
 import { facade, walls, photosPending, retainPhotos, releasePhotos } from './facades.js'
 import { heads, state } from './signals.js'
 import { trams } from './tram.js'
+import { unpackStreets } from './street-pack.js'
+import { drawGuards } from './guards.js'
+import { debris } from './debris.js'
+
+// Keep file:// and the development map self-contained. In production start
+// fetching in order of distance, before any tile needs its geometry.
+function requestStreets(t) {
+  if (typeof __STREET_VERSION__ === 'undefined' || !__STREET_VERSION__ ||
+    location.protocol === 'file:' || t.fetching || t.bytes) return
+  t.fetching = true
+  fetch('./streets/' + __STREET_VERSION__ + '/' + t.key + '.bin', {signal:AbortSignal.timeout(6000)})
+    .then(r => {
+      if (!r.ok) throw Error(r.statusText)
+      return r.arrayBuffer()
+    })
+    .then(data => { t.bytes = new Uint8Array(data) })
+    .catch(() => { /* Missing tile or disconnected. Use the same local mesher. */ })
+    .finally(() => { t.fetching = false })
+}
 
 let seed = 391
 function random() {
@@ -211,6 +230,10 @@ export function buildWorld(scene) {
   }
   const loaded = new Map()
   const details = new Map()
+  const paths = new Map()
+  const guards = new Map()
+  const fragments = debris(scene)
+  let broken = new Map()
   // Glow of the street lamps and the lit lamp of every traffic light.
   const sprite = texture(64, 64, ctx => {
     const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
@@ -248,7 +271,21 @@ export function buildWorld(scene) {
     }
   }
 
+  function updateGuards(key) {
+    if(guards.has(key))discard(guards,key)
+    const deck=loaded.get(key)
+    if(!deck)return
+    const b=batch()
+    drawGuards(key,b,broken)
+    const group=b.finish()
+    if(!group.children.length)return
+    group.visible=deck.visible
+    scene.add(group)
+    guards.set(key,group)
+  }
+
   function discard(map,key) {
+    if(map===loaded && guards.has(key))discard(guards,key)
     const group=map.get(key)
     releasePhotos(group)
     for (const obj of group.children) {
@@ -266,15 +303,27 @@ export function buildWorld(scene) {
   // new streets arrive without a hitch in the drive.
   function* build(t,detail) {
     const b=batch()
-    if(detail) {
+    if(detail==='paths') {
       yield* pathSteps(t,b)
-      yield
-      furniture(t,b)
+    } else if(detail) {
+      furniture(t,b,broken)
     } else {
+      let packed
+      if (t.bytes) {
+        try {
+          packed = unpackStreets(t.bytes,t.key)
+          t.borders = packed.borders
+          t.tin = packed.tin
+        } catch (error) {
+          console.warn('Recalcul des rues',t.key,error)
+          t.bytes = undefined
+        }
+      }
       surface(t,b)
       yield
       b.slabs = slabs
-      yield* streetSteps(t,b,roadMat)
+      if (packed) yield* packed.replay(b,roadMat)
+      else yield* streetSteps(t,b,roadMat)
       yield
       architecture(t,b,materials)
     }
@@ -299,28 +348,47 @@ export function buildWorld(scene) {
     group.userData.x=t.x0+120
     group.userData.z=t.z0+120
     scene.add(group)
-    const target=detail?details:loaded
+    const target=detail==='paths'?paths:detail?details:loaded
     target.set(t.key,group)
+    if(!detail)updateGuards(t.key)
   }
   let lastX=Infinity,lastZ=Infinity
   let queue=[]
   let first=true
   let job=null
-  return (camera, s, time, orbit, clock = 17.5, weather = 'clear', post = false) => {
+  return (camera, s, time, orbit, clock = 17.5, weather = 'clear', post = false, damage) => {
     water.uniforms.surfaceTag.value = post ? 0.18 : 1
     roadMat.userData.tag.value = post
     const {x,z}=camera.position
     const moved = Math.hypot(x - lastX, z - lastZ)
-    if (moved > 12) {
+    let changed=false
+    if(damage && damage!==broken){
+      // Rewind can also restore a sign and its lights. Rebuild only the
+      // affected detail group, leaving the street and architecture intact.
+      const stale=new Set(), damagedRails=new Set()
+      const mark=event=>(event.kind==='guard'?damagedRails:stale).add(event.key)
+      for(const [id,event] of damage)if(!broken.has(id))mark(event)
+      for(const [id,event] of broken)if(!damage.has(id))mark(event)
+      for(const key of stale){
+        if(details.has(key))discard(details,key)
+        if(job?.detail===true&&job.key===key)job=null
+      }
+      changed=stale.size>0
+      broken=damage
+      for(const key of damagedRails)updateGuards(key)
+    }
+    fragments(broken,time)
+    if (moved > 12 || changed) {
       // After a teleport the whole neighbourhood is built at once, like on the first frame.
       if (moved > 300) first = true
       lastX=x
       lastZ=z
-      for(const map of [details,loaded]) for(const [key,obj] of map){
+      for(const map of [details,paths,loaded]) for(const [key,obj] of map){
         const {x:u,z:v}=obj.userData
         const dist=Math.hypot(u-x,v-z)
-        const limit=map===details?350:625
+        const limit=map===loaded?625:350
         obj.visible=dist<limit
+        if(map===loaded && guards.has(key))guards.get(key).visible=obj.visible
         if(dist>limit+155)discard(map,key)
       }
       evict(x,z)
@@ -333,23 +401,27 @@ export function buildWorld(scene) {
         if(!t)continue
         const building=detail=>job && job.key===t.key && job.detail===detail
         if(!loaded.has(t.key) && !building(false))queue.push({t,detail:false,dist})
+        if(dist<350 && !paths.has(t.key) && !building('paths'))queue.push({t,detail:'paths',dist:dist+245})
         if(dist<350 && !details.has(t.key) && !building(true))queue.push({t,detail:true,dist:dist+260})
       }
       queue.sort((a,b)=>b.dist-a.dist)
+      for (let i=queue.length-1;i>=0;i--) if (!queue[i].detail) requestStreets(queue[i].t)
     }
     // Building a tile costs a few milliseconds: one per frame keeps the drive smooth.
     // The very first frame fills the whole neighbourhood before the game appears.
     const deadline=first?Infinity:performance.now()+5
     do {
       if(!job){
-        if(!queue.length)break
+        if(!queue.length || queue.at(-1).t.fetching)break
         const {t,detail}=queue.pop()
-        if((detail?details:loaded).has(t.key))continue
+        if((detail==='paths'?paths:detail?details:loaded).has(t.key))continue
         job={key:t.key,detail,steps:build(t,detail)}
       }
       if(job.steps.next().done)job=null
     } while(performance.now()<deadline)
-    first=false
+    // Keep the loading curtain up until the local road and its neighbours
+    // are present. Finish the distant blocks under the normal frame budget.
+    first=first && queue.some(item=>item.dist<365)
     for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
 
     // Day and night.
@@ -433,6 +505,7 @@ export function buildWorld(scene) {
     scene.fog.density = T.MathUtils.lerp(haze, 0.008, shelter)
     scene.fog.color.copy(light.fog).lerp(tunnelFog, shelter)
     light.pending = queue.length > 0 || !!job || photosPending()
+    light.waiting = first
     return light
   }
 }

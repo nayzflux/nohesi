@@ -298,10 +298,9 @@ export function pavements(q) {
 const keys = new Map()
 const code = (x, z) => (Math.round(x * 1000) + 8e6) * 16777216 + Math.round(z * 1000) + 8e6
 
-export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
-  const { a, b, dx, dz, len, lanes: count } = q
-  const f = frame(q)
-  const wa = f.wa, wb = f.wb
+export function streetNeighbours(q) {
+  const { a, b, dx, dz, len } = q
+  const {wa,wb}=frame(q)
   const nearby = nearbySegments((a.x + b.x) / 2, (a.z + b.z) / 2, len / 2 + Math.max(wa, wb) + 18)
   const others = nearby.filter(other => {
       if (other.id !== q.id) return true
@@ -309,6 +308,14 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       if (Math.abs(other.s - q.s) > 40) return true
       return other.dx * dx + other.dz * dz < 0.87
     })
+  return {nearby,others}
+}
+
+export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
+  const { a, b, dx, dz, len, lanes: count } = q
+  const f = frame(q)
+  const wa = f.wa, wb = f.wb
+  const {nearby,others}=streetNeighbours(q)
   // Where other streets share this ground the surface is no longer a plane.
   const shared = partners(q).length > 0
   keys.clear()
@@ -334,18 +341,25 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
   // Embed the road in the actual cut terrain. A curb of fixed depth leaves
   // a daylight gap across trenches, sloping crossroads and parking ramps.
   const exposed = reserve(batch,{roads:nearby,margin:-.065,bottom:.095,top:4.15})
+  // A crest may sit tens of metres above a portal. Cut even an otherwise
+  // valid vertical return against every road below, including other parts
+  // of this very route. Keep the kerb where roads share the same level.
+  const under=nearby.filter(j=>j!==q)
+  const deep=under.filter(j=>Math.max(j.a.y,j.b.y)<Math.min(a.y,b.y)-1.8)
+  const lining=deep.length ? reserve(batch,{roads:deep,margin:.31,bottom:-.27,top:4.28,tunnelTop:6.1}) : batch
+  const support=reserve(lining,{roads:under,margin:.025,bottom:.165,top:4.28,tunnelTop:6.1})
   function skirt(p,r,shade=0x9b9186) {
     if (!landHeight) return
     const span = Math.hypot(p[0]-r[0],p[2]-r[2])
     if (span < .015) return
-    const steps = Math.max(1,Math.ceil(span/4))
+    const steps = Math.max(1,Math.ceil(span/2))
     const lower = a => q.bridge ? a[1]-1.12 : Math.min(a[1]-.12,landHeight(a[0],a[2])-.27)
     let a=p,bottom=lower(a)
     for (let i=1;i<=steps;i++) {
       const b=i===steps?r:p.map((v,k)=>v+(r[k]-v)*i/steps)
       const end=lower(b)
-      const low=Math.min(bottom,end)
-      batch.face(a,b,[b[0],low,b[2]],[a[0],low,a[2]],shade)
+      const low=Math.min(bottom,end,lower([(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2]))
+      support.face(a,b,[b[0],low,b[2]],[a[0],low,a[2]],shade)
       bottom=end
       a=b
     }
@@ -418,8 +432,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
             // where they agree a short apron hides the seam of their facets.
             const low = [surfaceY(label.q, u[0], u[1]), surfaceY(label.q, v[0], v[1])]
             const step = Math.max(Math.abs(low[0] - p[1]), Math.abs(low[1] - r[1]))
-            if (step > .012) batch.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], step > .25 ? 0x8a8379 : 0x55565a)
-            else if (cells.length > 1) batch.face(p, r, [r[0], r[1] - .05, r[2]], [p[0], p[1] - .05, p[2]], 0x55565a)
+            if (step > .012) support.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], step > .25 ? 0x8a8379 : 0x55565a)
+            else if (cells.length > 1) support.face(p, r, [r[0], r[1] - .05, r[2]], [p[0], p[1] - .05, p[2]], 0x55565a)
           })
         }
       })
@@ -467,7 +481,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       // Only a whole, unobstructed marking fits here.
       if ((to-from)*len<4 || (q.s+from*len)%55+(to-from)*len<55) continue
       const centre=(from+to)/2,dt=1.77/len
-      exposed.face(point(centre-dt,fraction,-1.03,.026),point(centre-dt,fraction,1.03,.026),
+      batch.face(point(centre-dt,fraction,-1.03,.026),point(centre-dt,fraction,1.03,.026),
         point(centre+dt,fraction,1.03,.026),point(centre+dt,fraction,-1.03,.026),0xffffff,
         batch.stencils,1,1,[0,0,.5,0,.5,1,0,1])
     }
@@ -479,31 +493,12 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     const spans = clearIntervals(start,end,others,q.fast?.34:.17)
     for (const [from,to] of spans) {
       if ((to-from)*len<.065)continue
-      const edge = (left,right,low,high,color) => {
-        exposed.face(point(from,side,left*side,low),point(from,side,right*side,high),
-          point(to,side,right*side,high),point(to,side,left*side,low),color)
-      }
+      // Breakable guards are drawn separately from the baked deck.
       if(q.fast || q.tunnel) {
         band(from,to,side,-.36*side,-.22*side,.012,.012,0xefefdd)
-        if(q.tunnel) continue
-        if ((to-from)*len<.48) continue
-        // Concrete toe, steel rail, top return and small retroreflectors.
-        edge(.04,.13,-.82,.29,0xa29d94)
-        edge(.04,.07,.29,.59,0x897f74)
-        edge(.02,.13,.59,.78,0xabb2b9)
-        edge(.13,.04,.78,.89,0xc3c8c9)
-        edge(.04,.21,.89,.89,0xe4e0ce)
-        for(let d=Math.ceil((q.s+from*len)/4)*4-q.s;d<to*len;d+=4) {
-          exposed.prop(...point(d/len,side,side*.17,.49),.14,.91,.16,0x756f68,q.yaw)
-          if(Math.round(d+q.s)%16===0)
-            exposed.prop(...point(d/len,side,side*.025,.72),.04,.105,.23,side<0?0xff9949:0xe9f3ea,q.yaw)
-        }
         continue
       }
-      if(Math.max(walkA,walkB)<.2) {
-        if (q.bridge) edge(0,.14,-.83,1.04,0xb7b4ab)
-        continue
-      }
+      if(Math.max(walkA,walkB)<.2)continue
       for(let d=Math.ceil((q.s+from*len+.25)/28)*28-q.s;d<to*len-.25;d+=28){
         const t=d/len
         if(walk(t)<.66)continue
@@ -511,16 +506,6 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
         exposed.prop(...point(t,side,.39*side,.129),.35,.02,.46,0x665f58,q.yaw)
         for(let i=-2;i<=2;i++)
           exposed.prop(...point(t+i*.074/len,side,.39*side,.143),.27,.011,.035,0x312f30,q.yaw)
-      }
-      if (q.bridge) {
-        const rail=(t,y)=>point(t,side,side*(walk(t)-.08),y)
-        exposed.face(rail(from,.07),rail(to,.07),rail(to,.33),rail(from,.33),0xada595)
-        for (const y of [.53,1.09]) {
-          exposed.face(rail(from,y),rail(to,y),rail(to,y+.085),rail(from,y+.085),0x4b6061)
-        }
-        for(let d=Math.ceil((q.s+from*len)/1.95)*1.95-q.s;d<to*len;d+=1.95) {
-          exposed.prop(...rail(d/len,.65),.09,1.06,.12,0x556b6b,q.yaw)
-        }
       }
     }
   }
@@ -552,8 +537,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       const pts = cell.map(v => top(v[0], v[1]))
       for (let i = 1; i + 1 < pts.length; i++) {
         const [p, r, s] = [pts[0], pts[i + 1], pts[i]]
-        if (stone || !batch.slabs) batch.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, stone ? 0xe1d8c6 : 0xc9c1b5)
-        else batch.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, 0xc9c1b5, batch.slabs, 1, 1,
+        if (stone || !batch.slabs) support.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, stone ? 0xe1d8c6 : 0xc9c1b5)
+        else support.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, 0xc9c1b5, batch.slabs, 1, 1,
           [p[3], p[4], r[3], r[4], s[3], s[4]])
       }
       edges(cell, (u, v, label) => {
@@ -573,13 +558,13 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
             const road = kind === 'kerb' ? q : label.q
             const gutter = [surfaceY(road, u[0], u[1]), surfaceY(road, v[0], v[1])]
             const low = [Math.min(gutter[0], p[1]) - .17, Math.min(gutter[1], r[1]) - .17]
-            batch.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], 0xa39a8b)
+            support.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], 0xa39a8b)
             const ex = v[0] - u[0], ez = v[1] - u[1], n = Math.hypot(ex, ez) || 1
             const ox = ez / n * .16, oz = -ex / n * .16
             batch.face([u[0], gutter[0] + .006, u[1]], [v[0], gutter[1] + .006, v[1]],
               [v[0] + ox, gutter[1] + .006, v[1] + oz], [u[0] + ox, gutter[0] + .006, u[1] + oz], 0x48474a, decal)
           } else if (kind === 'walk' && facing) {
-            batch.face(p, r, [r[0], r[1] - .08, r[2]], [p[0], p[1] - .08, p[2]], 0xaaa18f)
+            support.face(p, r, [r[0], r[1] - .08, r[2]], [p[0], p[1] - .08, p[2]], 0xaaa18f)
           } else {
             skirt(p, r, 0xaaa18f)
           }

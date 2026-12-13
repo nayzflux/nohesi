@@ -2,6 +2,7 @@ import * as T from 'three'
 import { canopy } from './foliage.js'
 
 let foliage
+export const sharedCanopy = () => foliage ??= canopy()
 
 // One indexed mesh per surface material per tile. Small repeated props share
 // geometry and use instance colours rather than individual draw calls.
@@ -18,6 +19,40 @@ const paint = new T.MeshLambertMaterial({ flatShading:true })
 export const decal = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide, flatShading:true,
   polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-8 })
 const landMaterial=new T.MeshLambertMaterial({vertexColors:true})
+// Paint mapped gardens and squares from the original polygon rings. The
+// resolution of a colour boundary is independent of the height samples.
+function landCover(x,z,span,areas) {
+  if(typeof document==='undefined'||!areas?.some(([kind])=>kind!=='water'))return landMaterial
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=512
+  const ctx=canvas.getContext('2d')
+  ctx.scale(512/span,512/span)
+  ctx.translate(-x,-z)
+  for(const [kind,rings] of areas) {
+    if(kind==='water')continue
+    ctx.fillStyle=kind==='green'?'#829954':kind==='bellecour'?'#d89a69':'#cbbfa7'
+    ctx.beginPath()
+    for(const ring of rings){
+      ctx.moveTo(ring[0]/10,ring[1]/10)
+      for(let i=2;i<ring.length;i+=2)ctx.lineTo(ring[i]/10,ring[i+1]/10)
+      ctx.closePath()
+    }
+    ctx.fill('evenodd')
+  }
+  const mat=landMaterial.clone()
+  mat.map=new T.CanvasTexture(canvas)
+  mat.map.colorSpace=T.SRGBColorSpace
+  mat.userData.local=true
+  mat.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', '')
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec4 cover=texture2D(map,vMapUv);
+        diffuseColor.rgb=mix(diffuseColor.rgb,cover.rgb,cover.a);
+      `)
+  }
+  return mat
+}
 const shapes = {
   box:new T.BoxGeometry(), crown:new T.IcosahedronGeometry(.55,0),
   drum:new T.CylinderGeometry(.5,.5,1,12), spire:new T.ConeGeometry(.5,1,8),
@@ -29,14 +64,59 @@ const dummy = new T.Object3D()
 export function batch() {
   const buffers = new Map(), props = new Map()
   let landMesh
-  function relief(x,z,stride,n,heights,land,tint,openings,hidden) {
-    const geo=new T.BufferGeometry(),positions=[],colors=[],indices=[]
+  function relief(x,z,stride,n,heights,land,tint,openings,hidden,cuts,areas) {
+    const geo=new T.BufferGeometry(),positions=[],colors=[],indices=[],uv=[]
+    const material=landCover(x,z,n*stride,areas)
+    // Average the four adjacent slope classifications at each grid corner.
+    // Interpolate that field at cut vertices. Selecting just the cell to the
+    // south-east painted identical sawteeth down a straight embankment.
+    const lawn=new Float32Array((n+1)*(n+1))
+    for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+      const cell=land[j*n+i]
+      const weight=cell===0x98a26c?.68:cell===0x86975a?1:0
+      if(!weight)continue
+      const k=j*(n+1)+i
+      lawn[k]+=weight
+      lawn[k+1]+=weight
+      lawn[k+n+1]+=weight
+      lawn[k+n+2]+=weight
+    }
+    for(let j=0;j<=n;j++)for(let i=0;i<=n;i++)
+      lawn[j*(n+1)+i]/=(i===0||i===n?1:2)*(j===0||j===n?1:2)
+    const grass=color(0x86975a), paving=color(tint)
+    const vertex=(u,y,v)=>{
+      positions.push(x+u*stride,y,z+v*stride)
+      const i=Math.max(0,Math.min(n-1,Math.floor(u))),j=Math.max(0,Math.min(n-1,Math.floor(v)))
+      const a=u-i,b=v-j,k=j*(n+1)+i
+      const t=(1-b)*((1-a)*lawn[k]+a*lawn[k+1])+b*((1-a)*lawn[k+n+1]+a*lawn[k+n+2])
+      colors.push(paving.r+(grass.r-paving.r)*t,paving.g+(grass.g-paving.g)*t,paving.b+(grass.b-paving.b)*t)
+      if(material.map)uv.push(u/n,1-v/n)
+    }
     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
       const k=j*(n+1)+i
-      positions.push(x+i*stride,heights[k],z+j*stride)
-      const c=color(land[Math.min(j,n-1)*n+Math.min(i,n-1)]||tint)
-      colors.push(c.r,c.g,c.b)
-      if(i&&j&&!openings?.has(k-n-2)&&!hidden?.has(k-n-2))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+      vertex(i,heights[k],j)
+      if(i&&j&&!openings?.has(k-n-2)&&!hidden?.has(k-n-2)&&!cuts?.has(k-n-2))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+    }
+    // Share vertices and normals between the intact grid and its trimmed
+    // triangles. Separate flat-shaded batches made every cut look serrated.
+    const vertices=new Map()
+    for(const [k,tris] of cuts??[]) {
+      if(hidden?.has(k)||openings?.has(k))continue
+      for(const [a,y,b] of tris) {
+        const u=(a-x)/stride,v=(b-z)/stride
+        if(Number.isInteger(u)&&Number.isInteger(v)&&Math.abs(heights[v*(n+1)+u]-y)<.001){
+          indices.push(v*(n+1)+u)
+          continue
+        }
+        const id=Math.round((a-x)*1000)*262144+Math.round((b-z)*1000)
+        let index=vertices.get(id)
+        if(index===undefined){
+          index=positions.length/3
+          vertices.set(id,index)
+          vertex(u,y,v)
+        }
+        indices.push(index)
+      }
     }
     // Give each trimmed portal cell an independent floor without dragging
     // the connected hillside triangles down across the tunnel entrance.
@@ -47,8 +127,9 @@ export function batch() {
     geo.setIndex(indices)
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    if(uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     geo.computeVertexNormals()
-    landMesh=new T.Mesh(geo,landMaterial)
+    landMesh=new T.Mesh(geo,material)
     landMesh.receiveShadow=true
   }
   function face(a,b,c,d,tint,material=solid,u=1,v=1,uv,photoUV) {
@@ -90,7 +171,7 @@ export function batch() {
       group.add(m)
     }
     for (const [shape,items] of props) {
-      if (shape === 'foliage') foliage ??= canopy()
+      if (shape === 'foliage') sharedCanopy()
       const tree = shape === 'foliage'
       const geometry = tree ? foliage.geometry : shapes[shape]
       const material = tree ? foliage.material : paint
@@ -109,7 +190,7 @@ export function batch() {
     }
     return group
   }
-  return {face,prop,relief,finish}
+  return {face,prop,relief,finish,terrainMesh:true}
 }
 
 export function polygon(rings,emit) {

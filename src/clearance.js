@@ -95,11 +95,12 @@ export function obstructs(box, margin=.1, bottom=.08, top=4.1, roads) {
 // Carve the traversable space out of a face. Keep its UV and optional survey
 // coordinates barycentric on either side of the cut. In particular, never
 // discard an entire long bridge wall because its centroid lies over a lane.
-export function reserve(batch, { margin=.10, bottom=-.32, top=4.25, roads, props=true }={}) {
+export function reserve(batch, { margin=.10, bottom=-.32, top=4.25, roads, props=true, tunnelTop=top }={}) {
+  const roof=q=>q.tunnel?tunnelTop:top
   function face(a, b, c, d, tint, material, u=1, v=1, uv, photoUV) {
     const points = d ? [a,b,c,d] : [a,b,c]
-    const candidates = roads ?? roadCandidates(points, margin, bottom, top)
-    if (!candidates.length || !candidates.some(q => prism(points,q,margin,bottom,top))) {
+    const candidates = roads ?? roadCandidates(points, margin, bottom, Math.max(top,tunnelTop))
+    if (!candidates.length || !candidates.some(q => prism(points,q,margin,bottom,roof(q)))) {
       batch.face(a,b,c,d,tint,material,u,v,uv,photoUV)
       return
     }
@@ -111,7 +112,7 @@ export function reserve(batch, { margin=.10, bottom=-.32, top=4.25, roads, props
       const next = []
       for (const triangle of fragments) {
         const rest = []
-        if (prism(triangle,q,margin,bottom,top,rest)) next.push(...rest)
+        if (prism(triangle,q,margin,bottom,roof(q),rest)) next.push(...rest)
         else next.push(triangle)
       }
       if (!next.length) return

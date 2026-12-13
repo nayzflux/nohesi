@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite'
 import { liveTransit } from './scripts/tcl.mjs'
+import { streetVersion } from './scripts/street-version.mjs'
 
 // A classic script with relative assets also works when opening dist/index.html offline.
-export default defineConfig({
+export default defineConfig(({command,mode}) => ({
+  define: {
+    __STREET_VERSION__: JSON.stringify(command==='build' && mode!=='offline' ? streetVersion() : '')
+  },
   base: './',
   build: {
     modulePreload: false,
@@ -17,4 +21,4 @@ export default defineConfig({
       return html.replace('type="module" crossorigin', 'defer').replace('stylesheet" crossorigin', 'stylesheet"')
     }
   }]
-})
+}))

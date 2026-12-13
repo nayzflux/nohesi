@@ -1,4 +1,5 @@
 import { collide } from './collisions.js'
+import { hitFurniture } from './impacts.js'
 import { createCar, drive, step, clamp, smooth, trafficHalfWidth, playerHalfWidth } from './physics.js'
 import { groundAt, blockAt, sunk } from './ground.js'
 import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, trafficPose } from './road.js'
@@ -128,7 +129,7 @@ export function createGame(record, aids, start = 0, reverse = false) {
     car: Object.assign(createCar(), pose),
     location: locate(pose, start),
     score: newScore(record),
-    traffic: [],
+    traffic: [], broken: new Map(),
     cooldown: 0, impact: null, seed: 78213, planning: 0, elapsed: 0, distance: 0, aids,
     lastPass: null, streaming: false, refresh: 0, density: aids.density ?? 1, honks: [], flashTime: -9
   }
@@ -482,14 +483,14 @@ function obstacles(game, px, pz) {
   const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
   let vx = sin * car.speed + cos * car.lateral, vz = -cos * car.speed + sin * car.lateral
   let worst = 0, side = 1
-  function strike(nx, nz, arm, bounce) {
-    const closing = -(vx * nx + vz * nz)
+  function strike(nx, nz, arm, bounce, fraction = 1) {
+    const closing = -(vx * nx + vz * nz) * fraction
     if (closing <= 0) return
     vx += nx * closing * (1 + bounce)
     vz += nz * closing * (1 + bounce)
     const slide = vz * nx - vx * nz
-    vx += nz * slide * 0.1
-    vz -= nx * slide * 0.1
+    vx += nz * slide * 0.1 * fraction
+    vz -= nx * slide * 0.1 * fraction
     const across = nx * cos + nz * sin
     car.yawRate = clamp(car.yawRate - arm * across * closing * 0.13, -5, 5)
     if (closing > worst) {
@@ -501,6 +502,13 @@ function obstacles(game, px, pz) {
   // right at the kerb, and nothing at all between rails or in a tunnel.
   const here = groundAt(car.x, car.z, car.y)
   const lane = here.q && !here.walk ? here.q : null
+  if (!lane?.tunnel) {
+    const hit = hitFurniture(game, vx, vz, strike)
+    if (hit.worst > worst) {
+      worst = hit.worst
+      side = hit.side
+    }
+  }
   const girth = lane ? 0.5 : playerHalfWidth * 0.94
   if (!(lane && (lane.tunnel || lane.bridge || lane.fast))) for (const arm of [1.12, 0, -1.12]) {
     const wall = blockAt(car.x + sin * arm, car.z - cos * arm, car.y, girth)

@@ -1,5 +1,7 @@
 import { clamp, playerHalfWidth, playerHalfLength, trafficHalfWidth, trafficHalfLength } from './physics.js'
-import { axis, bounds, crossing, locate, road, wrap, trafficPose, segmentAt } from './road.js'
+import { axis, bounds, crossing, locate, road, wrap, trafficPose, segmentAt, nearbySegments } from './road.js'
+import { guardPanels } from './guards.js'
+import { transitNear } from './transit.js'
 
 // Work in the road's local frame: x across the lanes, z along the road.
 // Angular velocity is positive when the nose moves to the right.
@@ -83,8 +85,8 @@ function resolve(a, b, point, wall) {
 // Elsewhere the kerb is just a kerb, and the pavement can be driven on.
 const walled = q => q.fast || q.bridge || q.tunnel
 
-function barrier(b, s) {
-  if (!walled(segmentAt(s))) return null
+function tunnelWall(b, s) {
+  if (!segmentAt(s).tunnel) return null
   const corrected = bounds(s, b.x, extent(b, 1, 0))
   const nx = Math.sign(b.x - corrected)
   if (!nx) return null
@@ -101,6 +103,84 @@ function barrier(b, s) {
   const fixed = body(point.x, point.z, 0, Infinity, 1, 1, 0, 0, 0)
   const severity = resolve(b, fixed, point, true)
   return { point, severity, wall: true }
+}
+
+// Use the rail's own frame, even when the nearest road changes mid-impact.
+// Test both sides and both ends of each finite section at the car's level.
+function nearbyGuards({car,location},range=4) {
+  const c=Math.cos(location.yaw), s=Math.sin(location.yaw)
+  const result=[]
+  for(const q of nearbySegments(car.x,car.z,range+19))for(const panel of guardPanels(q)){
+    const {p,r,dx,dz,len,yaw}=panel
+    const t=clamp((car.x-p[0])*dx+(car.z-p[2])*dz,0,len)
+    if((p[0]+t*dx-car.x)**2+(p[2]+t*dz-car.z)**2>range*range)continue
+    const y=p[1]+(r[1]-p[1])*t/len
+    if(car.y+1.12<y || car.y+.05>y+(panel.fast?.89:panel.walk?1.18:1.04))continue
+    const x=(p[0]+r[0])/2-car.x,z=(p[2]+r[2])/2-car.z
+    const b=body(location.offset+x*c+z*s,x*s-z*c,yaw-location.yaw,Infinity,0,len/2,0,0,0)
+    b.panel=panel
+    result.push(b)
+  }
+  return result
+}
+
+function guardImpact(game,player,guards) {
+  let wall, point
+  for(const b of guards) {
+    if(game.broken?.has(b.panel.id))continue
+    const hit=overlap(player,b)
+    if(hit && (!point || hit.depth>point.depth)){wall=b;point=hit}
+  }
+  if(!wall)return null
+  const {right,forward}=wall
+  // A seam under the flank cannot turn a broadside contact into a
+  // corner hit. Project the centre onto the common tangent instead.
+  if(Math.abs(player.forward.x*right.x+player.forward.z*right.z)<.03 &&
+     Math.abs(point.nx*right.x+point.nz*right.z)>.99){
+    const shift=(point.x-player.x)*forward.x+(point.z-player.z)*forward.z
+    point.x-=shift*forward.x
+    point.z-=shift*forward.z
+  }
+  const closing=player.vx*point.nx+player.vz*point.nz
+  // Use total speed for breakage, including oblique and end-on blows.
+  // Only a shallow scrape lacks enough closing speed to tear the posts.
+  if(Math.hypot(player.vx,player.vz)<27 || closing<7) return {point,severity:resolve(player,wall,point,true),wall:true}
+
+  const {location}=game
+  const c=Math.cos(location.yaw),s=Math.sin(location.yaw)
+  const vx=player.vx*c+player.vz*s, vz=player.vx*s-player.vz*c
+  const along=clamp((player.x-wall.x)*forward.x+(player.z-wall.z)*forward.z,-wall.halfLength,wall.halfLength)
+  const centreX=wall.x+along*forward.x,centreZ=wall.z+along*forward.z
+  // Tear open a car-sized gap even at a seam between two tiles. Leave
+  // the opposite carriageway, parallel rails and upper decks intact.
+  // A diagonal impact sweeps the car along the rail. Project its footprint
+  // onto that line so the next post doesn't immediately trap the rear axle.
+  const normal=Math.abs(player.vx*right.x+player.vz*right.z)
+  const tangent=player.vx*forward.x+player.vz*forward.z
+  const reach=normal<1?0:clamp(tangent*2*extent(player,right.x,right.z)/normal,-10,10)
+  const damage=new Map(game.broken)
+  const candidates=Math.abs(reach)>1?nearbyGuards(game,Math.abs(reach)+4):guards
+  const alongRail=b=>(b.x-centreX)*forward.x+(b.z-centreZ)*forward.z
+  candidates.sort((a,b)=>Math.abs(alongRail(a))-Math.abs(alongRail(b)))
+  let left=-wall.halfLength-along,rightEnd=wall.halfLength-along
+  for(const b of candidates) {
+    const {id,key,p,r,yaw}=b.panel
+    if(damage.has(id))continue
+    const x=b.x-centreX,z=b.z-centreZ
+    const d=alongRail(b)
+    if(Math.abs(x*right.x+z*right.z)>.55 || Math.abs(d-reach/2)>2.35+Math.abs(reach)/2+b.halfLength ||
+       Math.abs(b.right.x*right.x+b.right.z*right.z)<.92 ||
+       d+b.halfLength<left-.3 || d-b.halfLength>rightEnd+.3)continue
+    left=Math.min(left,d-b.halfLength)
+    rightEnd=Math.max(rightEnd,d+b.halfLength)
+    damage.set(id,{id,key,kind:'guard',x:(p[0]+r[0])/2,z:(p[2]+r[2])/2,y:(p[1]+r[1])/2,
+      yaw,vx,vz,time:game.elapsed})
+  }
+  game.broken=damage
+  const loss=Math.hypot(player.vx,player.vz)*.26+closing*.2
+  player.vx=player.vx*.74-closing*.2*point.nx
+  player.vz=player.vz*.74-closing*.2*point.nz
+  return {point,severity:loss,wall:true}
 }
 
 // Project cars from both streets into one frame at a junction.
@@ -120,6 +200,29 @@ function trafficBody(t, origin) {
   const mass = [1370, 1820, 1540, 2360][t.type % 4]
   const b = body(x, z, t.angle + turn, mass, trafficHalfWidth, trafficHalfLength, vx, vz, t.spin)
   return Object.assign(b, { vehicle: t, initialX: x, initialZ: z, sin, cos })
+}
+
+// A train stays on its rails and a live bus keeps its reported course. They
+// impart relative-speed impulses but cannot be pushed off their trajectory.
+// Measure from the actual car even when it is far from the nearest street.
+function transitBodies(game) {
+  const { car, location } = game
+  const result = []
+  for (const p of transitNear(car, game.elapsed, 10)) {
+    const dx = p.x - car.x, dz = p.z - car.z
+    if (dx * dx + dz * dz > 100) continue
+    const along = clamp(dz * Math.cos(p.yaw) - dx * Math.sin(p.yaw), -p.halfLength, p.halfLength)
+    const height = p.y + along * Math.tan(p.pitch)
+    if (car.y + 1.1 < height + .14 || car.y + .11 > height + 3.1) continue
+    const x = location.offset + dx * Math.cos(location.yaw) + dz * Math.sin(location.yaw)
+    const z = dx * Math.sin(location.yaw) - dz * Math.cos(location.yaw)
+    const turn = p.yaw - location.yaw
+    const b = body(x, z, turn, Infinity, p.halfWidth, p.halfLength * Math.cos(p.pitch),
+      p.speed * Math.sin(turn), p.speed * Math.cos(turn), 0)
+    b.transit = p
+    result.push(b)
+  }
+  return result
 }
 
 function terminal(player, car, s, origin) {
@@ -143,6 +246,9 @@ export function collide(game) {
   const vz = car.speed * cos - car.lateral * sin
   const player = body(location.offset, 0, angle, 1450, playerHalfWidth, playerHalfLength, vx, vz, car.yawRate)
   const bodies = [player]
+  // Geometry-only sweeps have no clock and no moving vehicles.
+  const transit = game.elapsed === undefined ? [] : transitBodies(game)
+  const guards = nearbyGuards(game)
   const origin = road(location.s)
   for (const t of traffic) {
     const other = trafficBody(t, origin)
@@ -170,7 +276,13 @@ export function collide(game) {
         }
       }
       if (i !== 0) continue
-      const hit = barrier(a, wrap(location.s + a.z))
+      for (const b of transit) {
+        const point = overlap(a, b)
+        if (!point) continue
+        const severity = resolve(a, b, point, false)
+        if (!impact || severity > impact.severity) impact = { severity, point, wall: false, transit: b.transit }
+      }
+      const hit = tunnelWall(a, wrap(location.s + a.z)) ?? guardImpact(game,a,guards)
       if (i === 0 && hit && (!impact || hit.severity > impact.severity)) impact = hit
     }
   }
@@ -186,7 +298,11 @@ export function collide(game) {
     t.spin = clamp(b.spin, -5, 5)
   }
   if (!impact) return null
-  const contact = road(location.s + impact.point.z, impact.point.x)
+  const contact = impact.transit ? {
+    x: car.x + (impact.point.x - location.offset) * Math.cos(location.yaw) + impact.point.z * Math.sin(location.yaw),
+    z: car.z + (impact.point.x - location.offset) * Math.sin(location.yaw) - impact.point.z * Math.cos(location.yaw),
+    y: car.y, yaw: location.yaw, grade: 0, transit: impact.transit.kind
+  } : road(location.s + impact.point.z, impact.point.x)
   const side = Math.sign(impact.point.x - location.offset)
   car.speed = player.vz * cos + player.vx * sin
   car.lateral = player.vx * cos - player.vz * sin

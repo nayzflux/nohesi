@@ -1,5 +1,11 @@
 // Street furniture and sign models have their own file; run them with the same command.
 import './furniture.test.js'
+import './streets.test.js'
+import './impacts.test.js'
+import { drawGuards, guardPanels } from '../src/guards.js'
+import './transit.test.js'
+import './stations.test.js'
+import './architecture.test.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp, playerHalfWidth, playerHalfLength, trafficHalfLength } from '../src/physics.js'
@@ -241,6 +247,82 @@ test('A glancing impact with a barrier retains forward inertia', () => {
   assert.ok(impact.wall && impact.side === 1)
   assert.ok(game.car.lateral < 0 && game.car.speed > 26)
   assert.ok(Math.abs(game.location.offset + playerHalfWidth - width(500)) < 0.001)
+})
+
+function driveAtRail(offset, angle, speed, lateral=0) {
+  const game=createGame(0,aids)
+  game.traffic=[]
+  Object.assign(game.car,road(500,width(500)+offset),{speed,lateral})
+  game.car.yaw+=angle
+  game.location=locate(game.car,500)
+  return game
+}
+
+test('A highway rail holds from either side, also at a deep nose contact',()=>{
+  const front=driveAtRail(-.37,Math.PI/2,18)
+  assert.ok(collide(front)?.wall)
+  assert.equal(front.broken.size,0)
+  assert.ok(front.location.offset<=width(500)-playerHalfLength+.01)
+  const back=driveAtRail(.6,0,20,-7)
+  assert.ok(collide(back)?.wall)
+  assert.ok(back.location.offset>=width(500)+playerHalfWidth-.01)
+  const graze=driveAtRail(-.75,0,78,6)
+  assert.ok(collide(graze)?.wall)
+  assert.equal(graze.broken.size,0)
+  assert.ok(graze.car.speed>70)
+})
+
+test('A violent normal impact opens a visible gap at a panel joint, rewind closes it',()=>{
+  const game=driveAtRail(-1.6,Math.PI/2,36)
+  const history=flashback()
+  history.reset(game)
+  const rail=guardPanels(segmentAt(500)).find(p=>p.side>0)
+  function count(broken){
+    let n=0
+    drawGuards(rail.key,{prop(){},face(){n++}},broken)
+    return n
+  }
+  const whole=count(game.broken)
+  game.elapsed=.2
+  assert.ok(collide(game)?.wall)
+  assert.ok(game.broken.has(rail.id))
+  assert.ok(game.car.speed>0 && game.car.speed<30)
+  assert.ok(count(game.broken)<whole)
+  for(let d=-1.6;d<2;d+=.15){
+    const p=road(500,width(500)+d)
+    Object.assign(game.car,{x:p.x,z:p.z})
+    game.location=locate(game.car,500)
+    assert.equal(collide(game),null)
+  }
+  const restored=history.rewind(game,.15)
+  assert.equal(count(restored.broken),whole)
+  assert.ok(collide(restored)?.wall)
+})
+
+test('An oblique hit at highway speed tears a rail even with a modest lateral component',()=>{
+  const game=driveAtRail(-1.22,Math.PI/8,32)
+  assert.ok(collide(game)?.wall)
+  assert.ok(game.broken.size>0)
+  assert.ok(game.car.speed>20 && game.car.speed<32)
+  const slow=driveAtRail(-1.22,Math.PI/8,24)
+  assert.ok(collide(slow)?.wall)
+  assert.equal(slow.broken.size,0)
+})
+
+test('The rear axle clears the broken panels in a sustained diagonal collision',()=>{
+  const game=driveAtRail(-2,Math.PI/8,32)
+  game.streaming=false
+  for(let i=0;i<29;i++)advance(game,{gas:0,steer:0,brake:0,analog:true},1/60)
+  assert.ok(game.broken.size>0)
+  assert.ok(game.location.offset>width(game.location.s)+1.5)
+  assert.ok(game.car.speed>18)
+})
+
+test('A rail cannot block a different level',()=>{
+  const high=driveAtRail(-1.55,Math.PI/2,38)
+  high.car.y+=6
+  assert.equal(collide(high),null)
+  assert.equal(high.broken.size,0)
 })
 
 test('The indicator starts before lateral movement and goes off after merging', () => {

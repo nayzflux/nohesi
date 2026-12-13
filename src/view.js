@@ -15,7 +15,8 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
-import { ground } from './terrain.js'
+import { ground, landHeight } from './terrain.js'
+import { inBuilding } from './placement.js'
 
 function reflections() {
   const map = texture(512, 256, ctx => {
@@ -92,6 +93,7 @@ export function createView(canvas) {
   let sharp = true
   let renderCabin
   let heading
+  let arm = 1
   let fov
   let resolution = 1.5
   let push = 0
@@ -187,14 +189,32 @@ export function createView(canvas) {
       car.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
       car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
     )
-    const tilt = cockpit ? -0.122 : first ? -0.035 : far ? -0.213 : -0.158
+    // Trace the boom from the roof. Retract immediately against a wall at a
+    // hairpin, then ease out. A hillside above a bore isn't a camera blocker.
+    let reach = 1
+    if (!first && !orbit && !segmentAt(location.s).tunnel) {
+      const p = camera.position, roof = car.y + 1.52
+      const steps = Math.ceil(back / .43)
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps
+        const x = car.x + (p.x-car.x)*t, z = car.z + (p.z-car.z)*t
+        const y = roof + (p.y-roof)*t
+        if (inBuilding(x,z,y-.2,.38,.45) || landHeight(x,z)>y-.32) {
+          reach = Math.max(.09,(i-1)/steps)
+          break
+        }
+      }
+      arm = Math.min(reach,smooth(arm,reach,5,dt))
+      p.set(car.x+(p.x-car.x)*arm, roof+(p.y-roof)*arm, car.z+(p.z-car.z)*arm)
+    } else arm = 1
+    const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm)
     camera.rotation.set(tilt + pitch * Math.cos(look.yaw) - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
     const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
     const targetFov = baseFov + push * 1.8 + (rewinding ? 8 : 0)
     fov = smooth(fov ?? targetFov, targetFov, 5, dt)
-    camera.fov = fov
+    camera.fov = fov + 16*(1-arm)
     if (orbit) {
       const {range,angle,tilt}=orbit
       const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-126,15,4],[97,-1095,16]]
@@ -207,7 +227,9 @@ export function createView(canvas) {
       camera.fov=55
     }
     camera.updateProjectionMatrix()
-    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit)
+    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit, game.broken)
+    render.ready = !daylight.waiting
+    if (!render.ready) return true
     rain(game, daylight, orbit)
     updateGuide(orbit ? null : extra.route, game.elapsed)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
@@ -279,6 +301,7 @@ export function createView(canvas) {
     resize()
   }
   function reset() {
+    arm = 1
     heading = undefined
     fov = undefined
     push = sway = lean = 0

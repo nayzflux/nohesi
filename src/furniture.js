@@ -1,55 +1,113 @@
 import { shopLocations, storefront } from './storefronts.js'
+import { treeProfile } from './tree.js'
 import * as T from 'three'
 import { road, roadTiles, width, nearest } from './road.js'
-import { placement, inBuilding } from './placement.js'
+import { fixtures, inBuilding } from './placement.js'
 import { reserve, volume, obstructs } from './clearance.js'
 import { texture } from './graphics.js'
 import { signage, lightSigns } from './signs.js'
-import { kit, signPost, townSign, streetPlate, trafficLight, streetLamp, gantry, stopPost, shelter, metroTotem,
+import { kit, signPost, townSign, streetPlate, trafficLight, streetLamp, gantry, stopPost, shelter, tramStation, tramTotem, metroTotem,
   bench, bin, bollard, fountain, bikeRack } from './fixtures.js'
 
-// The glass sits between the opaque backing and the mullions. Reuse the
-// display texture across shops, with a different slice per frontage.
+// One material for all shops. Each 256 px row is a different trade.
 function shopWindow() {
-  const map = texture(768, 256, ctx => {
-    const interior = ctx.createLinearGradient(0, 0, 0, 256)
-    interior.addColorStop(0, '#1b2935')
-    interior.addColorStop(0.26, '#84694b')
-    interior.addColorStop(1, '#18232c')
-    ctx.fillStyle = interior
-    ctx.fillRect(0, 0, 768, 256)
-    for (let i = 0; i < 6; i++) {
-      const centre = 64 + i * 128
-      const light = ctx.createRadialGradient(centre, 39, 3, centre, 60, 113)
-      light.addColorStop(0, '#ffeabcaa')
-      light.addColorStop(1, '#ffb35700')
-      ctx.fillStyle = light
-      ctx.fillRect(centre - 116, 0, 232, 182)
-      ctx.fillStyle = '#fff4d2'
-      ctx.fillRect(centre - 21, 21, 42, 4)
+  const map = texture(768, 8 * 256, ctx => {
+    const rect = (ink, x, y, w, h) => {
+      ctx.fillStyle = ink
+      ctx.fillRect(x, y, w, h)
     }
-    const goods = ['#694138', '#bd986a', '#a76240', '#394044', '#6a6b55']
-    for (let shelf = 1; shelf <= 3; shelf++) {
-      const y = 62 + shelf * 48
-      for (let x = 7; x < 756; x += 16) {
-        const height = 11 + (x * shelf * 7) % 29
-        ctx.fillStyle = goods[(x + shelf) % goods.length]
-        ctx.fillRect(x, y - height, 13, height)
-        ctx.fillStyle = '#fff3d765'
-        ctx.fillRect(x, y - height, 12, 3)
+    const oval = (ink, x, y, w, h, angle=0) => {
+      ctx.fillStyle = ink
+      ctx.beginPath()
+      ctx.ellipse(x,y,w,h,angle,0,Math.PI*2)
+      ctx.fill()
+    }
+    for (let row=0; row<8; row++) {
+      ctx.save()
+      ctx.translate(0,row*256)
+      const interior = ctx.createLinearGradient(0, 0, 0, 256)
+      interior.addColorStop(0, '#1b2935')
+      interior.addColorStop(0.26, ['#84694b','#9c643d','#aa7851','#bbe2dc','#a29085','#776c3e','#87a8b8','#958d7e'][row])
+      interior.addColorStop(1, '#18232c')
+      ctx.fillStyle = interior
+      ctx.fillRect(0, 0, 768, 256)
+      for (let i = 0; i < 6; i++) {
+        const centre = 64 + i * 128
+        const light = ctx.createRadialGradient(centre, 39, 3, centre, 60, 113)
+        light.addColorStop(0, '#ffeabcaa')
+        light.addColorStop(1, '#ffb35700')
+        ctx.fillStyle = light
+        ctx.fillRect(centre - 116, 0, 232, 182)
+        ctx.fillStyle = '#fff4d2'
+        ctx.fillRect(centre - 21, 21, 42, 4)
       }
-      ctx.fillStyle = '#271e1e'
-      ctx.fillRect(0, y, 768, 6)
+      const goods = row===3 ? ['#d3e2dd','#75b4b1','#e8f4eb','#96bbce','#87bda9'] :
+        ['#694138','#bd986a','#a76240','#394044','#6a6b55']
+      if(row===0||row===2||row===3||row===5)for (let shelf = 1; shelf <= 3; shelf++) {
+        const y = 62 + shelf * 48
+        for (let x = 7; x < 756; x += 16) {
+          const height = 11 + (x * shelf * 7) % 29
+          if(row===2){
+            if(x%32===7)oval('#e4aa59',x+11,y-13,17,7,-.52)
+            else oval('#ffde9e',x+8,y-7,8,6)
+          }else if(row===5){
+            rect('#714630',x,y-13,16,13)
+            for(let j=0;j<4;j++)oval(['#7a9c46','#bc492b','#b66932','#6c9352'][Math.floor(x/96+shelf)%4],
+              x+3+j*3,y-14-(x+j*shelf)%9,5,6)
+          }else{
+            rect(goods[(x+shelf)%goods.length],x,y-height,13,height)
+            rect('#fff3d765',x,y-height,12,3)
+            if(row===3)rect('#37a78a',x,y-height+6,13,4)
+          }
+        }
+        ctx.fillStyle = '#271e1e'
+        ctx.fillRect(0, y, 768, 6)
+      }
+      for(let i=0;i<6;i++){
+        const x=64+i*128
+        if(row===1){
+          // Pendant lights and the bentwood chairs of a bouchon.
+          rect('#31261e',x-1,0,2,63)
+          oval('#ffda89',x,65,21,10)
+          rect('#55372b',x-47,154,94,10)
+          rect('#271613',x-4,164,8,87)
+          for(const s of [-1,1]){
+            rect('#34231d',x+54*s-3,131,6,121)
+            rect('#34231d',x+38*s-17,184,34,8)
+            oval('#ffe6ae',x+s*18,148,5,7)
+          }
+        }else if(row===4){
+          // Dress forms on plinths.
+          rect('#aa9989',x-35,219,70,10)
+          rect('#cfad91',x-4,62,8,157)
+          oval('#dec4ad',x,65,12,17)
+          const ink=['#696077','#bd6e47','#eee3cd','#a79265','#374556','#923d37'][i]
+          oval(ink,x,108,25,26)
+          rect(ink,x-19,110,38,53)
+          for(const s of [-1,1]) oval(ink,x+24*s,115,8,29,.27*s)
+        }else if(row===6){
+          rect('#d0d5c1',x-47,72,94,103)
+          rect('#467697',x-43,76,86,54)
+          for(let j=0;j<3;j++)rect('#52667b',x-39,138+j*10,74,4)
+        }else if(row===7){
+          oval('#c9a276',x,100,44,59)
+          oval('#75909a',x,100,40,55)
+          rect('#372b29',x-39,146,78,57)
+          rect('#a09a97',x-5,203,10,39)
+          oval('#777679',x,242,30,4)
+        }
+      }
+      ctx.fillStyle = '#1526358a'
+      ctx.fillRect(0, 36, 768, 220)
+      ctx.fillStyle = '#bcd6e632'
+      ctx.beginPath()
+      ctx.moveTo(0, 0)
+      ctx.lineTo(768, 0)
+      ctx.lineTo(768, 66)
+      ctx.lineTo(0, 146)
+      ctx.fill()
+      ctx.restore()
     }
-    ctx.fillStyle = '#1526358a'
-    ctx.fillRect(0, 36, 768, 220)
-    ctx.fillStyle = '#bcd6e632'
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(768, 0)
-    ctx.lineTo(768, 66)
-    ctx.lineTo(0, 146)
-    ctx.fill()
   })
   map.wrapS = T.RepeatWrapping
   return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffe6ce })
@@ -72,8 +130,10 @@ function windowPane(shop, face) {
   }
   const start = Math.abs(x + z) % 1
   const end = start + half / 3
+  const bottom = (7 - (shop.trade?.row ?? 0) + .018) / 8
+  const top = bottom + .964 / 8
   face(corner(-1, 0.29), corner(1, 0.29), corner(1, 2.26), corner(-1, 2.26),
-    0xffffff, display, 1, 1, [start, 0, end, 0, end, 1, start, 1])
+    0xffffff, display, 1, 1, [start, bottom, end, bottom, end, top, start, top])
 }
 
 // Text boards (shop fascias, street plates, stop names, gantries) share one
@@ -338,10 +398,12 @@ function fixture(out, kind, anchor, extra, seed, street, room, apart = 0, ways) 
   else if (kind === 'drinking_water') fountain(facing)
   else if (kind === 'bicycle_parking') bikeRack(facing, seed, (u, w) => room(...facing.at(u, 0, w)))
   else if (kind === 'subway_entrance') metroTotem(facing, extra)
-  else if (kind === 'bus_stop' || kind === 'tram_stop') {
-    const mode = kind === 'tram_stop' ? 'tram' : 'bus'
-    if (anchor.compact) stopPost(facing, mode, extra)
-    else shelter(facing, mode, extra, seed)
+  else if (kind === 'tram_stop') {
+    if (anchor.platform) tramStation(facing, extra, anchor.platform)
+    else tramTotem(facing, extra)
+  } else if (kind === 'bus_stop') {
+    if (anchor.compact) stopPost(facing, 'bus', extra)
+    else shelter(facing, 'bus', extra, seed)
   } else if (kind === 'traffic_signals') {
     trafficLight(k, side, !!street && (street.major || street.lanes >= 3), seed % 3 === 0, ways)
     return true
@@ -381,10 +443,8 @@ function wallPlates(tile, board, shops) {
   }
 }
 
-export function furniture(tile,batch) {
+export function furniture(tile,batch,broken) {
   const {prop,face}=reserve(batch,{margin:.055,bottom:-.13,top:3.7})
-  const {place,claimed}=placement(tile)
-  tile.claimed=claimed
   const writer=signwriter(prop,face)
   const out={prop,face,board:writer.board,
     lamp:(x,y,z)=>(batch.lamps??=[]).push(x,y,z),
@@ -405,29 +465,44 @@ export function furniture(tile,batch) {
       }
     }
   }
-  for(const point of tile.points) {
-    const [kind,X,Z,extra,d]=point
-    if (kind === 'shop' || kind === 'crossing') continue
-    const anchor=place(point)
-    if(!anchor)continue
+  for(const anchor of fixtures(tile)) {
+    const damage=broken?.get(anchor.id)
+    if(damage){
+      if(damage.tree){
+        const {thick}=damage.tree
+        prop(anchor.x,anchor.y+.06,anchor.z,thick,.24,thick,0x645343,0,'drum')
+        prop(anchor.x,anchor.y+.182,anchor.z,thick*.85,.014,thick*.85,0xd3a66e,0,'drum')
+      }
+      continue
+    }
+    const [kind,X,Z,extra,d]=anchor.point
     const {x,z,y,yaw}=anchor
     if(kind==='tree'||kind==='wood'){
-      const add=(o,h,l,w,v,depth,c,shape='box')=>prop(x+Math.cos(yaw)*o+Math.sin(yaw)*l,y+h,z+Math.sin(yaw)*o-Math.cos(yaw)*l,w,v,depth,c,yaw,shape)
-      const h=Math.max(2.4,Number(extra)||6+(Math.abs(X)%50)/10)
-      const diameter=Math.min(h*.78,Math.max(d||h*.56,2))
-      const seed=Math.abs(X+Z)
-      const tint = [0x94a84e, 0x668747, 0x83984e, 0xa2af57, 0x608555][seed % 5]
-      const angle = seed * 2.4
+      // Height and spread come from the survey. Use their ratio to keep
+      // narrow avenue trees upright and broad, pruned crowns much flatter.
+      const {seed,h,diameter,tint,thick}=treeProfile(anchor.point)
+      const broad = diameter / h > .66
+      const slender = diameter / h < .4
+      const angle = (seed % 997) * .0063
       const bark = 0x645343
-      add(0, h * 0.27 - 0.35, 0, 0.14 + h * 0.023, h * 0.55 + 0.85, 0.15 + h * 0.024, bark, 'drum')
-      batch.prop(x, y + h * 0.73, z, diameter, h * 0.63, diameter, tint, angle, 'foliage')
+      const base = kind === 'wood' ? .23 : Math.min(.54, Math.max(2.55 / h, .31 + (seed % 13) / 110))
+      const tall = h * (1 - base)
+      const fork = h * base - Math.min(.55, h*.1)
+      const trunk = h * base + tall * .39
+      prop(x, y + (trunk - .62) / 2, z, thick, trunk + .62, thick, bark, angle, 'taper')
+      const centre = diameter * (slender ? .88 : broad ? .73 : .8)
+      batch.prop(x, y + h - tall*.41, z, centre, tall*.88, centre*.98, tint, angle, 'foliage')
       for (const side of [-1, 1]) {
-        const dx = Math.cos(angle) * diameter * side
-        const dz = Math.sin(angle) * diameter * side
-        prop(x + dx * 0.11, y + h * 0.47, z + dz * 0.11, 0.12 + h * 0.008,
-          h * 0.29, 0.16, bark, angle, 'drum', 0, -side * 0.54)
-        batch.prop(x + dx * 0.25, y + h * (side > 0 ? 0.59 : 0.68), z + dz * 0.25,
-          diameter * 0.73, h * 0.45, diameter * 0.75, tint, angle + side, 'foliage')
+        const yaw = angle + (side < 0 ? 2.25 + (seed % 19) * .047 : 0)
+        const span = diameter * (slender ? .18 : .234)
+        const dx = Math.cos(yaw) * span, dz = Math.sin(yaw) * span
+        const tip = h * base + tall * (.28 + (seed % 7) * .015 + (side > 0 ? .12 : 0))
+        const rise = tip - fork
+        prop(x + dx/2, y + fork + rise/2, z + dz/2, thick*.61, Math.hypot(span,rise),
+          thick*.61, bark, yaw, 'taper', 0, -Math.atan2(span,rise))
+        const spread = diameter * (side > 0 ? .57 : .64)
+        batch.prop(x + dx, y + tip, z + dz, spread, tall * (broad ? .6 : .68),
+          spread * 1.09, tint, yaw + side, 'foliage')
       }
       continue
     }
@@ -439,17 +514,6 @@ export function furniture(tile,batch) {
     // A parked bicycle is longer than its rack: keep both wheels out of walls and traffic.
     const room=(px,py,pz)=>!inBuilding(px,pz,py,.3,1.1)&&!obstructs(volume(px,py+.5,pz,.7,1,.7,yaw),.12,-.3,3)
     if(fixture(out,kind,anchor,extra,Math.abs(X*7+Z*13),street,room,apart,ways))(batch.signalKeys??=[]).push(X+','+Z)
-  }
-  // A blue square announces the crossings that no signal or priority sign
-  // already protects, on streets with more than one lane.
-  const controls=tile.points.filter(([kind])=>kind==='traffic_signals'||kind==='stop'||kind==='give_way')
-  for(const [kind,X,Z] of tile.points) {
-    if(kind!=='crossing'||(X+Z)%2)continue
-    if(controls.some(([,A,B])=>(A-X)**2+(B-Z)**2<240**2))continue
-    const q=nearest(X/10,Z/10,-1,9,-1,undefined,q=>!q.tunnel)?.segment
-    if(!q||q.fast||q.private||q.lanes<2)continue
-    const anchor=place(['sign',X,Z,'C20a'])
-    if(anchor)signPost(kit(out,anchor.x,anchor.y,anchor.z,anchor.yaw),[{face:'c20a'}])
   }
   const shops=shopLocations(tile)
   wallPlates(tile,writer.board,shops)
@@ -499,8 +563,11 @@ export function showcase(batch, name = 'signs') {
     },
     transit: () => {
       x = 2
-      stand('bus_stop', 4.6, 'Bellecour', { facing: true, seed: 0 })
-      stand('tram_stop', 3.6, 'Perrache', { facing: true, seed: 1 })
+      stand('bus_stop', 12, 'Bellecour', { facing: true, seed: 0 })
+      tramStation(kit(out, x, .34, 0, -Math.PI / 2), 'Quai Claude Bernard',
+        { width: 2.7, length: 17, ramp: 4.25, tips: [-.34, -.34] })
+      x += 9.5
+      stand('tram_stop', 1.6, 'Perrache', { facing: true, compact: true })
       stand('bus_stop', 1.6, 'Cordeliers', { facing: true, compact: true })
       stand('subway_entrance', 1, 'Hôtel de Ville', { facing: true })
     },

@@ -36,7 +36,7 @@ for (const [, list] of roadTiles) {
 }
 // Every point of a carriageway belongs to exactly one street of its level.
 let points = 0, doubled = 0, empty = 0
-const lost = []
+const lost = [], exceptions = []
 n = 0
 for (const [, list] of roadTiles) {
   if (n++ % every) continue
@@ -51,6 +51,15 @@ for (const [, list] of roadTiles) {
         const x = c[0] + (v[0] * .61 + w[0] * .39 - c[0]) * .93, z = c[1] + (v[1] * .61 + w[1] * .39 - c[1]) * .93
         const y = sample(q, x, z).y
         const owners = pieces.filter(piece => contains(piece.p, x, z, -1e-4) && Math.abs(sample(piece.q, x, z).y - y) < 1.7)
+        // Keep the original raw profile test and resolve its exceptions on
+        // the shared surface. The interior test shrinks each polygon by a
+        // tenth of a millimetre, so adjacent facets can both miss a sample.
+        if (owners.length !== 1) {
+          const height=surfaceY(q,x,z)
+          const rendered=pieces.filter(p=>contains(p.p,x,z) && Math.abs(surfaceY(p.q,x,z)-height)<.03)
+          exceptions.push({x,z,axis:q.s,raw:owners.length,surface:rendered.length,
+            ids:rendered.map(p=>p.q.s).join(' ')})
+        }
         points++
         if (owners.length > 1) doubled++
         if (!owners.length) {
@@ -63,6 +72,7 @@ for (const [, list] of roadTiles) {
 }
 console.log({ points, doubled, empty })
 if (lost.length) console.table(lost)
+if(exceptions.length)console.table(exceptions.slice(0,20))
 worst.sort((a, b) => b.gap - a.gap)
 // Beyond a metre the two streets are on different levels and the renderer
 // builds a wall between them: a slip road leaving for a trémie, for instance.

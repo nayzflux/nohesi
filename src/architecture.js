@@ -1,3 +1,4 @@
+import { ShapeUtils, Vector2 } from 'three'
 import { registerFronts } from './storefronts.js'
 import { buildings as cityModels } from './placement.js'
 import monuments from './map/monuments.js'
@@ -5,8 +6,7 @@ import { unpack, tileId } from './lyon.js'
 import { ground, landHeight, walkHeight } from './terrain.js'
 import { reserve } from './clearance.js'
 import { polygon } from './map-mesh.js'
-import { nearest } from './road.js'
-import { wallLayout, clad, trim, probe, surveyable, footprintKey, ledger, dress, frontage } from './facades.js'
+import { wallLayout, clad, trim, probe, surveyable, footprintKey, ledger, dress, frontage, partyWall } from './facades.js'
 import { surveyOf } from './survey.js'
 
 const stone=[0xfff6e8,0xebb589,0xffddb4,0xecc697,0xf2c8a9,0xffe6c6,0xe6d7c3]
@@ -61,11 +61,115 @@ function namedBuilding(x,z) {
   return ''
 }
 
+// Project a candidate seam onto a horizontal or vertical plane. At a missing face a ray
+// through its centre meets the opposite skin of the building. A courtyard
+// has no floor underneath and a through-opening has no opposing wall.
+function oppositeSkin(points, indices, tri, axis) {
+  const u=(axis+1)%3, v=(axis+2)%3
+  const centre=k=>(tri[0][k]+tri[1][k]+tri[2][k])/3
+  const x=centre(u), y=centre(v), depth=centre(axis)
+  const hits=[]
+  let front=false, back=false
+  for(let i=0;i<indices.length;i+=3) {
+    const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+    const bx=b[u]-a[u], by=b[v]-a[v], cx=c[u]-a[u], cy=c[v]-a[v]
+    const det=bx*cy-by*cx
+    if(Math.abs(det)<1e-8)continue
+    const s=((x-a[u])*cy-(y-a[v])*cx)/det
+    const t=((y-a[v])*bx-(x-a[u])*by)/det
+    if(s< -1e-8||t< -1e-8||s+t>1+1e-8)continue
+    const delta=a[axis]+s*(b[axis]-a[axis])+t*(c[axis]-a[axis])-depth
+    if(Math.abs(delta)<.01)return false // already covered by a coplanar face
+    // At a shared diagonal the ray hits both triangles of the same surface.
+    if(hits.some(d=>Math.abs(delta-d)<1e-6))continue
+    hits.push(delta)
+    if(delta>0)front=!front
+    else back=!back
+  }
+  return axis===1 ? back && !front : back!==front
+}
+
+// Imported CityGML solids sometimes omit triangles along roof ridges or
+// gables. Only stitch simple, locally planar boundary loops of this solid.
+// Never touch the survey's vertex order, wall IDs or the road cuts made later.
+export function missingFaces(points,indices,base) {
+  const vertices=new Map(), edges=new Map()
+  const ids=points.map(([x,y,z],i)=>{
+    // The source is quantised to decimetres and may repeat the same vertex.
+    const key=(Math.round(x*10)*131072+Math.round(z*10))*8192+Math.round(y*10)
+    if(!vertices.has(key))vertices.set(key,i)
+    return vertices.get(key)
+  })
+  for(let i=0;i<indices.length;i+=3) {
+    const a=ids[indices[i]],b=ids[indices[i+1]],c=ids[indices[i+2]]
+    if(a===b||b===c||a===c)continue
+    count(a,b);count(b,c);count(c,a)
+  }
+  function count(a,b) {
+    const key=Math.min(a,b)*65536+Math.max(a,b)
+    edges.set(key,(edges.get(key)??0)+1)
+  }
+  const boundary=new Map(), patches=[]
+  function link(a,b) {
+    if(!boundary.has(a))boundary.set(a,[])
+    boundary.get(a).push(b)
+  }
+  for(const [key,n] of edges)if(n===1) {
+    const a=Math.floor(key/65536), b=key%65536
+    link(a,b);link(b,a)
+  }
+  for(const start of boundary.keys()) {
+    const ring=[]
+    let prev=-1, at=start
+    do {
+      const neighbours=boundary.get(at)
+      if(neighbours?.length!==2)break
+      boundary.delete(at)
+      ring.push(points[at])
+      const next=neighbours[0]===prev ? neighbours[1] : neighbours[0]
+      prev=at
+      at=next
+    } while(at!==start)
+    if(at!==start||ring.length<3||ring.length>12||ring.every(p=>p[1]===base))continue
+    const normal=[0,0,0]
+    for(let i=0;i<ring.length;i++) {
+      const a=ring[i], b=ring[(i+1)%ring.length]
+      for(let j=0;j<3;j++) {
+        const u=(j+1)%3,v=(j+2)%3
+        normal[j]+=(a[u]-b[u])*(a[v]+b[v])
+      }
+    }
+    const area2=Math.hypot(...normal)
+    if(area2<.001||ring.some(p=>Math.abs(normal.reduce((s,n,j)=>s+n*(p[j]-ring[0][j]),0))>.12*area2))continue
+    const mag=normal.map(Math.abs)
+    const wall=mag[1]<Math.hypot(mag[0],mag[2])*.38
+    const axis=wall ? (mag[0]>mag[2]?0:2) : 1
+    const contour=ring.map(p=>new Vector2(p[(axis+1)%3],p[(axis+2)%3]))
+    const triangles=ShapeUtils.triangulateShape(contour,[]).map(t=>t.map(i=>ring[i]))
+    if(triangles.length!==ring.length-2||!triangles.every(tri=>oppositeSkin(points,indices,tri,axis)))continue
+    for(const triangle of triangles)patches.push(...triangle)
+  }
+  return patches
+}
+
+// Surveyed floor slabs are level, the rendered pavement can slope or have
+// been cut down. Extend only the wall's actual lower edges into the terrain.
+function foundation(batch,a,b,tint) {
+  const steps=Math.ceil(Math.hypot(b[0]-a[0],b[2]-a[2])/2)
+  let low=a[1]
+  for(let i=0;i<=steps;i++) {
+    const t=i/steps
+    const y=landHeight(a[0]+(b[0]-a[0])*t,a[2]+(b[2]-a[2])*t)
+    if(y<low)low=y
+  }
+  if(low<a[1])batch.face(a,b,[b[0],low-.35,b[2]],[a[0],low-.35,a[2]],tint)
+}
+
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
   if (!far) {
     tile.fronts = []
-    batch = reserve(batch,{margin:.18,bottom:-.38,top:4.15})
+    batch = reserve(batch,{margin:.28,bottom:-.38,top:4.15,tunnelTop:6.05})
   }
   // Facades read from the survey of the real buildings, where there is one.
   const survey = far ? null : surveyOf(tile)
@@ -135,14 +239,25 @@ export function architecture(tile,batch,materials,far=false) {
         }
       })
       for (const wall of groups) {
-        if (wall.triangles) registerFronts(tile.fronts, wall)
+        wall.party=surveyable(wall) && partyWall(wall,base)
+        // A mansard can belong to a façade group for texturing without
+        // providing a single vertical triangle for a physical cornice.
+        if (!wall.triangles || wall.party) continue
+        registerFronts(tile.fronts, wall)
         trim(batch, wall, seed, modern, finish.material, wall.record)
       }
     }
     const facade = finish.tint
     const roof=surveyed?.roof ?? (modern?0x8795a1:tiles[seed%tiles.length])
-    for(let i=0;i<indices.length;i+=3) {
-      const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+    // Keep repaired walls separate so they can be clad and clipped normally
+    // without shifting any index in the original facade survey.
+    const patches=bridge||special ? [] : missingFaces(points,indices,base)
+    const extra=layout && patches.length ? wallLayout(patches,patches.map((_,i)=>i)) : null
+    for(let i=0;i<indices.length+patches.length;i+=3) {
+      const k=i-indices.length
+      const a=k<0?points[indices[i]]:patches[k]
+      const b=k<0?points[indices[i+1]]:patches[k+1]
+      const c=k<0?points[indices[i+2]]:patches[k+2]
       const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2]
       const acx=c[0]-a[0],acy=c[1]-a[1],acz=c[2]-a[2]
       const nx=aby*acz-abz*acy,ny=abz*acx-abx*acz,nz=abx*acy-aby*acx
@@ -159,7 +274,15 @@ export function architecture(tile,batch,materials,far=false) {
         if(special==='pencil'&&a[1]>295) color=0x9ba6ac
         batch.face(a,b,c,null,color)
       } else {
-        const group=layout.faces[i/3]
+        const group=k<0?layout.faces[i/3]:extra.faces[k/3]
+        const tint=group.record?.tint ?? facade
+        if(a[1]===base && b[1]===base)foundation(batch,a,b,tint)
+        if(b[1]===base && c[1]===base)foundation(batch,b,c,tint)
+        if(c[1]===base && a[1]===base)foundation(batch,c,a,tint)
+        if(group.party || k>=0 && (!group.triangles || group.triangles.length<2 || partyWall(group,base))) {
+          batch.face(a,b,c,null,tint)
+          continue
+        }
         if (group.record) {
           dress(batch, sheet, [a, b, c], group, group.record, group.street,
             group.record.ground >= 2 && frontage(group))
@@ -217,9 +340,11 @@ export function architecture(tile,batch,materials,far=false) {
         batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
           [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
       }
-      if (!far && len >= 2.6 && !clearance) {
-        if (ring === outline) registerFronts(tile.fronts, wall)
-        trim(batch, wall, seed, style, finish.material, record)
+      if (!far && len >= 2.35 && !clearance) {
+        if (ring === outline) {
+          registerFronts(tile.fronts, wall)
+          trim(batch, wall, seed, style, finish.material, record)
+        }
       }
       if(cap){
         batch.face(A,B,[(ring[0]+ring[4])/20,top,(ring[1]+ring[5])/20],null,roof)

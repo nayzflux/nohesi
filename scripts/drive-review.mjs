@@ -5,7 +5,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
-const [output = '.tests/drive', start = '0', plan = '0-4:1,0,0', shots = '1,2,3,4'] = process.argv.slice(2)
+// Optional final argument on a road: lateral offset (m), yaw delta (deg), speed (km/h).
+const [output = '.tests/drive', start = '0', plan = '0-4:1,0,0', shots = '1,2,3,4', initial] = process.argv.slice(2)
 await mkdir(output, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
 await server.listen()
@@ -19,16 +20,23 @@ try {
     body: '<canvas></canvas><canvas id="map" width="380" height="380"></canvas><canvas id="tach"></canvas><canvas id="telemetry"></canvas><canvas id="overview"></canvas><link rel="icon" href="data:,">'
   }))
   await page.goto(server.resolvedUrls.local[0] + 'review.html')
-  const frames = await page.evaluate(async ({ start, plan, shots }) => {
+  const frames = await page.evaluate(async ({ start, plan, shots, initial }) => {
     const { createView } = await import('/src/view.js')
     const { photosReady } = await import('/src/facades.js')
     const { createGame, advance } = await import('/src/game.js')
-    const { nearest } = await import('/src/road.js')
+    const { nearest, road, locate } = await import('/src/road.js')
     const view = createView(document.querySelector('canvas'))
     const where = start.split(',').map(Number)
     const s = where.length === 2 ? nearest(where[0], where[1], -1, 400).s : where[0]
     const game = createGame(0, { abs: true, tc: true, density: 0 }, s)
     game.traffic = []
+    if(initial){
+      const [offset,angle,speed]=initial.split(',').map(Number)
+      if(![offset,angle,speed].every(Number.isFinite))throw Error('Use offset,angle,speed')
+      Object.assign(game.car,road(s,offset),{speed:speed/3.6})
+      game.car.yaw+=angle*Math.PI/180
+      game.location=locate(game.car,s)
+    }
     const steps = plan.split(' ').map(part => {
       const [span, values] = part.split(':')
       const [from, to] = span.split('-').map(Number)
@@ -53,10 +61,10 @@ try {
       const { car } = game
       result.push({ time: shot, png: document.querySelector('canvas').toDataURL('image/png').split(',')[1],
         state: { speed: +(car.speed * 3.6).toFixed(0), y: +car.y.toFixed(2), air: car.air, bank: +(car.bank ?? 0).toFixed(3),
-          offset: +game.location.offset.toFixed(1), impact: game.impact && +game.impact.severity.toFixed(1) } })
+          broken:game.broken.size,offset: +game.location.offset.toFixed(1), impact: game.impact && +game.impact.severity.toFixed(1) } })
     }
     return result
-  }, { start, plan, shots })
+  }, { start, plan, shots, initial })
   for (const { time, png, state } of frames) {
     await writeFile(`${output}/t${time}.png`, Buffer.from(png, 'base64'))
     console.log(time, JSON.stringify(state))

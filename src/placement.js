@@ -3,6 +3,9 @@ import { terrain, landHeight, walkHeight, ground } from './terrain.js'
 import { volume, obstructs } from './clearance.js'
 import { size, unpack } from './lyon.js'
 import models from './map/models.js'
+import bearings from './map/benches.js'
+import { signage } from './signs.js'
+import { stationTracks, crossesTrack, onPlatform, tramPlatform } from './stations.js'
 
 // Use the same coordinates as the visible buildings, including courtyard
 // holes. Index the projected triangles, not the convex hull of a large block.
@@ -87,9 +90,17 @@ export function inBuilding(x,z,y,radius=.15,height=2.2) {
 // frees it and by how much. Courtyards stay open, as drawn.
 export function blockAt(x,z,y,radius=.9,height=1.3) {
   let best
-  const tile=terrain(x,z)
-  if(!tile)return
-  const grid=solids(tile)
+  // An entire building is stored with its centroid. A facade can belong
+  // to the tile across the street even if the car is well inside this tile.
+  for(let i=Math.floor((x-100-radius)/size);i<=Math.floor((x+100+radius)/size);i++)
+    for(let j=Math.floor((z-100-radius)/size);j<=Math.floor((z+100+radius)/size);j++){
+      const tile=terrain(i*size,j*size)
+      if(tile)best=contact(solids(tile),x,z,y,radius,height,best)
+    }
+  return best
+}
+
+function contact(grid,x,z,y,radius,height,best) {
   const X=x*10,Z=z*10,R=radius*10
   for(let u=Math.floor((x-radius)/cell);u<=Math.floor((x+radius)/cell);u++)
     for(let v=Math.floor((z-radius)/cell);v<=Math.floor((z+radius)/cell);v++){
@@ -117,18 +128,85 @@ export function blockAt(x,z,y,radius=.9,height=1.3) {
 
 const sizes={
   tree:[.58,4.4,.58],wood:[.56,4.5,.56],bench:[.62,1,1.98],waste_basket:[.52,1,.52],
-  bicycle_parking:[.97,1.45,1.68],bus_stop:[1.5,2.95,3.35],tram_stop:[1.5,2.95,3.35],
+  bicycle_parking:[.97,1.45,1.68],bus_stop:[1.5,3.02,3.35],tram_stop:[.26,3.02,.81],
   subway_entrance:[.8,3,.6],traffic_signals:[.54,3.6,.64],street_lamp:[.36,6.8,.36],
   sign:[.78,2.65,.24],stop:[.76,2.6,.25],give_way:[.88,2.7,.24],bollard:[.2,1.02,.2]
 }
 
+// Bench faces -u in the model. OSM bearings run clockwise from north (-z).
+// Without a surveyed direction, face the closest path or street, with the
+// seat parallel to it even where the mapped point lies on the centreline.
+export function seatYaw(tile,X,Z,street) {
+  const bearing=bearings[X+','+Z]
+  if(bearing!==undefined)return bearing*Math.PI/180+Math.PI/2
+  const x=X/10,z=Z/10
+  let best=Math.min(10,street?.distance??Infinity)
+  let yaw
+  for(const [kind,,bridge,line] of tile.paths) {
+    if(bridge || !['footway','path','pedestrian','bankWalk'].includes(kind))continue
+    for(let i=2;i<line.length;i+=2){
+      const ax=line[i-2]/10,az=line[i-1]/10
+      const dx=line[i]/10-ax,dz=line[i+1]/10-az
+      const length=dx*dx+dz*dz
+      if(length<.01)continue
+      const t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/length))
+      const gap=Math.hypot(x-ax-t*dx,z-az-t*dz)
+      if(gap>=best)continue
+      best=gap
+      yaw=Math.atan2(dx,-dz)+((z-az)*dx-(x-ax)*dz<0?Math.PI:0)
+    }
+  }
+  return yaw
+}
+
+// Plan platforms before the poles, benches and trees. A neighbouring tile
+// must leave space for the ends of the same platform even if loaded first.
+const stations=new WeakMap()
+function platformsOn(tile) {
+  const cached=stations.get(tile)
+  if(cached && cached.borders===tile.borders)return cached.list
+  const list=[]
+  for(const point of tile.points){
+    const [kind,X,Z]=point
+    if(kind!=='tram_stop')continue
+    const site=tramPlatform(X/10,Z/10,stationTracks(tile),list,inBuilding)
+    if(site)list.push({...site,id:kind+':'+X+','+Z,key:tile.key,point,kind,compact:false})
+  }
+  stations.set(tile,{borders:tile.borders,list})
+  return list
+}
+
 export function placement(tile) {
   const claimed=[]
+  const platforms=platformsOn(tile).slice()
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+    if(!i&&!j)continue
+    const other=terrain(tile.x0+i*size,tile.z0+j*size)
+    if(other?.points.some(([kind,x,z])=>kind==='tram_stop' &&
+      Math.abs(x/10-tile.x0-size/2)<size/2+42 && Math.abs(z/10-tile.z0-size/2)<size/2+42)){
+      platforms.push(...platformsOn(other))
+    }
+  }
+  let tracks
   const transit=([kind])=>kind==='bus_stop'||kind==='tram_stop'||kind==='subway_entrance'
-  const ordered=tile.points.filter(transit).concat(tile.points.filter(p=>!transit(p)))
+  const ordered=tile.points.filter(p=>p[0]==='tram_stop').concat(
+    tile.points.filter(p=>transit(p)&&p[0]!=='tram_stop'),tile.points.filter(p=>!transit(p)))
   function place(point,compact=false) {
     const [kind,X,Z,extra]=point
+    if(!sizes[kind] && kind!=='drinking_water')return
+    if((kind==='stop' && extra) || (kind==='sign' && !signage(extra).length))return
     const originalX=X/10,originalZ=Z/10
+    const id=kind+':'+X+','+Z
+    const stop=kind==='tram_stop'||kind==='bus_stop'
+    if(stop)tracks??=stationTracks(tile)
+    if(kind==='tram_stop'){
+      const anchor=platforms.find(a=>a.id===id)
+      if(anchor){
+        claimed.push(anchor)
+        return anchor
+      }
+      compact=true
+    }
     const tree=kind==='tree'||kind==='wood'
     const sign=kind==='traffic_signals'||kind==='stop'||kind==='give_way'||kind==='sign'
     if(!compact&&transit(point)&&point[5]===0)compact=true
@@ -137,24 +215,29 @@ export function placement(tile) {
     const base=ground(originalX,originalZ)
     const p=nearest(originalX,originalZ,-1,18,-1,undefined,q=>!q.tunnel &&
       (Math.abs(q.a.y-base)<(q.bridge?2.45:3.75)))
+    const facing=kind==='bench'?seatYaw(tile,X,Z,p):undefined
     if(kind==='wood' && p && p.distance<width(p.s)+1.4)return
     if(tree && p && p.distance<width(p.s)-1.4)return
     function attempt(x,z,yaw,side) {
       // Markers projected onto the road centreline are snapped to the
       // approach curb. Keep poles, furniture and the entire shelter clear.
       const y=walkHeight(x,z,base)
+      if(facing!==undefined){yaw=facing;side=1}
       if(Math.abs(y-base)>3.2 || !Number.isFinite(y))return
-      if(claimed.some(a=>(a.x-x)**2+(a.z-z)**2 < (radius+a.radius+.1)**2))return
-      if(obstructs(volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw),.16,-.32,4.2))return
+      if(platforms.some(a=>onPlatform(a,x,z,radius+.1)))return
+      if(claimed.some(a=>!a.platform && (a.x-x)**2+(a.z-z)**2 < (radius+a.radius+.1)**2))return
+      const box=volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw)
+      if(obstructs(box,.16,-.32,4.2) || stop&&crossesTrack(box,tracks))return
       if(inBuilding(x,z,y,tree?radius+.18:w*.51,h))return
       if(d>1.3)for(const dir of [-1,1]) {
         const a=x+Math.sin(yaw)*d*.46*dir,b=z-Math.cos(yaw)*d*.46*dir
         if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
       }
       if(tree && landHeight(x,z)<y-1.6 && !p)return
-      claimed.push({x,z,radius,y,kind,compact})
       if(sign && side<0 && !p?.segment.one){yaw+=Math.PI;side=1}
-      return {x,z,y,yaw,side,compact}
+      const anchor={x,z,radius,y,kind,compact,yaw,side,point,id,key:tile.key}
+      claimed.push(anchor)
+      return anchor
     }
     const side=p?.offset<0?-1:1
     const keep=attempt(originalX,originalZ,p?.yaw??0,side)
@@ -164,10 +247,10 @@ export function placement(tile) {
       if(!compact)return place(point,true)
       // Some platforms are on a plaza, in a bus terminal or by a turning
       // circle. Look for an unobstructed pole position on the same side.
-      for(const r of [.8,1.6,2.4,3.6,5.2,7.2])for(let i=0;i<16;i++){
+      for(const r of [.8,1.6,2.4,3.6,5.2,7.2,9,12])for(let i=0;i<16;i++){
         const yaw=(p?.yaw??0)+i*Math.PI/8
         const x=originalX+r*Math.cos(yaw),z=originalZ+r*Math.sin(yaw)
-        if(p && Math.abs(p.offset)>.3 && (p.offset+(x-originalX)*Math.cos(p.yaw)+
+        if(kind!=='tram_stop' && p && Math.abs(p.offset)>.3 && (p.offset+(x-originalX)*Math.cos(p.yaw)+
             (z-originalZ)*Math.sin(p.yaw))*side<0)continue
         const pick=attempt(x,z,p?.yaw??0,side)
         if(pick)return pick
@@ -192,4 +275,22 @@ export function placement(tile) {
     return fallback()
   }
   return {place,claimed,ordered}
+}
+
+// The renderer and simulation use one set of anchors. Keep broken objects
+// in this plan so removing one never relocates anything next to it.
+export function fixtures(tile) {
+  if(tile.claimed && tile.fixtureBorders===tile.borders)return tile.claimed
+  const {place,claimed,ordered}=placement(tile)
+  for(const point of ordered)place(point)
+  const controls=tile.points.filter(([kind])=>kind==='traffic_signals'||kind==='stop'||kind==='give_way')
+  for(const [kind,X,Z] of tile.points) {
+    if(kind!=='crossing'||(X+Z)%2)continue
+    if(controls.some(([,A,B])=>(A-X)**2+(B-Z)**2<240**2))continue
+    const q=nearest(X/10,Z/10,-1,9,-1,undefined,q=>!q.tunnel)?.segment
+    if(q&&!q.fast&&!q.private&&q.lanes>=2)place(['sign',X,Z,'C20a'])
+  }
+  tile.fixtureBorders=tile.borders
+  tile.claimed=claimed
+  return claimed
 }

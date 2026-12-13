@@ -2,7 +2,7 @@ import * as T from 'three'
 import { nearbySegments } from './road.js'
 import { reserve, volume, obstructs } from './clearance.js'
 
-const lamp = new T.MeshBasicMaterial({ color:0xfff1cb, side:T.DoubleSide })
+export const lamp = new T.MeshBasicMaterial({ color:0xfff1cb, side:T.DoubleSide })
 lamp.color.multiplyScalar(2.4)
 
 export function structure(q, batch, landHeight) {

@@ -283,7 +283,7 @@ function frame(now) {
     updateHud(game, started, route, nav)
     get('hourText').textContent = String(Math.floor(clock)).padStart(2, '0') + ' h ' + String(Math.floor(clock % 1 * 60)).padStart(2, '0')
     dirty = view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, weather: settings.weather, fx: settings.speedFx, input })
-    get('loading').style.display = 'none'
+    if (view.render.ready) get('loading').style.display = 'none'
   }
   requestAnimationFrame(frame)
 }

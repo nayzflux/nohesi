@@ -1,92 +1,101 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { texture } from './graphics.js'
 
-// One cutout shared by every canopy. Draw the branches first so gaps between
-// the leaf clusters let sunlight through, including in the shadow map.
+// Two halves of a single atlas: shaded foliage over a solid crown and
+// isolated sprays around its outline. Both cast the same cutout shadow.
 function leaves() {
   let seed = 1753
-  function random() {
-    seed = seed * 16807 % 2147483647
-    return seed / 2147483647
-  }
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
-  const ctx = canvas.getContext('2d')
-  const clusters = []
-  for (let i = 0; i < 98; i++) {
-    const angle = i * 2.4
-    const radius = Math.sqrt(random()) * 202
-    const x = 256 + Math.sin(angle) * radius
-    const y = 256 + Math.cos(angle) * radius
-    ctx.strokeStyle = '#493d32'
-    ctx.lineWidth = 1.8
-    ctx.beginPath()
-    ctx.moveTo(256, 361)
-    ctx.quadraticCurveTo(256, 326, x, y)
-    ctx.stroke()
-    clusters.push({ x, y })
-  }
-  for (const { x, y } of clusters) {
-    const brightness = 0.43 + random() * 0.3 + (420 - y) / 1100
-    const radius = 19 + random() * 38
-    for (let i = 0; i < 115; i++) {
-      const angle = random() * Math.PI * 2
-      const spread = Math.sqrt(random()) * radius
-      const dy = Math.cos(angle) * spread
-      const value = Math.floor(224 * brightness + random() * 70 - dy * 1.3)
-      ctx.fillStyle = 'rgb(' + value + ',' + value + ',' + (value - 10) + ')'
-      ctx.beginPath()
-      ctx.ellipse(x + Math.sin(angle) * spread, y + dy, 3 + random() * 5, 2 + random() * 2, angle, 0, Math.PI * 2)
-      ctx.fill()
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  return texture(1024, 512, ctx => {
+    ctx.fillStyle = '#a8b8ad'
+    ctx.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 215; i++) {
+      const tuft = i >= 158
+      const bearing = i * 2.4
+      const r = Math.sqrt(random()) * 170
+      const x = tuft ? 768 + Math.sin(bearing) * r : random() * 512
+      const y = tuft ? 256 + Math.cos(bearing) * r : random() * 512
+      const radius = 30 + random() * 41
+      const shade = 182 + random() * 50 + (tuft ? 11 : 0)
+      for (let j = 0; j < 46; j++) {
+        const angle = random() * Math.PI * 2
+        const offset = Math.sqrt(random()) * radius
+        const u = x + Math.sin(angle) * offset, v = y + Math.cos(angle) * offset
+        if (tuft ? u < 540 : u > 512) continue
+        const value = Math.floor(shade + 40 * random() + .66 * (y - v))
+        ctx.fillStyle = 'rgb(' + value + ',' + (value + 5) + ',' + (value - 13) + ')'
+        const w = 5 + random() * 12
+        ctx.beginPath()
+        ctx.moveTo(u - w, v + w * .25)
+        ctx.lineTo(u, v - w * .62)
+        ctx.lineTo(u + w, v - w * .22)
+        ctx.lineTo(u + w * .25, v + w * .75)
+        ctx.fill()
+      }
     }
-  }
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  return texture
+  })
 }
 
+// A closed volume prevents edge-on cards, black seams and hollow crowns
+// when seen from above. Its ten small sprays only break up the silhouette.
+// 44 triangles per lobe, instanced together for the entire neighbourhood.
 export function canopy() {
-  const sheets = []
-  // Three interior sheets close the centre. Smaller sprays around the
-  // outside keep any single plane from cutting across the entire silhouette.
-  const count = 15
-  for (let i = -3; i < count; i++) {
-    const core = i < 0
-    const latitude = core ? 0 : Math.asin((i + 0.5) * 2 / count - 1)
-    const longitude = i * 2.4
-    const size = core ? 0.86 : 0.48 + 0.09 * Math.cos(i * 3.7)
-    const sheet = new T.PlaneGeometry(size, size)
-    sheet.translate(0, 0, core ? 0 : 0.347)
-    sheet.rotateZ(i * 0.62)
-    sheet.rotateX(-latitude)
-    sheet.rotateY(longitude)
-    const { position, normal } = sheet.attributes
-    for (let j = 0; j < position.count; j++) {
-      const n = new T.Vector3().fromBufferAttribute(position, j)
-      n.y += 0.38
-      n.x *= 0.55
-      n.z *= 0.55
-      n.normalize()
-      normal.setXYZ(j, n.x, n.y, n.z)
-    }
-    sheets.push(sheet)
+  const pos = [], normals = [], uv = [], rgb = [], indices = []
+  function vertex(x, y, z, u, v, tip = false) {
+    pos.push(x, y, z)
+    uv.push(u, v)
+    // Radial normals shade the whole lobe as a volume. The lower leaves
+    // receive some sky light but stay cooler than the sunlit tips.
+    const n = new T.Vector3(x, y * .86 + .21, z).normalize()
+    normals.push(n.x, n.y, n.z)
+    const light = .92 + y * .95 + (tip ? .11 : 0)
+    rgb.push(light * (1 + y * .42), light, light * (1 - y * .65))
+    return pos.length / 3 - 1
   }
+  let prevLow, prevHigh
+  for (let i = 0; i <= 6; i++) {
+    const a = i * Math.PI / 3
+    const size = .38 + .043 * Math.sin(2 * a + .2)
+    const u = .015 + .47 * i / 6
+    const low = vertex(Math.cos(a) * size, -.19 + .041 * Math.cos(3*a), Math.sin(a) * size, u, .35)
+    const high = vertex(Math.cos(a + .49) * size, .2 + .06 * Math.sin(2*a), Math.sin(a + .49) * size, u, .7)
+    if (i) {
+      // Each sector has its own UV at the poles, so a tuft never gets
+      // stretched diagonally across the roof of a broad avenue tree.
+      const bottom = vertex(.05, -.43, 0, u - .235 / 6, .02)
+      const top = vertex(-.055, .455, -.01, u - .235 / 6, .98)
+      indices.push(bottom,prevLow,low, prevLow,prevHigh,low, low,prevHigh,high, high,prevHigh,top)
+    }
+    prevLow = low
+    prevHigh = high
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = i * 2.4, c = Math.cos(a), s = Math.sin(a)
+    const up = (i - 4.5) / 5
+    const out = Math.sqrt(1 - up * up)
+    const size = .246 + .044 * Math.sin(i * 3.8)
+    const start = pos.length / 3
+    for (const [u,v] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+      const across = u * size, along = v * size
+      const r = .355 * out - along * up + across * .24
+      vertex(r*c - across*s, .355*up + along*out, r*s + across*c, .75 + u*.237, .5 + v*.48, true)
+    }
+    indices.push(start,start+1,start+2, start,start+2,start+3)
+  }
+  const geometry = new T.BufferGeometry()
+  geometry.setIndex(indices)
+  geometry.setAttribute('position', new T.Float32BufferAttribute(pos,3))
+  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals,3))
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv,2))
+  geometry.setAttribute('color', new T.Float32BufferAttribute(rgb,3))
   const material = new T.MeshLambertMaterial({
-    map: leaves(),
-    side: T.DoubleSide,
-    alphaTest: 0.47,
-    emissive: 0x020301
+    map: leaves(), side: T.DoubleSide, vertexColors: true, alphaTest: .39, emissive: 0x010201
   })
   material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <alphatest_fragment>', `
-      vec3 plane = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
-      float angle = abs(dot(plane, normalize(vViewPosition)));
-      diffuseColor.a *= smoothstep(.055, .38, angle);
-      #include <alphatest_fragment>
-    `).replace(
+    shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       '#include <normal_fragment_begin>\nnormal *= faceDirection;'
     )
   }
-  return { geometry: mergeGeometries(sheets), material }
+  return { geometry, material }
 }

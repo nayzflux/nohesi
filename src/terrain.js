@@ -1,8 +1,12 @@
 import { raw, hasTile, release, tileId, size } from './lyon.js'
+import corrections from './map/relief.js'
+import { unzlibSync } from 'fflate'
 import { nearest, roadTiles, nearbySegments, walkWidth, width as roadWidth } from './road.js'
 import { reserve, prism } from './clearance.js'
 import { streetSurface, crosswalks, paintCrosswalk } from './pavement.js'
 import { structure } from './structures.js'
+import { borders, vergeHeight } from './verge.js'
+import { priorities, paint } from './markings.js'
 import { polygon } from './map-mesh.js'
 import * as T from 'three'
 
@@ -74,12 +78,21 @@ export function terrain(x,z) {
   let sum=0
   const heights=Float32Array.from(delta,d=>(sum+=d)/10)
   const tile={key,step,n,heights,x0,z0,areas,buildings,paths,points,shore}
+  if(corrections[key]){
+    const bytes=unzlibSync(Uint8Array.from(atob(corrections[key]), c=>c.charCodeAt(0)))
+    tile.correction=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
+  }
   cache.set(key,tile)
   return tile
 }
 export function evict(x,z) {
   for (const [k,t] of cache) if (Math.hypot(t.x0+120-x,t.z0+120-z)>1100) {
     cache.delete(k)
+    for (const q of roadTiles.get(k)??[]) {
+      q.shapes=undefined
+      q.around=undefined
+      q.reach=undefined
+    }
     release(k)
   }
 }
@@ -131,7 +144,12 @@ function cut(tile,stride,count) {
   }
   for(let j=0;j<=count;j++) for(let i=0;i<=count;i++) {
     const x=x0+i*stride,z=z0+j*stride
-    h[j*side+i]=Math.max(ground(x,z),wet?quay(x,z,stride):-Infinity)-.025
+    // Remove isolated survey spikes, retaining planar slopes and quays.
+    const raw=survey(x,z)
+    const mean=(survey(x-stride,z)+survey(x+stride,z)+survey(x,z-stride)+survey(x,z+stride))*.25
+    const residual=raw-mean
+    const filtered=Math.abs(residual)<.21 ? raw : mean+Math.sign(residual)*(.21+.18*(Math.abs(residual)-.21))
+    h[j*side+i]=Math.max(filtered,wet?quay(x,z,stride):-Infinity)-.025
   }
   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
     for(const q of roadTiles.get(tile.key+u*1000+v)||[]){
@@ -156,18 +174,18 @@ function cut(tile,stride,count) {
         const k=j*side+i
         if(square>r*r){
           const apart=Math.abs(h[k]-y)
-          const w=(1-(Math.sqrt(square)-r)/settle)**2*Math.max(0,Math.min(1,(2.6-apart)/1.3))
+          const w=(1-(Math.sqrt(square)-r)/settle)**2*Math.max(0,Math.min(1,(4-apart)/2.6))
           if(w>pull[k]){pull[k]=w;street[k]=y-.075}
           continue
         }
         if(q.tunnel && h[k]>y+6.6)continue
-        const cutY=y-.075-Math.abs(grade)*stride*.76
+        const cutY=y-((q.tunnel||q.bridge) ? .38 : .075)-Math.abs(grade)*stride*.76
         ceiling[k]=Math.min(ceiling[k],cutY)
         // Backfill spurious troughs next to surface roads. Never fill the
         // bed of a river or the gap below an elevated approach.
         if(!q.bridge && !q.tunnel && h[k]<cutY && h[k]>y-2.7){
           const gap=Math.sqrt(square)-width
-          const weight=Math.max(0,Math.min(1,(4.9-gap)/3.3))
+          const weight=Math.max(0,Math.min(1,(6.4-gap)/3.3))
           bed[k]=Math.max(bed[k],h[k]+(cutY-h[k])*weight)
         }
       }
@@ -211,19 +229,29 @@ function portalCuts(tile,stride,count,h,portals) {
   for (const [k,y] of openings) openings.set(k,Math.min(y,floors.get(k)))
   return openings
 }
-const stride=4
+export const stride=2
 const count=size/stride
+function survey(x,z) {
+  const t=terrain(x,z)
+  const delta=t?.correction?.[((z-t.z0)/stride)*(count+1)+(x-t.x0)/stride]??0
+  return ground(x,z)+delta/20
+}
 function relief(tile) {
   if (tile.tin) return tile.tin
   const {h,portals}=cut(tile,stride,count)
   const openings=portalCuts(tile,stride,count,h,portals)
-  tile.tin={h,openings}
+  tile.tin={h,openings,stride}
   return tile.tin
+}
+
+export function streetBorders(tile) {
+  const {h,openings}=relief(tile)
+  return tile.borders ??= borders(tile,h,openings,stride,count)
 }
 
 // Same triangle diagonal as map-mesh.js. Bilinear interpolation of the
 // unmodified DEM can put posts and staircases metres above a road cut.
-export function landHeight(x,z) {
+export function landHeight(x,z,trimmed=true) {
   const tile=terrain(x,z)
   if(!tile) return ground(x,z)
   const {h,openings}=relief(tile)
@@ -231,6 +259,11 @@ export function landHeight(x,z) {
   // A point a hair inside the far edge of the tile rounds onto that edge.
   const i=Math.min(count-1,Math.floor(u)),j=Math.min(count-1,Math.floor(v)),a=u-i,b=v-j,k=i+j*(count+1)
   if(openings?.has(k))return openings.get(k)
+  const tris=trimmed && tile.borders?.get(k)
+  if(tris?.length) {
+    const y=vergeHeight(tris,x,z)
+    if(y!==undefined)return y
+  }
   return h[k]*(1-Math.max(a,b))+h[k+count+2]*Math.min(a,b)+(a>b?h[k+1]:h[k+count+1])*Math.abs(b-a)
 }
 
@@ -288,9 +321,11 @@ function bank(tile,batch,land,hidden,waterways) {
     })
   }
   for(const [id,pieces] of tile.shore??[]) {
-    const i=id%count,j=Math.floor(id/count)
+    // The source shoreline is clipped into 4 m cells, independent of the DEM.
+    const ratio=4/stride,cells=size/4
+    const i=(id%cells)*ratio,j=Math.floor(id/cells)*ratio
     const u=tile.x0+i*stride,v=tile.z0+j*stride
-    hidden.add(j*(count+1)+i)
+    for(let dz=0;dz<ratio;dz++)for(let dx=0;dx<ratio;dx++)hidden.add((j+dz)*(count+1)+i+dx)
     // Select the water polygon nearest this cell (separate harbour basins
     // and lock chambers can have entirely different water levels).
     let entry=waterways[0],distance=Infinity
@@ -308,10 +343,10 @@ function bank(tile,batch,land,hidden,waterways) {
     for(const rings of pieces) {
       // Exact complement of the river polygon in each intersected cell.
       // No overlap between consecutive strips, no artificial square coast.
-      polygon(rings,(a,b,c)=>clipped.face(point(a.x,a.y),point(b.x,b.y),point(c.x,c.y),null,land[id]||0xbbae92))
+      polygon(rings,(a,b,c)=>clipped.face(point(a.x,a.y),point(b.x,b.y),point(c.x,c.y),null,land[j*count+i]||0xbbae92))
       for(const r of rings)for(let k=0;k<r.length;k+=2) {
         const l=(k+2)%r.length,x=r[k]/10,z=r[k+1]/10,X=r[l]/10,Z=r[l+1]/10
-        if((x===X&&x%stride===0)||(z===Z&&z%stride===0))continue
+        if((x===X&&x%4===0)||(z===Z&&z%4===0))continue
         const a=point(x,z),b=point(X,Z)
         const bottom=levelAt(entry,z)-.45
         if(Math.max(a[1],b[1])<bottom)continue
@@ -341,11 +376,21 @@ export function surface(tile,batch) {
     const high=Math.max(h[k],h[k+1],h[k+count+1],h[k+count+2])
     if(high-low>.42)land[j*count+i]=high-low>1.1?0x86975a:0x98a26c
   }
-  const hidden=waterways.length ? new Set() : undefined
-  if (hidden) bank(tile,batch,land,hidden,waterways)
-  batch.relief(x0,z0,stride,count,h,land,0xb9ae95,openings,hidden)
+  const hidden=new Set()
+  if (waterways.length) bank(tile,batch,land,hidden,waterways)
+  const cuts=streetBorders(tile)
+  if(!batch.terrainMesh)for(const [k,tris] of cuts) {
+    if(hidden.has(k)||openings?.has(k))continue
+    hidden.add(k)
+    const tint=land[Math.floor(k/(count+1))*count+k%(count+1)]||0xb9ae95
+    for(let i=0;i<tris.length;i+=3)batch.face(tris[i],tris[i+1],tris[i+2],null,tint)
+  }
+  batch.relief(x0,z0,stride,count,h,land,0xb9ae95,openings,hidden,cuts,areas)
 }
 
+// Foundations must always reach the original bed, independently of the
+// order in which the adjacent tiles have arrived.
+const foundation=(x,z)=>landHeight(x,z,false)
 // In small steps, so a tile can be built over several frames.
 export function* streetSteps(tile,batch,asphalt) {
   const crossings = []
@@ -356,11 +401,13 @@ export function* streetSteps(tile,batch,asphalt) {
     }
   }
   for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
+  batch.stencils = paint
+  priorities(tile,batch,crossings)
   let n=0
   for(const q of roadTiles.get(tile.key) || []) {
     batch.inspectSegment?.(q)
-    streetSurface(q, batch, asphalt, crossings, landHeight)
-    if(q.bridge||q.tunnel)structure(q,batch,landHeight)
+    streetSurface(q, batch, asphalt, crossings, foundation)
+    if(q.bridge||q.tunnel)structure(q,batch,foundation)
     if(++n%5===0)yield
   }
 }

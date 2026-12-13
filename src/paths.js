@@ -1,8 +1,10 @@
 import { nearest, nearbySegments, width as roadWidth } from './road.js'
-import { landHeight, ground, walkHeight } from './terrain.js'
+import { landHeight, ground, walkHeight, terrain } from './terrain.js'
 import { reserve } from './clearance.js'
-import { groundAt } from './ground.js'
-import { slices, area, reversed } from './polygons.js'
+import { size } from './lyon.js'
+import { lanes, pavements, shapes } from './pavement.js'
+import { sample, surfaceY, kerb, frame } from './surface.js'
+import { slices, convexParts, clip } from './polygons.js'
 import { texture } from './graphics.js'
 import { decal } from './map-mesh.js'
 import * as T from 'three'
@@ -43,60 +45,139 @@ function ribbon(kind) {
   return material
 }
 
-const diagonal = Math.SQRT1_2
-
-// One stretch of ribbon, cut along the facets of whatever it lies on so that
-// it follows the ground exactly instead of spanning it in a straight line.
-function lay(batch, a, b, half, kind, plain, travel, length) {
-  let outline = [[a.x - a.nx * half, a.z - a.nz * half], [b.x - b.nx * half, b.z - b.nz * half],
-    [b.x + b.nx * half, b.z + b.nz * half], [a.x + a.nx * half, a.z + a.nz * half]]
-  if (area(outline) < 0) outline = reversed(outline)
-  if (Math.abs(area(outline)) < 1e-4) return
-  const dx = (b.x - a.x) / length, dz = (b.z - a.z) / length
-  const streets = nearbySegments((a.x + b.x) / 2, (a.z + b.z) / 2, half + length / 2 + 4).length > 0
-  // Where it runs: open ground only, streets and pavements only, or both.
-  let open = 5
-  if (streets) {
-    open = 0
-    for (const [x, z] of [...outline, [(a.x + b.x) / 2, (a.z + b.z) / 2]]) {
-      if (groundAt(x, z, ground(x, z) + 1, .5, 2.8).land) open++
+// A vertex a few millimetres across a kerb can sit metres above its
+// neighbour. Intersect each ribbon with its support in plan, then lift each
+// piece on that support alone. No face can stretch from one level to another.
+function drape(outline, box, emit, limit) {
+  const planes=outline.map(([x,z],i)=>{
+    const [u,v]=outline[(i+1)%outline.length]
+    return [x,z,z-v,u-x]
+  })
+  function triangle(a,b,c) {
+    const x=b[0]-a[0], y=b[1]-a[1], z=b[2]-a[2]
+    const X=c[0]-a[0], Y=c[1]-a[1], Z=c[2]-a[2]
+    const det=x*Z-z*X
+    if (Math.abs(det)<1e-5) return
+    if ((y*Z-z*Y)**2+(x*Y-y*X)**2>(limit*det)**2) return
+    // Clip only the inside half, interpolating the full 3D terrain edge.
+    // These are already triangles, so no road lookup or resampling at cuts.
+    let part=det>0?[a,b,c]:[a,c,b]
+    for (const [u,v,nx,nz] of planes) {
+      let prev=part[part.length-1], d=(prev[0]-u)*nx+(prev[2]-v)*nz
+      const keep=[]
+      for (const p of part) {
+        const e=(p[0]-u)*nx+(p[2]-v)*nz
+        if ((d>0&&e<0)||(d<0&&e>0)) {
+          const t=d/(d-e)
+          keep.push([mix(prev[0],p[0],t),mix(prev[1],p[1],t),mix(prev[2],p[2],t)])
+        }
+        if (e>=0)keep.push(p)
+        d=e
+        prev=p
+      }
+      if (keep.length<3)return
+      part=keep
     }
-    // A footpath along a street is the pavement that is already there.
-    if (plain && !open) return
+    emit(part)
   }
-  let pieces = [outline]
-  const cut = (nx, nz, step) => {
-    pieces = pieces.flatMap(p => slices(p, 0, 0, nx, nz, step))
+  const [l,r,t,b]=box
+  for(let i=Math.floor(l/size);i<=Math.floor(r/size);i++) {
+    for(let j=Math.floor(t/size);j<=Math.floor(b/size);j++) {
+      const tile=terrain(i*size,j*size)
+      if(!tile)continue
+      // At the outer streaming limit an adjacent tile may have no street
+      // pack yet. Only ask for its cheap base relief, not a blocking remesh.
+      if(!tile.tin)landHeight(tile.x0,tile.z0,false)
+      const {h,openings,stride}=tile.tin
+      const count=size/stride, n=count+1
+      const first=Math.max(0,Math.floor((l-tile.x0)/stride))
+      const last=Math.min(count-1,Math.floor((r-tile.x0)/stride))
+      const top=Math.max(0,Math.floor((t-tile.z0)/stride))
+      const end=Math.min(count-1,Math.floor((b-tile.z0)/stride))
+      for(let v=top;v<=end;v++)for(let u=first;u<=last;u++){
+        const k=v*n+u
+        if(openings?.has(k))continue
+        const cuts=tile.borders?.get(k)
+        if(cuts){
+          for(let m=0;m<cuts.length;m+=3)triangle(cuts[m],cuts[m+1],cuts[m+2])
+          continue
+        }
+        const x=tile.x0+u*stride, z=tile.z0+v*stride
+        const a=[x,h[k],z],c=[x+stride,h[k+n+1],z+stride]
+        triangle(a,[x+stride,h[k+1],z],c)
+        triangle(a,c,[x,h[k+n],z+stride])
+      }
+    }
   }
-  if (open) {
-    cut(1, 0, 4)
-    cut(0, 1, 4)
-    cut(diagonal, -diagonal, 4 * diagonal)
+}
+
+function lay(batch, a, b, half, kind, plain, travel, length, cache) {
+  const outlines=convexParts([[a.x-a.nx*half,a.z-a.nz*half],[b.x-b.nx*half,b.z-b.nz*half],
+    [b.x+b.nx*half,b.z+b.nz*half],[a.x+a.nx*half,a.z+a.nz*half]])
+  const dx=(b.x-a.x)/length, dz=(b.z-a.z)/length
+  const mx=(a.x+b.x)/2, mz=(a.z+b.z)/2
+  const roads=nearbySegments(mx,mz,half*1.45+length/2+12)
+  const possible=roads.filter(q=>{
+    const reach=half*1.45+length/2+Math.max(q.width,q.a.half??0,q.b.half??0)+.1
+    return Math.abs((mx-q.a.x)*q.dz-(mz-q.a.z)*q.dx)<reach
+  })
+  const clear=possible.length?reserve(batch,{roads:possible,margin:.035,bottom:.18,top:4.15,tunnelTop:6.05}):batch
+  const period=kind==='rail'?1.68:kind==='cycle'?4:3
+  const limit=plain?.78:kind==='cycle'?.46:.34
+  function emit(piece, road=false) {
+    const material=plain?decal:ribbon(road&&kind==='tram'?'groove':kind)
+    const points=[],uv=[]
+    for(const [x,y,z] of piece) {
+      points.push([x,y+.014,z])
+      if (plain) continue
+      const across=(z-a.z)*dx-(x-a.x)*dz
+      // Both sides of a mitred joint use the same texture phase.
+      const along=(x-a.x)*a.nz-(z-a.z)*a.nx
+      const left=(b.x-x)*b.nz-(b.z-z)*b.nx
+      const t=along+left>.00001?along/(along+left):0
+      uv.push([.5+across/(2*half),(travel+t*length)/period])
+    }
+    for(let i=1;i+1<points.length;i++){
+      const p=points[0], r=points[i+1], s=points[i]
+      const x=r[0]-p[0], y=r[1]-p[1], z=r[2]-p[2]
+      const X=s[0]-p[0], Y=s[1]-p[1], Z=s[2]-p[2]
+      const det=x*Z-z*X
+      // Paint never wraps down a cut bank, a kerb, or a retaining wall.
+      if(Math.abs(det)<1e-5 || (y*Z-z*Y)**2+(x*Y-y*X)**2>(limit*det)**2)continue
+      clear.face(p,r,s,null,plain||0xffffff,material,1,1,plain?undefined:[...uv[0],...uv[i+1],...uv[i]])
+    }
   }
-  if (streets) pieces = pieces.flatMap(p => slices(p, a.x, a.z, dx, dz, 2))
-  const period = kind === 'rail' ? 1.68 : kind === 'cycle' ? 4 : 3
-  for (const piece of pieces) {
-    let onRoad = false
-    let paved = 0
-    const top = piece.map(([x, z]) => {
-      let y
-      if (streets) {
-        const level = ground(x, z)
-        const under = groundAt(x, z, level + 1, .5, 2.8)
-        y = under.y + (under.land ? .03 : .02)
-        if (under.q && !under.walk) onRoad = true
-        if (!under.land) paved++
-      } else y = landHeight(x, z) + .03
-      const along = (x - a.x) * dx + (z - a.z) * dz, across = (z - a.z) * dx - (x - a.x) * dz
-      return [x, y, z, .5 + across / (2 * half), (travel + along) / period]
-    })
-    if (plain && paved === piece.length) continue
-    // Across a carriageway a tramway keeps its rails and gives up its bed.
-    const material = plain ? decal : ribbon(onRoad && kind === 'tram' ? 'groove' : kind)
-    for (let i = 1; i + 1 < top.length; i++) {
-      const [p, r, s] = [top[0], top[i + 1], top[i]]
-      batch.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, plain || 0xffffff, material, 1, 1,
-        plain ? undefined : [p[3], p[4], r[3], r[4], s[3], s[4]])
+  for(const outline of outlines) {
+    const xs=outline.map(p=>p[0]), zs=outline.map(p=>p[1])
+    const box=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
+    drape(outline,box,emit,limit)
+    // An ordinary footway is already represented by the sidewalk or
+    // pedestrian crossing. Only rails and cycle paint continue across it.
+    if(plain)continue
+    const level=ground(mx,mz)
+    for(const q of roads) {
+      if(q.bridge||q.tunnel||Math.abs(sample(q,mx,mz).y-level)>2.1)continue
+      const {lane,walk}=shapes(q)
+      const near=({box:[l,r,t,b]})=>r>=box[0]&&l<=box[1]&&b>=box[2]&&t<=box[3]
+      if(!lane.some(near)&&!walk.some(near))continue
+      let surface=cache.get(q)
+      if(!surface) {
+        surface=[lanes(q),pavements(q)]
+        cache.set(q,surface)
+      }
+      for(const parts of surface)for(const {p,shape} of parts) {
+        const part=clip(outline,p)
+        if(!part)continue
+        const road=parts===surface[0]
+        const height=(x,z)=>{
+          const y=surfaceY(q,x,z)
+          if(road)return y
+          const s=sample(q,x,z), w=frame(q).walk[shape.side]
+          const fall=Math.max(0,Math.abs(s.c)-s.half)/Math.max(.2,mix(w[0],w[1],s.t))
+          return y+kerb-.022*Math.min(1,fall)
+        }
+        for(const strip of slices(part,a.x,a.z,dx,dz,2))emit(strip.map(([x,z])=>[x,height(x,z),z]),road)
+      }
     }
   }
 }
@@ -148,8 +229,8 @@ export function paths(tile,batch) {
 
 export function* pathSteps(tile,batch) {
   let done=0
+  const cache=new Map()
   for (const [kind,w,bridge,p,levels] of tile.paths) {
-    if(done++%3===2)yield
     const rail=kind==='rail'||kind==='tram'
     const bank=kind==='bankCycle'||kind==='bankWalk'
     const cycle=kind==='cycleway'||kind==='bankCycle'
@@ -157,7 +238,7 @@ export function* pathSteps(tile,batch) {
     const wall=kind==='retaining_wall'||kind==='quay'
     const width=w/10 || (rail?2.75:cycle?2.7:kind==='pedestrian'||bank?4:stairs?2.45:1.75)
     const half=width/2
-    const line=controls(p,levels,stairs?3.2:rail||bank||wall?4:5.5)
+    const line=controls(p,levels,wall?1.6:stairs?3.2:rail||bank?4:5.5)
     let prev,travel=0
     // Anything that simply lies on the ground follows it facet by facet.
     const flat=!bridge && !levels && !bank && !stairs && !wall
@@ -165,20 +246,28 @@ export function* pathSteps(tile,batch) {
       const sort=kind==='rail'?'rail':kind==='tram'?'tram':cycle?'cycle':null
       const plain=sort?0:0xd9ccb7
       for(let i=1;i<line.length;i++){
+        if(++done%10===0)yield
         const a=line[i-1],b=line[i]
         const length=Math.hypot(b.x-a.x,b.z-a.z)
         if(length<.05)continue
-        lay(batch,a,b,half,sort,plain,travel,length)
+        lay(batch,a,b,half,sort,plain,travel,length,cache)
         travel+=length
       }
       continue
     }
     for(const node of line) {
+      if(++done%10===0)yield
       const {x,z,nx,nz}=node
       const natural=ground(x,z)
       let y=levels?node.y:rail?trackHeight(x,z):walkHeight(x,z,natural)
       if(!bridge && bank) y=Math.max(162.85,natural)
-      if(wall)y=natural
+      if(wall) {
+        const low=landHeight(x,z)
+        const left=landHeight(x-nx*.45,z-nz*.45)
+        const right=landHeight(x+nx*.45,z+nz*.45)
+        node.foot=Math.min(low,left,right)-.55
+        y=Math.min(natural,Math.max(low,left,right)+.85)
+      }
       node.y=y+(bridge?.045:rail?0:bank?.069:.026)
       node.slope=0
       if(!rail && !stairs && !bridge && !wall) {
@@ -192,15 +281,20 @@ export function* pathSteps(tile,batch) {
       const yaw=Math.atan2(dx,-dz)
       const midX=x-dx/2, midZ=z-dz/2
       const roads=nearbySegments(midX,midZ,half+length/2+12)
-      const clear=roads.length?reserve(batch,{roads,margin:.1,bottom:rail?.045:-.32,top:4.15}):batch
+      const clear=roads.length?reserve(batch,{roads,margin:.1,bottom:rail?.045:-.32,top:4.15,tunnelTop:6.05}):batch
       const A=(u,h)=>routePoint(prev,u,h),B=(u,h)=>routePoint(node,u,h)
       const pt=(t,u,h)=>A(u,h).map((v,k)=>mix(v,B(u,h)[k],t))
       function band(l,r,low,high,tint) {
         clear.face(A(l,low),A(r,high),B(r,high),B(l,low),tint)
       }
       if(wall){
-        band(-.09,.09,-2.1,.29,0x958778)
-        band(-.09,.14,.29,.29,0xd4c4a8)
+        // The exposed side of a retaining wall follows the excavation.
+        // A fixed two-metre drop used to leave a strip floating on a slope.
+        for(const u of [-.11,.11]){
+          clear.face(A(u,prev.foot-prev.y),B(u,node.foot-node.y),B(u,.23),A(u,.23),0x958778)
+          band(u,u,.23,.31,0xb7a990)
+        }
+        band(-.11,.11,.31,.31,0xd4c4a8)
       } else if (stairs) {
         const n=Math.max(1,Math.min(Math.ceil(length/.18),Math.round(Math.abs(node.y-prev.y)/.164)))
         for(let i=0;i<n;i++){
@@ -244,9 +338,16 @@ export function* pathSteps(tile,batch) {
         const u=(half-.075)*side
         const adjacent=pt(.5,u+side*.84,0)
         if(!bridge && !stairs && (cycle||adjacent[1]-ground(adjacent[0],adjacent[2])<.76))continue
-        for(const y of [.5,1.04])band(u-.037,u+.037,y,y+.07,0x526265)
+        // Box-section rails remain visible edge-on and from above. The
+        // warm crown on the bronze handrail catches the low afternoon sun.
+        for(const y of stairs?[.52,.98]:[.4,.74,1.055]) {
+          const r=y>.9?.041:.024
+          for(const d of [u-r,u+r])band(d,d,y-r,y+r,0x435355)
+          band(u-r,u+r,y+r,y+r,stairs&&y>.9?0xaf8861:0x849292)
+        }
         for(let d=Math.ceil(travel/2.1)*2.1-travel;d<length;d+=2.1){
           clear.prop(...pt(d/length,u,.49),.079,1.2,.079,0x54676b,yaw)
+          clear.prop(...pt(d/length,u,.058),.16,.11,.16,0x39464a,yaw)
         }
       }
       travel+=length

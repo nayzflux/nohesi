@@ -4,11 +4,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mesh, box, flat, label, bake, shade, texture } from './graphics.js'
 
 const rubber = 0x14141a
-const carbon = 0x22232b
-const glass = new T.MeshStandardMaterial({color: 0x182439, metalness: 0.42, roughness: 0.17})
-const led = flat(0xff2033)
+const carbon = new T.MeshStandardMaterial({ color: 0x22232b, metalness: 0.26, roughness: 0.38 })
+const glass = new T.MeshStandardMaterial({color: 0x233349, metalness: 0.5, roughness: 0.14})
 const running = flat(0xfff4d8)
-const rim = 0x696970
 
 // A cross-section is [longitudinal position, half-width, bottom, crown height].
 function body(parent, material, sections, taper = 0.75) {
@@ -40,17 +38,50 @@ function body(parent, material, sections, taper = 0.75) {
   return mesh(parent, geo, material)
 }
 
-function tire(detail) {
+// Profile for the player's shell. The cut lines use the same loft as the
+// civilian cars so the windscreen, wheel lips and doors meet without overlays.
+const coupe = {
+  w: [-2.32,.585, -2.29,.715, -2.21,.838, -2.09,.92, -1.94,.964, -1.55,.986, -1.23,.98, -.93,.939, -.66,.913, 0,.902, .42,.932, .82,.996, 1.17,1.033, 1.55,1.034, 1.85,1.005, 2.08,.941, 2.205,.87, 2.275,.78, 2.31,.665],
+  yb: [-2.32,.145, -1.85,.136, -1,.154, 1,.155, 1.85,.144, 2.31,.226],
+  sh: [-2.32,.395, -2.09,.5, -1.56,.704, -.96,.758, -.24,.732, .38,.748, 1.1,.818, 1.58,.82, 2.08,.765, 2.31,.661],
+  belt: [-2.32,.484, -2.21,.55, -2.09,.634, -1.92,.767, -1.59,.841, -1.33,.872, -.96,.84, -.36,.81, .4,.826, .86,.876, 1.28,.943, 1.7,.926, 2.12,.865, 2.31,.828],
+  top: [-2.32,.51, -2.21,.56, -1.92,.626, -1.52,.71, -1.13,.778, -.955,.822, -.57,1.097, -.29,1.248, -.10,1.296, .22,1.318, .45,1.308, .7,1.265, 1.01,1.17, 1.44,1.005, 1.79,.922, 2.09,.875, 2.31,.868],
+  tw: [-2.32,.46, -2.09,.635, -1.4,.639, -.955,.722, -.57,.666, -.29,.61, .24,.607, .69,.609, 1.26,.592, 1.79,.559, 2.31,.47],
+  radius:.35, gap:.046, lip:.039, axles:[-1.39,1.34],
+  rear:[.84], front:[.8],
+  skin: [
+    ['dark',-9,9,0], ['dark',-9,-1.92,1], ['dark',1.87,9,1],
+    ['dark',-9,-2.208,2],
+    ['dark',-.814,-.804,1,4], ['dark',.513,.525,1,4],
+    ['glass',-.955,-.29,7,8], ['dark',-.296,-.265,7,8],
+    ['glass',-.814,1.055,5], ['dark',.442,.525,5], ['dark',-.814,-.768,5],
+    ['dark',-.265,.54,7,8], ['glass',.54,1.605,7,8],
+    ['dark',1.605,2.067,7,8], ['dark',2.08,2.294,2], ['dark',2.09,9,3,4]
+  ]
+}
+
+// A deep tyre shoulder, twin split spokes and a machined centre lock.
+// Only model the exposed side of the wheel. The complete wheel still
+// rotates about the axle, separately from the sprung body.
+function tire(side) {
   const wheel = new T.Group()
-  mesh(wheel, new T.CylinderGeometry(0.351, 0.351, 0.3, detail ? 36 : 14), rubber).rotation.z = Math.PI / 2
-  mesh(wheel, new T.CylinderGeometry(0.245, 0.245, 0.31, 24), rim).rotation.z = Math.PI / 2
-  if (detail) {
-    for (const side of [-1, 1]) {
-      mesh(wheel, new T.TorusGeometry(0.25, 0.014, 6, 32), carbon, side * 0.161).rotation.y = Math.PI / 2
-      for (let i = 0; i < 10; i++) {
-        const a = i * Math.PI / 5
-        box(wheel, carbon, side * 0.166, Math.cos(a) * 0.13, Math.sin(a) * 0.13, 0.024, 0.25, 0.032).rotation.x = a + 0.15
-      }
+  const turned = (material, points) => {
+    const rim = mesh(wheel, new T.LatheGeometry(points.map(([r,x])=>new T.Vector2(r,x)), 32), material)
+    rim.rotation.z = -side * Math.PI / 2
+  }
+  turned(rubber, [[.05,-.147],[.319,-.147],[.35,-.118],[.35,.105],[.344,.133],[.322,.151],[.285,.156],[.268,.15],[.268,.108],[.001,.108]])
+  turned(alloy, [[.265,.146],[.265,.155],[.251,.158],[.248,.145],[.248,.122],[.229,.114],[.012,.114]])
+  turned(carbon, [[.217,.114],[.217,.119],[.089,.121],[.065,.149],[.001,.149]])
+  turned(alloy, [[.05,.146],[.046,.164],[.036,.166],[.028,.16]])
+  for (let i=0;i<10;i++) {
+    const angle=i*Math.PI/5
+    for (const spread of [-1,1]) {
+      const centre=angle+spread*.097
+      box(wheel, carbon, side*.152, Math.cos(centre)*.152, Math.sin(centre)*.152,
+        .025,.219,.018).rotation.x=angle+spread*.144
+    }
+    for (const r of [.166,.2]) {
+      mesh(wheel,new T.CircleGeometry(.009,5),rubber,side*.121,r*Math.cos(angle+.31),r*Math.sin(angle+.31)).rotation.y=side*Math.PI/2
     }
   }
   return bake(wheel)
@@ -64,104 +95,124 @@ export function porsche() {
   const root = new T.Group()
   const shell = new T.Group()
   root.add(shell)
-  const yellow = new T.MeshStandardMaterial({ color: 0xffb400, roughness: 0.21, metalness: 0.13, emissive: 0x311a00 })
+  const yellow = new T.MeshStandardMaterial({ color: 0xffb400, roughness: 0.23, metalness: 0.22, emissive: 0x251000 })
   const brake = flat(0xee1328)
-  brake.color.multiplyScalar(2.6)
+  const { parts } = coachwork(coupe)
+  const skins = {paint:yellow, glass, dark:carbon}
+  for (const key in parts) mesh(shell,parts[key],skins[key])
+  const part=(...args)=>box(shell,...args)
   const rounded = (mat, x, y, z, w, h, d, radius) =>
-    mesh(shell, new RoundedBoxGeometry(w, h, d, 3, radius), mat, x, y, z)
+    mesh(shell, new RoundedBoxGeometry(w,h,d,1,radius), mat, x,y,z)
 
-  body(shell, yellow, [
-    [-2.32, 0.73, 0.15, 0.47], [-2.22, 0.905, 0.13, 0.61],
-    [-1.94, 0.968, 0.15, 0.765], [-1.43, 0.986, 0.17, 0.84],
-    [-0.84, 0.927, 0.16, 0.81], [0, 0.906, 0.14, 0.80],
-    [0.73, 0.97, 0.14, 0.866], [1.315, 1.035, 0.13, 0.92],
-    [1.82, 1.026, 0.14, 0.9], [2.12, 0.963, 0.155, 0.863],
-    [2.27, 0.87, 0.195, 0.839], [2.315, 0.713, 0.25, 0.796]
-  ])
-  body(shell, glass, [
-    [-1.22, 0.8, 0.7, 0.805], [-0.48, 0.753, 0.736, 1.218],
-    [-0.21, 0.732, 0.74, 1.293], [0.4, 0.74, 0.758, 1.29],
-    [0.75, 0.752, 0.79, 1.232], [1.21, 0.754, 0.81, 1.08],
-    [1.82, 0.745, 0.835, 0.905]
-  ], 0.8)
-  body(shell, carbon, [
-    [-0.46, 0.599, 1.193, 1.238], [-0.16, 0.654, 1.24, 1.314],
-    [0.41, 0.655, 1.229, 1.318], [0.78, 0.619, 1.161, 1.24]
-  ])
-  for (const side of [-1, 1]) {
-    const s = side
-    const pillar = rounded(yellow, s * 0.67, 1.066, 1.175, 0.148, 0.09, 1.33, 0.04)
-    pillar.rotation.x = 0.313
-    pillar.rotation.y = 0.066 * s
-    rounded(yellow, s * 0.655, 1.254, 0.086, 0.086, 0.085, 0.85, 0.04)
-    box(shell, yellow, s * 0.69, 1.005, -0.793, 0.071, 0.075, 0.91).rotation.x = -0.54
-    box(shell, carbon, s * 0.93, 0.831, -0.54, 0.26, 0.052, 0.076)
-    rounded(carbon, s * 1.097, 0.894, -0.54, 0.225, 0.141, 0.235, 0.065)
-    rounded(0x8996a6, s * 1.1, 0.9, -0.428, 0.16, 0.083, 0.011, 0.005)
-    box(shell, carbon, s * 0.97, 0.141, 0, 0.104, 0.088, 2.98)
-    box(shell, carbon, s * 0.964, 0.477, 0.728, 0.043, 0.322, 0.35).rotation.x = -0.32
-    for (const z of [-1.39, 1.34]) {
-      const arch = mesh(shell, new T.TorusGeometry(0.378, 0.033, 8, 36, Math.PI), rubber, s * (z > 0 ? 1.012 : 0.96), 0.34, z)
-      arch.rotation.y = Math.PI / 2
+  // Polyline strips following a bumper, with normals continuous at joints.
+  function strip(mat, sections) {
+    const positions=[],indices=[]
+    for(const [x,y,z,h] of sections) {
+      const i=positions.length/3
+      positions.push(x,y-h/2,z,x,y+h/2,z)
+      if (i) indices.push(i-2,i,i+1,i-2,i+1,i-1)
     }
-    rounded(running, s * 0.705, 0.66, -2.104, 0.345, 0.21, 0.22, 0.1).rotation.x = -0.47
-    rounded(carbon, s * 0.63, 0.354, -2.237, 0.443, 0.215, 0.134, 0.04)
-    // Rear bumper vents, reflectors and aero blades
-    const vent = rounded(rubber, s * 0.809, 0.4, 2.247, 0.253, 0.303, 0.074, 0.04)
-    vent.rotation.y = s * 0.45
-    for (let i = 0; i < 4; i++) {
-      box(shell, carbon, s * 0.813, 0.314 + i * 0.057, 2.285, 0.243, 0.016, 0.033).rotation.y = s * 0.45
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geo.setIndex(indices)
+    geo.computeVertexNormals()
+    mesh(shell,geo,mat)
+  }
+  body(shell,rubber,[[-2.2,.52,.139,.41],[-1.85,.62,.13,.559],[-.83,.682,.125,.676],[1.84,.706,.127,.735],[2.25,.618,.188,.603]])
+
+  // Splitter and intake vanes, the twin ducts in the bonnet and round
+  // headlamps. Each projector has four running-light elements.
+  body(shell,carbon,[[-2.399,.608,.087,.126],[-2.348,.788,.083,.144],[-2.205,.953,.082,.148],[-1.831,.99,.09,.158]])
+  rounded(rubber,0,.303,-2.32,1.13,.312,.046,.021)
+  for(const y of [.196,.245,.294,.343,.392])part(carbon,0,y,-2.348,1.09,.012,.02)
+  const plate=registration(0,'LY-992-RS')
+  mesh(shell,new T.PlaneGeometry(.5,.105),plate,0,.314,-2.361).rotation.y=Math.PI
+  for (const s of [-1,1]) {
+    const cheek=(mat,y,z,w,h,d)=>rounded(mat,s*.747,y,z,w,h,d,.025).rotation.y=-s*.51
+    cheek(rubber,.332,-2.259,.421,.292,.082)
+    for(const y of [.237,.29,.343])cheek(carbon,y,-2.3,.395,.016,.045)
+    cheek(running,.414,-2.306,.321,.022,.021)
+    const housing=mesh(shell,new T.CylinderGeometry(.179,.171,.129,24),carbon,s*.711,.609,-2.108)
+    housing.rotation.x=-.757
+    housing.scale.z=1.19
+    for (const [radius,depth,mat] of [[.164,0,glass],[.068,.011,alloy],[.057,.015,glass]]) {
+      const lens=mesh(shell,new T.CircleGeometry(radius,24),mat,s*.711,.658+.73*depth,-2.155-.684*depth)
+      lens.rotation.x=-2.328
+      lens.scale.y=1.22
     }
-    box(shell, led, s * 0.799, 0.558, 2.29, 0.239, 0.023, 0.033).rotation.y = s * 0.43
-    box(shell, carbon, s * 0.995, 0.31, 1.955, 0.052, 0.372, 0.39).rotation.x = -0.28
-    const lamp = rounded(rubber, s * 0.79, 0.731, 2.256, 0.402, 0.126, 0.102, 0.047)
-    lamp.rotation.y = s * 0.45
-    rounded(brake, s * 0.785, 0.761, 2.308, 0.383, 0.051, 0.04, 0.018).rotation.y = s * 0.45
-    for (let i = 0; i < 7; i++) {
-      box(shell, carbon, s * (0.057 + 0.075 * i), 0.943, 1.864, 0.042, 0.042, 0.418).rotation.x = 0.155
+    for(const x of [-.079,.079])for(const offset of [-.088,.088]) {
+      part(running,s*.711+x,.671+offset*.687,-2.164+offset*.725,.059,.022,.02).rotation.x=.814
     }
-    // Swan-neck wing mounts
-    box(shell, carbon, s * 0.479, 1.18, 1.877, 0.056, 0.612, 0.138).rotation.x = -0.247
-    box(shell, carbon, s * 0.479, 1.466, 1.949, 0.073, 0.064, 0.323).rotation.x = 0.18
-    box(shell, rubber, s * 1.012, 1.39, 2.037, 0.046, 0.257, 0.575).rotation.x = -0.21
-    box(shell, yellow, s * 1.012, 1.5, 2.036, 0.049, 0.018, 0.555).rotation.x = -0.21
+    const scoop=rounded(carbon,s*.303,.721,-1.53,.414,.048,.55,.019)
+    scoop.rotation.set(-.19,s*.094,s*.046)
+    for(let i=0;i<4;i++) {
+      const z=-1.52+.065*i
+      part(rubber,s*.303,.756+i*.013,z,.365,.037,.025).rotation.set(-.45,s*.094,s*.046)
+    }
+    // Carbon fins above each front wheel, mirror on a stalk and door pull.
+    for(let i=0;i<5;i++) {
+      const z=-1.481+i*.078
+      part(carbon,s*.877,along(coupe.belt,z)+.006,z,.152,.025,.048).rotation.z=s*.07
+    }
+    part(carbon,s*.898,.853,-.557,.265,.045,.089).rotation.z=s*.22
+    rounded(carbon,s*1.051,.911,-.553,.237,.136,.214,.06)
+    rounded(alloy,s*1.051,.911,-.446,.17,.082,.012,.006)
+    rounded(carbon,s*.932,.707,.417,.032,.039,.147,.012).rotation.y=-s*.12
+    part(carbon,s*.901,.142,-.02,.111,.084,1.809)
+    part(carbon,s*.976,.482,.806,.081,.303,.223).rotation.set(-.304,-s*.134,0)
+    part(carbon,s*.971,.334,-.89,.034,.439,.132).rotation.x=-.14
+
+    // Side vents flush with the rounded corners, and a stepped diffuser.
+    const rib=(mat,y,z,w,h,d)=>part(mat,s*.798,y,z,w,h,d).rotation.y=s*.61
+    rib(rubber,.414,2.231,.287,.312,.106)
+    rib(ruby,.553,2.281,.255,.029,.026)
+    for(let i=0;i<4;i++)rib(carbon,.301+i*.062,2.291,.236,.018,.045)
+    part(carbon,s*.974,.334,1.921,.038,.431,.235).rotation.x=-.258
+    for (const x of [.337,.538,.724]) {
+      part(carbon,s*x,.174,2.211,.022,.156,.444).rotation.x=-.119
+    }
+    for(let i=0;i<7;i++) {
+      part(carbon,s*(.064+.071*i),.948,1.84,.03,.046,.458).rotation.x=.177
+    }
+    // Swan-neck uprights, upper foil and short end plates.
+    part(carbon,s*.486,1.176,1.763,.043,.561,.087).rotation.x=-.262
+    part(carbon,s*.486,1.463,1.85,.051,.056,.373).rotation.x=.196
+    rounded(carbon,s*1.009,1.396,2.042,.037,.232,.54,.018).rotation.x=-.205
+    part(yellow,s*1.009,1.504,2.027,.04,.011,.504).rotation.x=-.205
+    for(const z of [1.874,2.135])mesh(shell,new T.CircleGeometry(.013,8),alloy,s*1.03,1.395,z).rotation.y=s*Math.PI/2
   }
-  rounded(carbon, 0, 1.369, 2.043, 2.025, 0.069, 0.438, 0.033).rotation.x = -0.14
-  box(shell, carbon, 0, 1.43, 2.245, 2, 0.067, 0.173).rotation.x = -0.25
-  label(shell, 'P O R S C H E', 0, 1.434, 2.34, 0.69, 0.059, '#e1e3e3')
-  rounded(carbon, 0, 0.902, 1.91, 1.13, 0.049, 0.474, 0.024).rotation.x = 0.139
-  rounded(rubber, 0, 0.732, 2.312, 1.397, 0.124, 0.048, 0.021)
-  box(shell, brake, 0, 0.76, 2.34, 1.35, 0.027, 0.021)
-  label(shell, 'P O R S C H E', 0, 0.703, 2.341, 0.72, 0.059, '#f4f3ef')
-  label(shell, 'GT3 RS', 0, 0.608, 2.325, 0.413, 0.096, '#181820', null, 'italic 900 106px Arial')
-  rounded(carbon, 0, 0.418, 2.315, 0.717, 0.211, 0.039, 0.019)
-  label(shell, '  LY-992-RS  ', 0, 0.421, 2.337, 0.54, 0.133, '#121622', '#ebe9dc', 'bold 85px Arial')
-  for (const s of [-1, 1]) box(shell, 0x15419d, s * 0.249, 0.42, 2.341, 0.041, 0.132, 0.01)
-  rounded(rubber, 0, 0.239, 2.202, 1.827, 0.152, 0.38, 0.055)
-  rounded(carbon, 0, 0.308, 2.303, 1.439, 0.052, 0.096, 0.025)
-  for (const side of [-1, 1]) {
-    rounded(carbon, side * 0.927, 0.685, 2.182, 0.185, 0.037, 0.094, 0.018).rotation.y = side * 0.39
-    rounded(0x42424a, side * 0.617, 0.219, 2.388, 0.473, 0.019, 0.021, 0.009)
+  rounded(carbon,0,1.357,2.017,2.025,.049,.366,.022).rotation.x=-.166
+  rounded(carbon,0,1.445,2.238,2.014,.06,.192,.023).rotation.x=-.358
+  label(shell,'P O R S C H E',0,1.477,2.332,.75,.054,'#f8f6e8').rotation.x=-.358
+  rounded(carbon,0,.913,1.839,1.124,.039,.465,.017).rotation.x=.18
+  // The tail light follows the shoulder all the way around both flanks.
+  const contour=[[0,.765,2.318],[.602,.765,2.318],[.7,.77,2.305],[.78,.775,2.273],[.86,.774,2.202],[.925,.761,2.084]]
+  const lens=(material,y,z,h)=> {
+    const half=contour.map(([x,v,d],i)=>[x,v+y,d+z,h*(i===5?.36:i<2?1:1.13)])
+    strip(material,[...half.slice(1).reverse().map(([x,...p])=>[-x,...p]),...half])
   }
-  for (const x of [-0.71, -0.54, -0.36, 0.36, 0.54, 0.71]) {
-    box(shell, carbon, x, 0.184, 2.294, 0.032, 0.184, 0.279).rotation.x = -0.2
-  }
-  for (const x of [-0.124, 0.124]) {
-    mesh(shell, new T.TorusGeometry(0.081, 0.014, 10, 30), rim, x, 0.222, 2.422)
-    mesh(shell, new T.CircleGeometry(0.077, 30), flat(0x090810), x, 0.222, 2.421)
+  lens(carbon,-.018,.001,.131)
+  lens(ruby,.015,.006,.054)
+  lens(brake,.017,.012,.024)
+  label(shell,'P O R S C H E',0,.713,2.321,.65,.056,'#f4f3ef')
+  label(shell,'GT3 RS',0,.609,2.314,.392,.082,'#181820',null,'italic 900 106px Arial')
+  rounded(carbon,0,.425,2.316,.64,.162,.042,.02)
+  mesh(shell,new T.PlaneGeometry(.525,.112),plate,0,.425,2.339)
+  body(shell,carbon,[[1.818,.94,.128,.202],[2.094,.972,.126,.245],[2.308,.83,.142,.286],[2.378,.56,.163,.307]])
+  for(const x of [-.117,.117]) {
+    mesh(shell,new T.TorusGeometry(.081,.011,7,24),alloy,x,.22,2.4)
+    mesh(shell,new T.CircleGeometry(.078,24),rubber,x,.22,2.399)
   }
   bake(shell)
-  const wheels = []
-  for (const z of [-1.39, 1.34]) {
-    for (const side of [-1, 1]) {
-      const wheel = tire(true)
-      wheel.position.set(side * (z < 0 ? 0.84 : 0.884), 0.35, z)
-      root.add(wheel)
-      wheels.push(wheel)
-    }
+  const wheels=[]
+  for(const z of coupe.axles)for(const side of [-1,1]) {
+    const wheel=tire(side)
+    wheel.position.set(side*(z<0 ? .831 : .878),.35,z)
+    root.add(wheel)
+    wheels.push(wheel)
   }
   shadow(root)
-  return { root, shell, wheels, brake }
+  return { root,shell,wheels,brake }
 }
 
 // Traffic. Each body is one skin stretched over cross-sections taken along the car, the
@@ -259,7 +310,7 @@ const kinds = [
     rear: [0.9, 0.8], screen: [-1.05, -0.42], van: true,
     skin: [
       ['dark', -9, 9, 0], ['dark', -9, -1.795, 1, 2], ['dark', 2.04, 9, 1],
-      ['dark', -9, -2.15, 3], ['alloy', -2.15, -1.9, 3, 4], ['blink', -2.06, -1.9, 3, 4],
+      ['dark', -9, -2.15, 3], ['white', -2.15, -1.9, 3], ['alloy', -2.15, -1.9, 4], ['blink', -2.06, -1.9, 3, 4],
       ['glass', -1.05, -0.42, 7, 8], ['glass', -0.93, 0.02, 5],
       ['dark', -0.865, -0.855, 1, 4], ['dark', 0.075, 0.085, 1, 5], ['dark', 0.975, 0.985, 1, 5],
       ['red', 2.06, 2.15, 4, 5], ['alloy', 2.14, 2.15, 4], ['stop', 2.06, 2.15, 5], ['blink', 2.06, 2.15, 4], ['glass', 2.16, 9, 5]
@@ -310,7 +361,7 @@ function coachwork(kind) {
 
   const faces = []
   const quad = (z, j, ...corners) => {
-    let key = 'paint', stop = false, blink = false
+    let key = j < 0 ? 'dark' : 'paint', stop = false, blink = false
     for (const [name, from, to, first, last = first] of skin) {
       if (z < from || z > to || j < first || j > last) continue
       if (name === 'stop') stop = true
@@ -327,7 +378,11 @@ function coachwork(kind) {
   }
   for (let i = 1; i < rings.length; i++) {
     const a = rings[i - 1], b = rings[i]
-    for (let j = 0; j < 9; j++) quad((a[0][2] + b[0][2]) / 2, j, a[j], a[j + 1], b[j + 1], b[j])
+    const z=(a[0][2]+b[0][2])/2
+    for (let j = 0; j < 9; j++) quad(z, j, a[j], a[j + 1], b[j + 1], b[j])
+    // Close the arch into the tub rather than leaving daylight over the tyre.
+    const well = v => [.49,v[1],v[2]]
+    quad(z,-1,well(a[0]),a[0],b[0],well(b[0]))
   }
   // Flat ends, in columns from the outline to the centre line.
   for (const [ring, columns = [], end] of [[rings[0], kind.front, -1], [rings.at(-1), kind.rear, 1]]) {
@@ -398,14 +453,14 @@ function rolling(kind) {
 
 // French plate: black on white between the blue European band and the blue local one.
 const plates = new Map()
-function registration(seed) {
+function registration(seed, specific) {
   if (plates.has(seed)) return plates.get(seed)
   let state = seed % 2147483647
   const draw = (set, count) => Array.from({ length: count }, () => {
     state = (state * 16807 + 11) % 2147483647
     return set[state % set.length]
   }).join('')
-  const text = draw('ABCDEFGHJKLMNPQRSTVWXYZ', 2) + '-' + draw('0123456789', 3) + '-' + draw('ABCDEFGHJKLMNPQRSTVWXYZ', 2)
+  const text = specific ?? (draw('ABCDEFGHJKLMNPQRSTVWXYZ', 2) + '-' + draw('0123456789', 3) + '-' + draw('ABCDEFGHJKLMNPQRSTVWXYZ', 2))
   const map = texture(384, 80, ctx => {
     ctx.fillStyle = '#f3f3ec'
     ctx.fillRect(0, 0, 384, 80)
@@ -432,7 +487,7 @@ export function civilian(color, type) {
   const kind = kinds[type]
   const group = new T.Group()
   const paintwork = lacquer(color)
-  const { parts, lamps, section, nose, tail } = coachwork(kind)
+  const { parts, lamps, section, nose, tail } = kind.body ??= coachwork(kind)
   const skins = { paint: paintwork, glass, dark: rubber, alloy, white: running, red: ruby }
   for (const key in parts) mesh(group, parts[key], skins[key])
   const { radius, tread, axles, screen, hatch, van } = kind
@@ -456,6 +511,16 @@ export function civilian(color, type) {
   const front = section(nose)
   const back = section(tail)
   const number = registration(color + type * 7919)
+  // Grilles, inset surrounds and lamp optics share the existing trim materials.
+  const plateY = (front[2][1]+front[3][1])/2
+  const rearY = (back[2][1]+back[3][1])/2+.01
+  box(group, rubber, 0, plateY, nose, .545,.135,.012)
+  box(group, rubber, van ? -.24 : 0, rearY, tail, .545,.135,.012)
+  const intakeY = (front[1][1]+front[2][1])/2
+  for (let i=-1;i<=1;i++) {
+    box(group, i===1 && type===2 ? alloy : rubber,0,intakeY+i*.032,nose-.006,
+      (type===1 ? .94 : .81)+i*.034,.017,.024)
+  }
   mesh(group, new T.PlaneGeometry(0.5, 0.105), number, 0, (front[2][1] + front[3][1]) / 2, nose - 0.008).rotation.y = Math.PI
   mesh(group, new T.PlaneGeometry(0.5, 0.105), number, van ? -0.24 : 0, (back[2][1] + back[3][1]) / 2 + 0.01, tail + 0.008)
   mesh(group, new T.CircleGeometry(0.046, 10), alloy, 0, (front[3][1] + front[5][1]) / 2, nose - 0.006).rotation.y = Math.PI
@@ -463,10 +528,20 @@ export function civilian(color, type) {
   for (const side of [-1, 1]) {
     const z = screen[0] + 0.27
     const x = side * (width(z) + 0.055)
-    box(group, van ? rubber : paintwork, x, sill(z) + 0.075, z, 0.15, van ? 0.17 : 0.105, 0.09)
+    box(group, van ? rubber : paintwork, x, sill(z) + 0.075, z, 0.15, van ? 0.17 : 0.105, 0.09).rotation.y=side*.16
+    box(group, alloy,x,sill(z)+.075,z+.046,.123,van ? .135 : .074,.009).rotation.y=side*.16
     box(group, rubber, x - side * 0.03, sill(z) + 0.02, z, 0.09, 0.03, 0.06)
     box(group, rubber, side * 0.26 - 0.16, roof(screen[0] + 0.05) + 0.022, screen[0] + 0.05, 0.5, 0.014, 0.026)
     box(group, ruby, side * back[1][0] * 0.62, back[1][1] + 0.06, tail + 0.003, 0.13, 0.026, 0.012)
+    const corner=section(nose+.049)
+    const lampY=(corner[4][1]+corner[5][1])*.5
+    mesh(group,new T.CircleGeometry(.032,8),rubber,side*corner[4][0],lampY,nose+.038).rotation.y=Math.PI-side*1.03
+    mesh(group,new T.CircleGeometry(.019,8),running,side*(corner[4][0]+.003),lampY,nose+.036).rotation.y=Math.PI-side*1.03
+    // Hatch trim. The door seam of the van stays clear.
+    if(!van) {
+      box(group,ruby,side*back[4][0]*.783,back[4][1]+.016,tail+.002,.18,.019,.01)
+      box(group,rubber,side*back[3][0]*.78,back[3][1]-.009,tail+.001,.221,.015,.009)
+    }
   }
   for (const z of kind.handles) {
     const ring = section(z)

@@ -44,11 +44,14 @@ export function kit(out, x, y, z, yaw) {
   function pane(u0, w0, u1, w1, low, high) {
     out.face(at(u0, low, w0), at(u1, low, w1), at(u1, high, w1), at(u0, high, w0), 0xffffff, glazing())
   }
+  function panel(a, b, c, d, tint) {
+    out.face(at(...a), at(...b), at(...c), at(...d), tint)
+  }
   function label(text, style, u, v, w, width, height, turn = 0, depth = 0.03) {
     const p = at(u, v, w)
     out.board(text, style, p[0], p[1], p[2], yaw + turn, width, height, depth)
   }
-  return { add, show, sign, pane, label, at, lamp: (u, v, w) => out.lamp(...at(u, v, w)), signal: (u, v, w) => out.signal(...at(u, v, w)) }
+  return { add, show, sign, pane, panel, label, at, lamp: (u, v, w) => out.lamp(...at(u, v, w)), signal: (u, v, w) => out.signal(...at(u, v, w)) }
 }
 
 // Faces of one support, the first on top, with the lower edge at 2.3 m as in
@@ -178,10 +181,10 @@ export function stopPost(k, mode, name, u = 0, w = 0) {
   }
 }
 
-// Bus or tram shelter of the TCL network: anthracite frame, glazed back, a
+// Bus shelter of the TCL network: anthracite frame, glazed back, a
 // double-sided poster case at the downstream end and the stop post upstream.
 export function shelter(k, mode, name, seed) {
-  const frame = mode === 'tram' ? 0x56605f : anthracite
+  const frame = anthracite
   for (const w of [-0.9, 1.6]) k.add(0.6, 1.22, w, 0.07, 2.44, 0.07, frame)
   k.add(-0.02, 2.47, 0.34, 1.4, 0.06, 2.64, frame)
   k.add(-0.02, 2.51, 0.34, 1.3, 0.03, 2.54, 0x7d878c)
@@ -200,6 +203,80 @@ export function shelter(k, mode, name, seed) {
   k.show('timetable', 0.585, 1.5, -0.45, { turn: Math.PI / 2 })
   k.show('plan', 0.585, 1.5, 0.35, { turn: Math.PI / 2 })
   stopPost(k, mode, name, -0.52, -1.34)
+}
+
+// In a narrow shared street, use a freestanding tram information totem.
+// Its feet, enamel head and inset map all fit the compact stop reservation.
+export function tramTotem(k, name) {
+  for (const w of [-.32, .32]) k.add(0, 1.22, w, .14, 2.44, .075, zinc)
+  k.add(0, 1.53, 0, .18, 1.66, .64, anthracite)
+  k.add(0, 2.61, 0, .22, .76, .76, 0x7b2c8c)
+  k.add(0, 2.98, 0, .23, .04, .78, pale)
+  for (const dir of [-1, 1]) {
+    const turn = -dir * Math.PI / 2
+    k.show('tram', dir * .115, 2.61, 0, { turn, scale: 1.24 })
+    k.show(dir < 0 ? 'plan' : 'timetable', dir * .095, 1.51, 0, { turn, width: .56, height: .66 })
+    if (name) k.label(name, '@stop', dir * .105, 2.08, 0, .76, .205, turn, .02)
+  }
+}
+
+// Tramway. The local origin is at boarding height and -u faces the tracks.
+// The two end ramps descend to independently surveyed pavement heights.
+export function tramStation(k, name, { width, length, ramp, tips }) {
+  const half = width / 2, end = length / 2, flat = end - ramp
+  const concrete = 0xa39e92, stone = 0xcac6b9, violet = 0x7b2c8c, frame = 0x39464d
+  k.add(0, -.42, 0, width, .84, 2 * flat, concrete)
+  for (const [i, dir] of [-1, 1].entries()) {
+    const w = dir * flat, tip = dir * end, h = tips[i]
+    k.panel([-half, 0, w], [half, 0, w], [half, h, tip], [-half, h, tip], stone)
+    for (const u of [-half, half]) {
+      k.panel([u, 0, w], [u, h, tip], [u, -.84, tip], [u, -.84, w], concrete)
+    }
+    k.panel([-half, .006, w], [-half + .13, .006, w], [-half + .13, h + .006, tip],
+      [-half, h + .006, tip], pale)
+  }
+  // Pale nosing, a yellow setback line and ribbed tactile slabs.
+  k.add(-half + .065, -.045, 0, .13, .102, flat * 2, pale)
+  k.add(-half + .19, .004, 0, .07, .008, flat * 2, 0xffc445)
+  for (let i = 0; i < 4; i++) k.add(-half + .31 + i * .058, .006, 0, .045, .012, flat * 2, stone)
+  const bays = Math.ceil(flat * 2 / 1.5)
+  for (let i = 1; i < bays; i++) {
+    k.add(.13, .001, flat * (2 * i / bays - 1), width - .26, .002, .018, 0x817e75)
+  }
+
+  // Cantilevered wing roof with a violet fascia and continuous downlight.
+  const post = half - .09, span = width - .18
+  for (const w of [-2.4, -.8, .8, 2.4]) {
+    k.add(post, 1.36, w, .105, 2.72, .105, frame)
+    k.add(0, 2.66, w, span, .105, .09, frame)
+    k.add(post - .28, 2.41, w, .075, .73, .075, zinc, 'box', 0, .86)
+  }
+  for (const dir of [-1, 1]) k.add(dir * span / 4, 2.723 + span * .022, 0,
+    span * .51, .09, 5.38, 0x9caeb3, 'box', 0, dir * -.09)
+  k.add(-post, 2.66, 0, .09, .18, 5.4, violet)
+  k.add(-post + .16, 2.59, 0, .09, .035, 5.24, glow)
+  k.add(post, .2, 0, .06, .08, 4.8, frame)
+  k.pane(post, -2.4, post, 2.4, .24, 2.62)
+  for (const v of [1.01, 1.09]) k.add(post, v, 0, .012, .025, 4.8, pale)
+  if (name) for (const dir of [-1, 1]) {
+    k.label(name, '@stop', dir * (post + .055), 2.47, 0, 3.64, .29, -dir * Math.PI / 2)
+  }
+  // Keep the boarding strip open, with seating, a network map and a
+  // validator against the rear glass. Narrow platforms omit the seat.
+  if (width > 2) {
+    k.add(post - .26, .47, -.68, .39, .07, 2.58, wood)
+    for (const w of [-1.76, .4]) k.add(post - .23, .23, w, .14, .46, .09, frame)
+    k.add(post - .06, .77, -.68, .045, .29, 2.58, wood)
+  }
+  k.show('plan', post - .025, 1.61, 1.56, { turn: Math.PI / 2 })
+  k.show('timetable', post - .025, 1.61, -1.6, { turn: Math.PI / 2 })
+  k.add(post - .07, .54, 2.91, .13, 1.08, .13, frame)
+  k.add(post - .07, 1.2, 2.91, .23, .38, .25, tclRed)
+  k.add(post - .19, 1.25, 2.91, .024, .17, .18, black)
+  k.add(post - .07, 1.62, -3, .15, 3.24, .24, frame)
+  k.add(post - .07, 3.2, -3, .22, .76, .76, violet)
+  for (const dir of [-1, 1]) k.show('tram', post - .07 + dir * .115, 3.2, -3,
+    { turn: -dir * Math.PI / 2, scale: 1.28 })
 }
 
 // Metro entrance: the red cube with its white M on a tall mast.

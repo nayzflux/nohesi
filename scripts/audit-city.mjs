@@ -60,7 +60,8 @@ function face(a,b,c,d,tint,material) {
   if (material === asphalt || layer==='mobilier') return
   if (layer === 'routes' && material===slabs) return
   const category = layer === 'ville' ? ([0x8e8073,0xb8aa98,0xa29785].includes(tint)?'ponts':'bâtiments') :
-    layer === 'routes' ? 'bordures' : layer
+    layer === 'routes' ? 'bordures' :
+    layer === 'rivages' && !material && !d && tint!==0x8e8070 ? 'terrain' : layer
   obstacle(d ? [a,b,c,d] : [a,b,c],category)
 }
 

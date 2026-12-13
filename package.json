@@ -4,7 +4,10 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
+    "build": "vite build && node scripts/bake-streets.mjs --publish",
+    "build:offline": "vite build --mode offline",
+    "check:underpasses": "node scripts/check-underpasses.mjs",
+    "check:paths": "node scripts/check-paths.mjs",
     "preview": "vite preview",
     "live": "vite preview --mode tcl --host 127.0.0.1 --port 4178 --strictPort --open /?tcl=1",
     "test": "node --test test/simulation.test.js",

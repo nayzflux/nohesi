@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { texture } from './graphics.js'
 import { nearest, road } from './road.js'
-import { section } from './storefronts.js'
+import { supportedSpans } from './storefronts.js'
+import { inBuilding } from './placement.js'
 
 // Offline tools listen here to enumerate the walls exactly as they are built.
 export const probe = {}
@@ -455,7 +456,10 @@ export function wallLayout(points,indices) {
     const key=Math.round(dx*200)+'/'+Math.round(dz*200)+'/'+Math.round(plane*4)
     if(!groups.has(key))groups.set(key,{dx,dz,plane,left:Infinity,right:-Infinity,base:Infinity,top:-Infinity})
     const wall=groups.get(key)
-    if (Math.abs(ny) < h * 0.003) {
+    // The survey rounds coordinates to a decimetre. Check the actual
+    // distance to this plane as well as the normal before hanging geometry.
+    if (Math.abs(ny) < h * 0.012 && [a,b,c].every(p =>
+      Math.abs(p[2]*wall.dx-p[0]*wall.dz-wall.plane)<.075)) {
       wall.triangles ??= []
       wall.triangles.push([a, b, c])
     }
@@ -485,6 +489,19 @@ export function clad(batch,a,b,c,wall,tint,material,modern, seed, church = false
   batch.face(a, b, c, null, tint, material, 1, 1, uv)
 }
 
+// Shared gables often stand proud of the neighbouring roof. Copying a full
+// storey of windows there makes the junction look like a hole in the roof.
+// Check both sides along the wall, leaving free-standing street fronts alone.
+export function partyWall({left,right,dx,dz,plane},base) {
+  for(const t of [.5,.18,.82]) {
+    const u=left+(right-left)*t
+    for(const v of [plane-.45,plane+.45]) {
+      if(!inBuilding(u*dx-v*dz,u*dz+v*dx,base+2,.025,.5))return false
+    }
+  }
+  return true
+}
+
 // Street the wall looks onto, if any: where doors, plinths and shops belong.
 export function frontage(wall) {
   if (wall.frontage !== undefined) return wall.frontage
@@ -492,11 +509,13 @@ export function frontage(wall) {
   const mid=(left+right)/2
   const x=mid*dx-plane*dz
   const z=mid*dz+plane*dx
-  const q=nearest(x,z,-1,17,-1,undefined,s=>!s.tunnel)
+  const q=nearest(x,z,-1,17,-1,undefined,s=>!s.tunnel && Math.abs(s.dx*dx+s.dz*dz)>.62)
   wall.frontage=null
   if(!q||q.distance<q.segment.width+.38||Math.abs(q.y-base)>2.6)return null
   const at = road(q.s)
-  const side = Math.sign((at.x - x) * -dz + (at.z - z) * dx)
+  const normal=(at.z-z)*dx-(at.x-x)*dz
+  if(Math.abs(normal)<q.segment.width+.38)return null
+  const side = Math.sign(normal)
   return wall.frontage={q,side,x,z}
 }
 
@@ -514,21 +533,27 @@ export function trim(batch, wall, seed, modern, material, record) {
   const front=frontage(wall)
   if(!front)return
   const {q,side,x,z}=front
+  // At party walls the road may still be near enough in plan. A projection
+  // into the house next door would stick out of its roof.
+  for(const u of [-width*.39,0,width*.39]){
+    if(inBuilding(x+dx*u-dz*.45*side,z+dz*u+dx*.45*side,base+2,.08,.45))return
+  }
   const yaw=Math.atan2(dz,dx)
   function add(u,y,depth,w,h,d,c){
     batch.prop(x+dx*u-dz*depth*side,y,z+dz*u+dx*depth*side,w,h,d,c,yaw)
   }
-  function supported(y) {
-    if (!wall.triangles) return true
-    return section(wall, y).some(([a, b]) => a <= left + 0.15 && b >= right - 0.15)
+  function supported(low,high) {
+    return supportedSpans(wall,low,high,width-.12).some(([a, b]) => a <= left + .06 && b >= right - .06)
   }
   const stone=record?shade(record.tint,.93,22):0xddc7ac
-  if (supported(top - 0.25)) add(0, top - 0.25, 0, width, 0.26, 0.54, modern ? 0x9caab1 : stone)
+  if (supported(top-1.6,top-.17)) {
+    add(0,top-.31,.045,width-.18,.21,.32,modern?0x9caab1:stone)
+  }
   const floors = record ? record.m : Math.round(height / (material.userData.storey ?? (modern ? 3.7 : 3.26)))
   const balcony = record
     ? record.style === 0 && record.m >= 3 && seed % 3 && base + record.sill + (record.m >= 4 ? record.storey : 0) - 0.13
     : !modern && !material.userData.storey && floors >= 4 && seed % 3 && base + height * 2 / floors
-  if (balcony && supported(balcony)) {
+  if (balcony && supported(balcony-.1,balcony+.95)) {
     const y=balcony
     add(0,y,.27,width-.36,.19,.86,record?shade(record.tint,.95,18):0xe7d2b3)
     add(0,y+.87,.64,width-.4,.06,.06,0x39404a)
@@ -541,7 +566,7 @@ export function trim(batch, wall, seed, modern, material, record) {
     u = record.first + (seed % record.n) * record.pitch - width / 2
     if (Math.abs(u) > width / 2 - 1.2) return
   }
-  if (!supported(q.y + 1.4)) return
+  if (!supported(q.y+.5,q.y+3.01)) return
   // A stone threshold and basement bridge the DEM cut along the kerb.
   add(0, q.y - 0.59, 0.025, width, 1.55, 0.095, record ? shade(record.tint, .74) : modern ? 0x7d848a : 0xb7a285)
   add(u, q.y - 0.48, 0.27, 2.15, 1.17, 0.57, 0xc4b295)
