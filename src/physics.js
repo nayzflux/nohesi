@@ -1,5 +1,5 @@
 import {
-  beginSuspension, finishSuspension, mass, gravity, wheelbase, track, radius, frontArm, rearArm
+  beginSuspension, finishSuspension, supportHull, mass, gravity, wheelbase, track, radius, frontArm, rearArm
 } from './chassis.js'
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -38,6 +38,7 @@ export function createCar() {
   return {
     x: 0, z: 0, yaw: 0,
     vy: 0, pitchRate: 0, rollRate: 0,
+    tumbled: false, roof: false,
     speed: 0, lateral: 0, yawRate: 0,
     ax: 0, ay: 0, steer: 0, steerVelocity: 0, rpm: 950,
     gear: 1, shiftTime: 0, reverseTime: 0,
@@ -102,7 +103,7 @@ function steer(car, input, enabled, dt, assist) {
 }
 
 // Positive lateral forces and yaw turn right. Distances are in metres, time in seconds.
-export function drive(car, input, aids, dt = step, grip = 1) {
+export function drive(car, input, aids, dt = step, grip = 1, ground) {
   const velocity = Math.abs(car.speed)
   const speedSign = Math.sign(car.speed)
   steer(car, input, aids.steeringInertia !== false, dt, aids.catch !== false)
@@ -226,6 +227,21 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   finishSuspension(car, frame, longitudinal - drag, lateral, dt, vehicleScale)
   car.ax = smooth(car.ax, longitudinal / mass, 16, dt)
   car.ay = smooth(car.ay, lateral / mass, 16, dt)
+  if (car.air) {
+    // In flight yaw rotates the frame, not the trajectory. Transform the
+    // velocity exactly, including sideslip, without steering intervention.
+    const angle = car.yawRate * dt
+    const c = Math.cos(angle), s = Math.sin(angle)
+    const speed = car.speed
+    const drag = 1 / (1 + .59*Math.hypot(speed,car.lateral)*dt/mass)
+    car.speed = drag*(speed*c + car.lateral*s)
+    car.lateral = drag*(car.lateral*c - speed*s)
+    car.yaw += angle
+    car.x += (Math.sin(car.yaw) * car.speed + Math.cos(car.yaw) * car.lateral) * dt
+    car.z += (-Math.cos(car.yaw) * car.speed + Math.sin(car.yaw) * car.lateral) * dt
+    if (car.hullTime) supportHull(car, dt, vehicleScale, ground)
+    return
+  }
   car.speed += (longitudinal / mass + car.lateral * car.yawRate) * dt
   car.lateral += (lateral / mass - car.speed * car.yawRate) * dt
   if (stability && contact) {
@@ -246,4 +262,5 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   car.yaw += car.yawRate * dt
   car.x += (Math.sin(car.yaw) * car.speed + Math.cos(car.yaw) * car.lateral) * dt
   car.z += (-Math.cos(car.yaw) * car.speed + Math.sin(car.yaw) * car.lateral) * dt
+  if (car.hullTime) supportHull(car, dt, vehicleScale, ground)
 }

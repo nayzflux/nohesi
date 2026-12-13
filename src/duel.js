@@ -1,5 +1,6 @@
 // Shared between the in-memory lobby and the browser. Keep the map and all
 // render dependencies out of the server process.
+import { tripChassis } from './chassis.js'
 import { clamp, playerHalfWidth, playerHalfLength } from './physics.js'
 
 const invInertia = 3 / (playerHalfWidth ** 2 + playerHalfLength ** 2)
@@ -129,10 +130,11 @@ export function applyContact(game, impact) {
   const { car } = game
   const { dx, dz, dvx, dvz, spin, severity } = impact
   const c = Math.cos(car.yaw), s = Math.sin(car.yaw)
-  const forward = car.speed
+  const forward = car.speed, lateral = car.lateral
   const side = -Math.sign(c * dvx + s * dvz)
   car.speed += s * dvx - c * dvz
   car.lateral += c * dvx + s * dvz
+  if(car.wheels)tripChassis(car,forward,lateral,{severity,wall:false})
   car.yawRate = clamp(car.yawRate + spin, -5, 5)
   car.x += dx
   car.z += dz

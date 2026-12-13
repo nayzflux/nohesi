@@ -369,6 +369,14 @@ export function streetWalls(raw, reserved, roads) {
   return walls
 }
 
+// The aligned M7, ramps and Galliéni tramway already build these decks.
+// Clipping the older CityGML shells over the lanes left floating triangles.
+// Match the actual survey anchors, never all bridges in a neighbourhood.
+const replacedDecks=new Set([
+  '-1996:-3436,1672,11838','-1996:-3155,1686,10579','-1996:-2843,1690,10666',
+  '-996:-2593,1700,10067'
+])
+
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
   const raw=batch
@@ -412,6 +420,7 @@ export function architecture(tile,batch,materials,far=false) {
   // All triangles in a plane share the same UV origin, including cut-out walls.
   const buildings = cityModels(tile)
   for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
+    if(bridge && replacedDecks.has(tile.key+':'+xyz.slice(0,3).join(',')))continue
     let x=0,z=0,base=Infinity,top=-Infinity
     const points=[]
     for(let i=0;i<xyz.length;i+=3) {

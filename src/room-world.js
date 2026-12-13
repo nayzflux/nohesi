@@ -29,11 +29,11 @@ export function roomWorld(){
 
   function report(game,room,paused){
     if(!game.sharedTraffic)attach(game)
-    const {x,y,z,yaw,speed,lateral,pitch,roll,vy,steer,braking}=game.car
+    const {x,y,z,yaw,speed,lateral,pitch,roll,pitchRate,rollRate,vy,steer,braking}=game.car
     collect(game)
     return {
       round:room.round,cursor,ack,respawn:currentCar!==game.car,
-      pose:{x,y,z,yaw,pitch,roll,steer,brake:!!braking,vy:paused?0:vy,speed:paused?0:speed,lateral:paused?0:lateral},
+      pose:{x,y,z,yaw,pitch,roll,pitchRate:paused?0:pitchRate,rollRate:paused?0:rollRate,steer,brake:!!braking,vy:paused?0:vy,speed:paused?0:speed,lateral:paused?0:lateral},
       damage:Array.from(pending.values()).slice(0,16),hits:sendHits(game)
     }
   }

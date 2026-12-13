@@ -1,5 +1,6 @@
 import { advanceTurn, predictTraffic, requestYield, steerAcrossSeam } from './synced-traffic.js'
 import { collide, collideTransitFleet } from './collisions.js'
+import { tripChassis } from './chassis.js'
 import { hitWreckage, obstacleGap } from './wreckage.js'
 import { hitFurniture } from './impacts.js'
 import { hitRetaining } from './retaining.js'
@@ -728,6 +729,17 @@ function underWheels(car) {
   return { y: (front + rear) / 2, slope: (front - rear) / (2 * reach), bank: (right - left) / (2 * half), paved, soft }
 }
 
+// During a rollover the contacting roof or wing can be well outside the
+// wheel probes. Resolve it against the same street level as the driver.
+function hullGround(x,z,level) {
+  const g=groundAt(x,z,level)
+  if (g.land) {
+    const water=waterHeight(x,z)
+    if (water!==undefined) return water-.45
+  }
+  return g.y
+}
+
 const limits = [-5750, 7190, -5750, 7670]
 
 // Whatever really stops a car: walls, a bank too high to climb, the edge of
@@ -859,11 +871,6 @@ function simulate(game, input, dt) {
   // Slope under the car, eased over the joints of the profile; its change is
   // the vertical acceleration felt by the suspension over crests and dips.
   const under = underWheels(car)
-  if(under.level!==undefined && Math.min(car.y,under.lowTyre)<=under.level+.07) {
-    if(game.score.pending)endCombo(game.score,true)
-    plunge(game,under.level)
-    return
-  }
   const slope = clamp(under.slope, -0.5, 0.5)
   const eased = slope + ((car.grade ?? slope) - slope) * Math.exp(-dt * 7)
   car.heave = clamp((eased - (car.grade ?? eased)) / dt * car.speed, -8, 11)
@@ -873,17 +880,30 @@ function simulate(game, input, dt) {
   const uneven = under.soft ? 0.75 : under.paved === 1 ? 0.25 : under.paved ? 1 : 0
   car.rumble = clamp(car.rumble ?? 0, 0, 1) * Math.exp(-dt * 9) + (Math.abs(car.speed) > 3 ? uneven * (1 - Math.exp(-dt * 9)) : 0)
   car.soft = under.soft
-  const px = car.x, pz = car.z
-  drive(car, input, game.aids)
-  drive(car, input, game.aids)
+  const px = car.x, pz = car.z, py = car.y
+  car.hullImpact=0
+  drive(car, input, game.aids, step, 1, hullGround)
+  drive(car, input, game.aids, step, 1, hullGround)
+  // Detect the first wet corner in this tick, before the next land probe.
+  if(under.level!==undefined && Math.min(car.y,under.lowTyre+car.y-py,car.hullLow)<=under.level+.07) {
+    if(game.score.pending)endCombo(game.score,true)
+    plunge(game,under.level)
+    return
+  }
   game.distance += Math.abs(game.car.speed) * dt
   // Keep the launch street for recovery. A neighbouring motorway in the
   // opposite direction can be closer in height halfway down a quay.
   if(under.level===undefined)game.location = locate(game.car, game.location.s)
   game.cooldown -= dt
+  const before=car.speed, across=car.lateral
   let impact = collide(game)
   const hit = obstacles(game, px, pz)
   if (hit && (!impact || hit.severity > impact.severity)) impact = hit
+  tripChassis(car,before,across,impact)
+  if (car.hullImpact>2 && (!impact || impact.severity<car.hullImpact)) {
+    impact={x:car.x,y:car.groundY,z:car.z,yaw:car.yaw,grade:car.grade,side:Math.sign(car.roll),
+      forward:car.speed,wall:true,severity:car.hullImpact,time:game.elapsed}
+  }
   for (const t of game.traffic) {
     if (t.stun > 0 && !t.struck) honk(game, t, true)
     t.struck = t.stun > 0

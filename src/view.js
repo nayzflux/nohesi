@@ -102,6 +102,7 @@ export function createView(canvas, settle = false) {
   let renderCabin
   let heading
   let arm = 1
+  let tumble = 0
   let fov
   let resolution = 1.5
   let push = 0
@@ -182,8 +183,11 @@ export function createView(canvas, settle = false) {
     const cockpit = mode === 3
     const first = mode >= 2
     const far = mode === 1
+    // The chassis pivot rises above the roof on inversion. Keep the
+    // vehicle in frame without rotating the horizon along with the body.
+    tumble = first ? 0 : smooth(tumble, car.tumbled ? 1 : 0, 9, dt)
     const afloat = splash ? 1-Math.exp(-4*(game.elapsed-splash.time)) : 0
-    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push) + afloat*1.35
+    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push) + afloat*1.35 + tumble*.85
     const height = vehicleScale * (cockpit ? -push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
     const yaw = (first ? car.yaw : heading) + look.yaw
     const age = game.impact ? game.elapsed - game.impact.time : 1
@@ -220,7 +224,7 @@ export function createView(canvas, settle = false) {
       arm = Math.min(reach,smooth(arm,reach,5,dt))
       p.set(car.x+(p.x-car.x)*arm, roof+(p.y-roof)*arm, car.z+(p.z-car.z)*arm)
     } else arm = 1
-    const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm)
+    const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm) - .18*tumble
     const nod = tilt + push * 0.015 - kick * 0.031
     const roll = -lean * 0.034 + displacement * 0.036
     if (cockpit) placeCockpit(camera, player.root, eye, look, nod, roll)
@@ -324,7 +328,7 @@ export function createView(canvas, settle = false) {
     arm = 1
     heading = undefined
     fov = undefined
-    push = sway = lean = 0
+    push = sway = lean = tumble = 0
     fx.reset()
   }
   return { render, quality, reset }

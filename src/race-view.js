@@ -248,7 +248,7 @@ function moveRival(r,p,dt){
   const step=Math.min(dt,Math.max(0,horizon-r.age))
   r.age+=dt
   if(jumped||p.x!==prev.x||p.z!==prev.z||p.y!==prev.y||p.yaw!==prev.yaw||
-      speed!==prev.speed||lateral!==prev.lateral){
+      speed!==prev.speed||lateral!==prev.lateral||p.pitch!==prev.pitch||p.roll!==prev.roll){
     const age=clamp((Number(p.age)||0)*.001,0,10)
     const interval=clamp(r.age-age,.025,.5)
     if(jumped){
@@ -261,7 +261,7 @@ function moveRival(r,p,dt){
       if(Math.abs(prev.speed)-Math.abs(speed)>2.6*interval)r.braking=.19
     }
     r.age=age
-    r.last={x:p.x,y:p.y,z:p.z,yaw:p.yaw,speed,lateral}
+    r.last={x:p.x,y:p.y,z:p.z,yaw:p.yaw,speed,lateral,pitch:p.pitch,roll:p.roll}
   }
   const t=Math.min(horizon,r.age),gain=jumped?1:1-Math.exp(-dt*24)
   const pos=r.model.position,vy=clamp(p.vy??Math.tan(r.pitch)*speed,-24,24)
@@ -273,8 +273,13 @@ function moveRival(r,p,dt){
   pos.y+=(p.y+.018+vy*t-pos.y)*gain
   r.yaw+=r.turn*step
   r.yaw+=angle(p.yaw+r.turn*t-r.yaw)*gain
-  const pitch=r.model.rotation.x+((p.pitch??r.pitch)-r.model.rotation.x)*gain
-  const roll=r.model.rotation.z+((p.roll??0)-r.model.rotation.z)*gain
+  // Cross ±π on the short arc and predict a tumbling rival between packets.
+  function rotation(old,reported,rate=0) {
+    const current=old+rate*step
+    return current+angle(reported+rate*t-current)*gain
+  }
+  const pitch=rotation(r.model.rotation.x,p.pitch??r.pitch,p.pitchRate)
+  const roll=rotation(r.model.rotation.z,p.roll??0,p.rollRate)
   r.model.rotation.set(pitch,-r.yaw,roll,'YXZ')
   if(r.solid){
     r.spin=(r.spin-speed*step/(.35*vehicleScale))%(2*Math.PI)

@@ -84,6 +84,15 @@ test('Invalid names, tracks, NaNs, out-of-bounds poses and nonnumeric gates are 
   }
 })
 
+test('A complete roll and its angular velocity survive the lobby relay',()=>{
+  const race=raceLobby()
+  const a=race({action:'create',name:'A',pose:{...pose,roll:3*Math.PI,rollRate:6,pitch:-2.6,pitchRate:-4}})
+  const b=race({action:'join',name:'B',room:a.room})
+  const p=b.players.find(p=>p.name==='A').pose
+  assert.deepEqual([p.roll,p.rollRate,p.pitch,p.pitchRate],[3*Math.PI,6,-2.6,-4])
+  assert.throws(()=>race({...auth(a),pose:{...pose,rollRate:Infinity}}))
+})
+
 test('HTTP accepts local same-origin JSON only and does not cache or echo private inputs', async t => {
   const server = createServer(raceHandler())
   await new Promise((resolve,reject) => server.once('error',reject).listen(0,'127.0.0.1',resolve))

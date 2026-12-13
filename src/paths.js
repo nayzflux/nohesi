@@ -1,5 +1,6 @@
 import { nearest, nearbySegments, width as roadWidth } from './road.js'
 import { landHeight, ground, walkHeight, terrain } from './terrain.js'
+import { pathProfiles } from './path-profiles.js'
 import { reserve } from './clearance.js'
 import { size } from './lyon.js'
 import { lanes, pavements, shapes } from './pavement.js'
@@ -230,7 +231,11 @@ export function paths(tile,batch) {
 export function* pathSteps(tile,batch) {
   let done=0
   const cache=new Map()
-  for (const [kind,w,bridge,p,levels] of tile.paths) {
+  for (const [kind,w,bridge,points,levels] of pathProfiles(tile)) {
+    // The survey line follows the old bank above the cut at Gailleton.
+    // Its exposed end would duplicate the new roadside retaining wall.
+    const p=kind==='retaining_wall' && tile.key===-1996 && points[0]===-2240 && points[1]===10244
+      ? points.slice(0,8) : points
     const rail=kind==='rail'||kind==='tram'
     const bank=kind==='bankCycle'||kind==='bankWalk'
     const cycle=kind==='cycleway'||kind==='bankCycle'
@@ -287,6 +292,22 @@ export function* pathSteps(tile,batch) {
       function band(l,r,low,high,tint) {
         clear.face(A(l,low),A(r,high),B(r,high),B(l,low),tint)
       }
+      // On Galliéni the two tracks, cycleway and footpath share one
+      // concrete deck. The vector survey only gives separate centrelines.
+      // Extend the south rail's substructure under the neighbouring strips,
+      // including across the map tile seam over the motorway.
+      const gallieni=bridge && midX>=-269 && midX<-16 &&
+        Math.abs(midZ-992-(midX+240)*.455)<11 && Math.abs(dx)>.75*length
+      if(gallieni && kind==='tram' && dx>0){
+        // One normal through all survey cuts prevents triangular cracks
+        // between independently sampled track segments.
+        const slab=(point,u,h)=>[point.x-.414*u,point.y+h,point.z+.91*u]
+        const side=(a,b,h,k,ink)=>clear.face(slab(prev,a,h),slab(prev,b,k),slab(node,b,k),slab(node,a,h),ink)
+        const left=-8.55,right=1.65
+        side(left,right,-.24,-.24,0x928977)
+        side(left,right,-.55,-.55,0x72695f)
+        for(const u of [left,right])side(u,u,-.55,-.24,0x998e7f)
+      }
       if(wall){
         // The exposed side of a retaining wall follows the excavation.
         // A fixed two-metre drop used to leave a strip floating on a slope.
@@ -335,6 +356,10 @@ export function* pathSteps(tile,batch) {
         }
       }
       if(stairs||bridge||bank) for(const side of [-1,1]) {
+        // Only the two outside edges and the separation between
+        // tramway and cycleway carry a safety railing.
+        if(gallieni && (cycle || kind==='tram' && side<0 ||
+           kind==='footway' && side*dx>0))continue
         const u=(half-.075)*side
         const adjacent=pt(.5,u+side*.84,0)
         if(!bridge && !stairs && (cycle||adjacent[1]-ground(adjacent[0],adjacent[2])<.76))continue

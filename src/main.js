@@ -150,6 +150,7 @@ function action(name) {
     toast(cameras[settings.camera])
     save()
   } else if (name === 'recover') {
+    if (game.car.tumbled) toastTime = 0
     recover(game)
     timeline.reset(game)
     view.reset()
@@ -375,8 +376,10 @@ function frame(now) {
       get('remaining').textContent = left.toFixed(1).replace('.', ',') + ' s'
       get('progress').style.transform = 'scaleX(' + left / duration + ')'
     }
+    if(game.car.tumbled && game.car.roof && Math.abs(game.car.speed)<2 && !rewinding && toastTime<=0)
+      toast('Voiture retournée · R pour revenir')
     const recent = game.impact && game.elapsed - game.impact.time < 2.4
-    get('retry').hidden = !recent || rewinding || !!race
+    get('retry').hidden = !recent || rewinding || !!race || game.car.tumbled
     get('telemetry').hidden = !settings.telemetryEnabled || !started || rewinding || recent
     const cockpit = settings.camera === 3
     document.body.classList.toggle('inside', cockpit)

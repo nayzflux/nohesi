@@ -5,6 +5,8 @@ import { collide } from '../src/collisions.js'
 import { nearest, locate } from '../src/road.js'
 import { playerHalfLength, playerHalfWidth } from '../src/physics.js'
 import { transitNear, updateTransit } from '../src/transit.js'
+import { stationTracks } from '../src/stations.js'
+import { terrain } from '../src/terrain.js'
 import { trams } from '../src/tram.js'
 
 const point = { x: 850, z: -255 }
@@ -81,7 +83,20 @@ test('A tram stays on the raised deck across the untagged bridge joint', () => {
     const units = transitNear(position, 0, 30)
     assert.equal(units.length, 3)
     for (const p of units) {
-      assert.ok(p.y > 171 && p.y < 172 && Math.abs(p.pitch) < .1)
+      // The corrected west approach climbs through 172 m. Measure each
+      // articulated body against its own rail, allowing for the axle span.
+      let gap = Infinity, railY
+      for (const q of stationTracks(terrain(p.x, p.z))) {
+        if (q.kind !== 'tram') continue
+        const x = p.x - q.a.x, z = p.z - q.a.z
+        const d = Math.min(q.len, Math.max(0, x*q.dx + z*q.dz))
+        const dist = Math.hypot(x - d*q.dx, z - d*q.dz)
+        if (dist >= gap) continue
+        gap = dist
+        railY = q.y + q.rise*d/q.len
+      }
+      assert.ok(gap < .1 && Math.abs(p.y - railY) < .16)
+      assert.ok(p.y > 171 && Math.abs(p.pitch) < .1)
     }
   } finally {
     updateTransit([])

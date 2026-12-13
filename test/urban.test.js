@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { prism } from '../src/clearance.js'
+import { prism, roadCandidates } from '../src/clearance.js'
 import { network, road, segmentAt, width, nearbySegments, roadTiles } from '../src/road.js'
 import { blockAt, inBuilding } from '../src/placement.js'
 import { landHeight, terrain } from '../src/terrain.js'
 import { structure } from '../src/structures.js'
-import { retainingWalls, hitRetaining } from '../src/retaining.js'
+import { retainingWalls, hitRetaining, drawRetaining } from '../src/retaining.js'
 import { tileId } from '../src/lyon.js'
 import { sector } from '../src/horizon.js'
 
@@ -19,6 +19,99 @@ test('Retaining walls leave clearance for the lower carriageways',()=>{
     }
   }
   assert.ok(count>0)
+})
+
+test('bridge abutments and steep banks clear driving envelopes and overhead approaches',()=>{
+  let count=0,above=0,below=0
+  for(const key of roadTiles.keys())for(const {a,b,abutment,bank} of retainingWalls(key)) {
+    if(!abutment&&!bank)continue
+    count++
+    const points=[[a.x,a.y,a.z],[b.x,b.y,b.z],[b.x,b.cap,b.z],[a.x,a.cap,a.z]]
+    for(const q of roadCandidates(points,.28,.05,6.06)) {
+      assert.equal(prism(points,q,.28,.05,q.tunnel?6.06:4.24),null,'opening blocked at '+q.s)
+    }
+    const x=(a.x+b.x)/2,z=(a.z+b.z)/2
+    for(const q of nearbySegments(x,z,4)) {
+      const u=x-q.a.x,v=z-q.a.z,t=u*q.dx+v*q.dz
+      if(t<0||t>q.len||Math.abs(u*q.dz-v*q.dx)>q.width+1)continue
+      const car=road(q.s+t)
+      if(car.y<(a.cap+b.cap)/2-.2)below++
+      else above++
+      hitRetaining(car,()=>assert.fail('hit on the driving line at '+(q.s+t)))
+    }
+  }
+  assert.ok(count>0&&above>0&&below>0)
+})
+
+test('Gailleton — four continuous runs, trimmed caps and embankments clear both levels',()=>{
+  const keys=[-1996,-996]
+  const walls=keys.flatMap(retainingWalls).filter(w=>w.bank)
+  for(const [id,side,start,end] of [[6982,1,130,299],[6982,-1,178,224],[6978,1,146,313],[6978,-1,210,256]]) {
+    const run=walls.filter(w=>w.q.id===id&&w.side===side).sort((a,b)=>a.q.s-b.q.s)
+    assert.ok(run.length>3)
+    const chain=(w,p)=>w.q.s-network[id].start+(p.x-w.q.a.x)*w.q.dx+(p.z-w.q.a.z)*w.q.dz
+    assert.ok(Math.abs(chain(run[0],run[0].a)-start)<1)
+    assert.ok(Math.abs(chain(run.at(-1),run.at(-1).b)-end)<1)
+    for(let i=1;i<run.length;i++){
+      const p=run[i-1].b,r=run[i].a
+      assert.ok(Math.hypot(p.x-r.x,p.z-r.z,p.cap-r.cap)<.002,'open joint at '+run[i].q.s)
+    }
+  }
+  // Check all four newly aligned runs with 28 cm of extra clearance.
+  // Existing portal walls in the same tiles have a 2.5 cm design margin.
+  const portals=keys.flatMap(retainingWalls).filter(w=>!w.abutment&&!w.bank)
+  for(const key of keys)drawRetaining(key,{face(a,b,c,d){
+    const points=d?[a,b,c,d]:[a,b,c]
+    const portal=portals.some(w=>a[0]===w.a.x&&a[2]===w.a.z&&b[0]===w.b.x&&b[2]===w.b.z)
+    const margin=portal ? .025 : .28
+    for(const q of roadCandidates(points,margin,.05,6.06))
+      assert.equal(prism(points,q,margin,.05,q.tunnel?6.06:4.24),null,'trim crossing lane '+q.s)
+  }})
+})
+
+test('Gailleton — continuous river bank and median around the curved lower road',()=>{
+  for(let s=698200195;s<=698200216;s+=.25) {
+    const p=road(s),q=segmentAt(s)
+    const walls=retainingWalls(tileId(p.x,p.z))
+    for(const side of [-1,1]) {
+      const along=v=>(v.x-p.x)*q.dx+(v.z-p.z)*q.dz
+      const level=side===1?2:.72
+      const present=walls.some(w=>{
+        const {a,b}=w
+        // The shared mitre can put the hit just inside the next section.
+        if(!w.bank||w.q.id!==q.id||w.side!==side||along(a)>0||along(b)<0)return false
+        const t=-along(a)/(along(b)-along(a))
+        const x=a.x+(b.x-a.x)*t-p.x,z=a.z+(b.z-a.z)*t-p.z
+        const offset=side*(z*q.dx-x*q.dz)
+        return offset>4.7&&offset<4.9&&a.y+(b.y-a.y)*t<=p.y+.15&&a.cap+(b.cap-a.cap)*t>=p.y+level
+      })
+      assert.ok(present,'missing bank at '+s+' on side '+side)
+      let blocked=false
+      hitRetaining(road(s,side*4.22),()=>{blocked=true})
+      assert.ok(blocked,'passable bank at '+s+' on side '+side)
+    }
+    hitRetaining(p,()=>assert.fail('lower lane blocked at '+s))
+  }
+})
+
+test('Galliéni — the curved ramp rests on the bank, both levels remain driveable',()=>{
+  for(let s=698200248;s<=698200263;s+=.5) {
+    const p=road(s),q=segmentAt(s)
+    const walls=retainingWalls(tileId(p.x,p.z))
+    const along=v=>(v.x-p.x)*q.dx+(v.z-p.z)*q.dz
+    const wall=walls.find(w=>(w.abutment||w.bank)&&w.q===q&&w.side===1&&along(w.a)<=0&&along(w.b)>=0)
+    assert.ok(wall,'gap along the quay at '+s)
+    const {a,b}=wall
+    const t=-along(a)/(along(b)-along(a))
+    assert.ok(a.y+(b.y-a.y)*t<=p.y&&a.cap+(b.cap-a.cap)*t>=p.y+3.8)
+    hitRetaining(p,()=>assert.fail('lower lane blocked at '+s))
+    let hit=false
+    hitRetaining(road(s,4.2),()=>{hit=true})
+    assert.ok(hit,'passable wall at '+s)
+  }
+  for(let s=703100198;s<703100217;s+=.25) {
+    hitRetaining(road(s),()=>assert.fail('upper lane blocked at '+s))
+  }
 })
 
 test('Quai Arloing — solid approach below the quay, free road above and below',()=>{

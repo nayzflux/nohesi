@@ -122,6 +122,16 @@ export function porsche() {
   }
   body(shell,rubber,[[-2.2,.52,.139,.41],[-1.85,.62,.13,.559],[-.83,.682,.125,.676],[1.84,.706,.127,.735],[2.25,.618,.188,.603]])
 
+  // Flat floor and longitudinal stiffeners, exposed on a rollover.
+  part(carbon,0,.119,-.24,1.22,.024,2.77)
+  for(const s of [-1,1]) {
+    part(rubber,s*.49,.111,-.13,.052,.044,2.54)
+    part(alloy,s*.23,.111,1.46,.064,.065,.87)
+    for(const z of [-1.23,1.21])part(carbon,s*.56,.18,z,.39,.069,.085).rotation.y=s*.37
+  }
+  part(carbon,0,.124,1.47,.36,.065,.63)
+  for(let i=-3;i<=3;i++)part(rubber,i*.047,.091,1.47,.019,.02,.56)
+
   // Splitter and intake vanes, the twin ducts in the bonnet and round
   // headlamps. Each projector has four running-light elements.
   body(shell,carbon,[[-2.399,.608,.087,.126],[-2.348,.788,.083,.144],[-2.205,.953,.082,.148],[-1.831,.99,.09,.158]])

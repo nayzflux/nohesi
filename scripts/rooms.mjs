@@ -22,14 +22,15 @@ function trackId(value) {
 
 function position(p) {
   if (p == null) return null
-  const { x, y, z, yaw, speed, lateral = 0, pitch = 0, roll = 0, vy = 0, steer = 0, brake = false, gate = 0, finished = false } = p
-  check([x,y,z,yaw,speed,lateral,pitch,roll,vy,steer].every(Number.isFinite) &&
-    Math.abs(pitch)<=2 && Math.abs(roll)<=2 && Math.abs(vy)<=150 && Math.abs(steer)<=1.6 && typeof brake==='boolean' &&
+  const { x, y, z, yaw, speed, lateral = 0, pitch = 0, roll = 0, pitchRate = 0, rollRate = 0, vy = 0, steer = 0, brake = false, gate = 0, finished = false } = p
+  check([x,y,z,yaw,speed,lateral,pitch,roll,pitchRate,rollRate,vy,steer].every(Number.isFinite) &&
+    Math.abs(pitch)<=1e6 && Math.abs(roll)<=1e6 &&
+    Math.abs(pitchRate)<=100 && Math.abs(rollRate)<=100 && Math.abs(vy)<=150 && Math.abs(steer)<=1.6 && typeof brake==='boolean' &&
     Math.abs(x) <= 10_000 && Math.abs(z) <= 10_000 && Math.abs(y) <= 2_000 &&
     Math.abs(yaw) <= 1e6 && Math.abs(speed) <= 250 && Math.abs(lateral)<=160 &&
     Number.isInteger(gate) && gate >= 0 && gate <= 100_000 && typeof finished === 'boolean')
   // Only relay the known scalar fields, never arbitrary client properties.
-  return { x, y, z, yaw, speed, lateral, pitch, roll, vy, steer, brake, gate, finished }
+  return { x, y, z, yaw, speed, lateral, pitch, roll, pitchRate, rollRate, vy, steer, brake, gate, finished }
 }
 
 function settings(room,request) {

@@ -1,5 +1,6 @@
 import { size } from './lyon.js'
 import { terrain, walkHeight } from './terrain.js'
+import { pathProfiles } from './path-profiles.js'
 import { trackHeight } from './paths.js'
 import { volume, obstructs, prism } from './clearance.js'
 import { traces, byStop } from './map/platforms.js'
@@ -12,7 +13,7 @@ export function stationTracks(tile) {
   const tracks = []
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
     const neighbor = terrain(tile.x0 + i * size, tile.z0 + j * size)
-    for (const [kind, width, bridge, line, levels] of neighbor?.paths ?? []) {
+    for (const [kind, width, bridge, line, levels] of pathProfiles(neighbor)) {
       if (kind !== 'tram' && kind !== 'rail') continue
       for (let n = 2; n < line.length; n += 2) {
         const x = line[n - 2] / 10, z = line[n - 1] / 10

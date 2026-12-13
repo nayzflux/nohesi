@@ -2,11 +2,13 @@
 // sidewalk and the upper parallel road may occupy the same survey cell.
 // Connect them with an upright wall shared by the renderer and collisions.
 import { network, nearbySegments, roadTiles } from './road.js'
-import { frame, surfaceY } from './surface.js'
-import { prism } from './clearance.js'
+import { frame, sample, surfaceY } from './surface.js'
+import { landHeight } from './terrain.js'
+import { prism, reserve } from './clearance.js'
 import { tileId } from './lyon.js'
+import { abutmentWalls, bankWalls } from './retaining-backs.js'
 
-const approaches=new Set(), cache=new Map()
+const approaches=new Set(), cache=new Map(),contacts=new Map()
 for(const {segments} of network){
   for(let i=0;i<segments.length;i++){
     if(!segments[i].tunnel)continue
@@ -61,13 +63,57 @@ export function retainingWalls(key){
       walls.push({a,b,dx:dx/len,dz:dz/len,len,side,q})
     }
   }
+  abutmentWalls(key,walls)
+  bankWalls(key,walls)
+  // An interchange can contain hundreds of short cut panels. Index the
+  // footprint once, expanded by the car's half-length and contact radius.
+  for(const wall of walls) {
+    const {a,b}=wall
+    const left=Math.floor((Math.min(a.x,b.x)-3)/32),right=Math.floor((Math.max(a.x,b.x)+3)/32)
+    const near=Math.floor((Math.min(a.z,b.z)-3)/32),far=Math.floor((Math.max(a.z,b.z)+3)/32)
+    for(let i=left;i<=right;i++)for(let j=near;j<=far;j++) {
+      const cell=i*10000+j
+      if(!contacts.has(cell))contacts.set(cell,[])
+      contacts.get(cell).push(wall)
+    }
+  }
   return walls
 }
 
 export function drawRetaining(key,batch){
-  for(const {a,b} of retainingWalls(key)){
+  const clear=reserve(batch,{margin:.31,bottom:-.1,top:4.28,tunnelTop:6.1})
+  for(const {a,b,q,side,abutment,bank} of retainingWalls(key)){
     const band=(low,high,color)=>batch.face([a.x,low(a),a.z],[b.x,low(b),b.z],
       [b.x,high(b),b.z],[a.x,high(a),a.z],color)
+    if(bank) {
+      // The top edge has a real width, with shared mitres around curves.
+      // Never wrap trim around the artificial diagonal of a clipped face.
+      const f=frame(q)
+      const cross=p=>{
+        const t=sample(q,p.x,p.z).t
+        const nx=side*(f.nax+(f.nbx-f.nax)*t),nz=side*(f.naz+(f.nbz-f.naz)*t)
+        const point=(d,y)=>[p.x+nx*d,y,p.z+nz*d]
+        const lip=point(.29,p.cap),rear=point(.29,p.y)
+        const run=side<0?1.25:3.6
+        const toe=point(run,0)
+        toe[1]=Math.min(p.cap-.21,landHeight(toe[0],toe[2],false)-.16)
+        return [point(0,p.cap),lip,point(.29,p.cap-.18),toe,rear]
+      }
+      const l=cross(a),r=cross(b)
+      const neck=p=>Math.max(p.y,p.cap-.16)
+      const base=p=>Math.min(neck(p),p.y+2.55)
+      band(p=>p.y,base,0x897e70)
+      band(base,neck,0xaca394)
+      band(neck,p=>p.cap,0xd1c4ae)
+      clear.face(l[0],r[0],r[1],l[1],0xd1c4ae)
+      clear.face(l[1],r[1],r[4],l[4],0xa69b8a)
+      clear.face(l[2],r[2],r[3],l[3],0x88965e)
+      continue
+    }
+    if(abutment) {
+      band(p=>p.y,p=>p.cap,0xaaa18f)
+      continue
+    }
     band(p=>p.y-.32,p=>p.y+.36,0x776e62)
     band(p=>p.y+.36,p=>p.cap-.28,0xab9d8b)
     band(p=>p.cap-.28,p=>p.cap-.2,0x786e62)
@@ -75,22 +121,25 @@ export function drawRetaining(key,batch){
   }
 }
 
-// Index only approaches, well before a passing car reaches their kerbs.
+// Load the neighbouring cells before the car reaches a new tile.
 export function hitRetaining(car,strike){
   const key=tileId(car.x,car.z),sin=Math.sin(car.yaw),cos=Math.cos(car.yaw)
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
-    for(const {a,dx,dz,b,len} of retainingWalls(key+i*1000+j)){
-      if(Math.abs(a.x-car.x)>len+3||Math.abs(a.z-car.z)>len+3)continue
-      for(const arm of [1.32,0,-1.32]){
-        const x=car.x+sin*arm-a.x,z=car.z-cos*arm-a.z
-        const d=Math.min(len,Math.max(0,x*dx+z*dz)),t=d/len
-        if(car.y>=a.cap+(b.cap-a.cap)*t-.1||car.y+1.3<a.y+(b.y-a.y)*t)continue
-        const u=x-d*dx,v=z-d*dz,r=Math.hypot(u,v)
-        if(r>=.9||r<1e-6)continue
-        car.x+=u/r*(.9-r)
-        car.z+=v/r*(.9-r)
-        strike(u/r,v/r,arm,.1)
-      }
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)retainingWalls(key+i*1000+j)
+  const cell=Math.floor(car.x/32)*10000+Math.floor(car.z/32)
+  for(const {a,dx,dz,b,len,abutment,bank} of contacts.get(cell)??[]){
+    if(Math.abs(a.x-car.x)>len+3||Math.abs(a.z-car.z)>len+3)continue
+    for(const arm of [1.32,0,-1.32]){
+      const x=car.x+sin*arm-a.x,z=car.z-cos*arm-a.z
+      const d=Math.min(len,Math.max(0,x*dx+z*dz)),t=d/len
+      // On a steep deck the front and rear probes share the chassis height
+      // even though their tyres lie at different heights. Test at bumper
+      // height on abutments so an uphill probe never hits its own deck.
+      if(car.y+(abutment||bank ? .58 : .1)>=a.cap+(b.cap-a.cap)*t||car.y+1.3<a.y+(b.y-a.y)*t)continue
+      const u=x-d*dx,v=z-d*dz,r=Math.hypot(u,v)
+      if(r>=.9||r<1e-6)continue
+      car.x+=u/r*(.9-r)
+      car.z+=v/r*(.9-r)
+      strike(u/r,v/r,arm,.1)
     }
   }
 }

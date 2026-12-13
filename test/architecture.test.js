@@ -210,6 +210,25 @@ test('a passage across a block is not lined across its entrance',()=>{
   }
 })
 
+test('Gailleton and Galliéni do not draw obsolete bridge shells above the lower lanes',()=>{
+  for(const [x,z,ids] of [[-281,1090,[16,17,18]],[-215,1000,[2]]]){
+    const tile=terrain(x,z)
+    const old=new Set()
+    for(const id of ids){
+      const [bridge,xyz]=buildings(tile)[id]
+      assert.ok(bridge)
+      for(let i=0;i<xyz.length;i+=3)old.add(xyz.slice(i,i+3).map(v=>v/10).join(','))
+    }
+    let faces=0
+    architecture(tile,{prop(){},face(a,b,c,d,color){
+      faces++
+      if(color===0xb8aa98||color===0x8e8073)
+        assert.ok(![a,b,c].some(p=>old.has(p.join(','))),'duplicate deck at '+a)
+    }},materials)
+    assert.ok(faces>0)
+  }
+})
+
 test('Farges model 58 receives its missing roof triangle in the rendered batch',()=>{
   const tile=terrain(-925,30)
   const [,xyz]=buildings(tile)[58]
