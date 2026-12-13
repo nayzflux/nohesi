@@ -1,3 +1,4 @@
+import { fetchLines, matchLine } from './tcl-lines.mjs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,9 @@ const ref=v=>String(v?.value??v??'')
 
 export function positions(payload) {
   const service=payload.Siri?.ServiceDelivery
-  const vehicles=[]
+  // A delivery can contain multiple reports per VehicleRef, even on
+  // different lines near a terminus. Keep just the newest measurement.
+  const latest=new Map()
   for(const delivery of many(service?.VehicleMonitoringDelivery)){
     for(const entry of many(delivery.VehicleActivity)){
       const journey=entry.MonitoredVehicleJourney
@@ -23,10 +26,14 @@ export function positions(payload) {
       const id=ref(journey.VehicleRef)||ref(entry.VehicleMonitoringRef)
       const time=Date.parse(entry.RecordedAtTime??service.ResponseTimestamp)
       if(!id || !Number.isFinite(time) || Date.now()-time>180000)continue
-      vehicles.push({x,z,id,line:line.slice(0,8),bearing:Number(journey.Bearing)||0,tram:/^T\d/.test(line)})
+      if(latest.get(id)?.time >= time)continue
+      const vehicle={x,z,id,recorded:time,line:line.slice(0,8),bearing:Number(journey.Bearing)||0,tram:/^T\d/.test(line)}
+      const direction=ref(journey.DirectionRef)
+      if(direction==='inbound'||direction==='outbound')vehicle.dir=direction==='outbound'?1:-1
+      latest.set(id,{time,vehicle})
     }
   }
-  return {time:Date.parse(service?.ResponseTimestamp)||Date.now(),vehicles}
+  return {time:Date.parse(service?.ResponseTimestamp)||Date.now(),vehicles:Array.from(latest.values(),v=>v.vehicle)}
 }
 
 export async function fetchTcl() {
@@ -44,7 +51,8 @@ export async function fetchTcl() {
 
 // The preview server alone has access to the account. No credentials in dist.
 export function liveTransit(){
-  let next=0,pending
+  let next=0,pending,lines,refresh=0
+  const previous=new Map()
   return {
     name:'local-tcl',
     configurePreviewServer(server){
@@ -57,7 +65,16 @@ export function liveTransit(){
         }
         if(Date.now()>next){
           next=Date.now()+15000
-          pending=fetchTcl().catch(()=>null)
+          if(Date.now()>refresh){
+            refresh=Date.now()+6*3600000
+            lines=fetchLines().catch(()=>{refresh=Date.now()+60000;return null})
+          }
+          pending=Promise.all([fetchTcl(),lines]).then(([frame,index])=>{
+            if(index)for(const v of frame.vehicles)v.trace=matchLine(index,v,previous.get(v.id))
+            previous.clear()
+            for(const v of frame.vehicles)previous.set(v.id,v)
+            return frame
+          }).catch(()=>null)
         }
         const data=await pending
         res.writeHead(data?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'})

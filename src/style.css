@@ -20,7 +20,6 @@
 * { box-sizing: border-box }
 body { margin: 0; overflow: hidden }
 .exploring #hud { display: none }
-#liveTransit { position: absolute; left: var(--pad); top: 13vh; background: #101621bf; border-radius: 6px; padding: 5px 9px }
 .exploring #world { cursor: grab; touch-action: none }
 .exploring #world:active { cursor: grabbing }
 #backToCar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #101621cd; z-index: 3; white-space: nowrap; font-size: clamp(11px, 1.6vw, 15px) }

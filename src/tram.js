@@ -6,18 +6,13 @@ import { busLength, tramLength, transitNear, updateTransit } from './transit.js'
 export { liveVehicles } from './transit.js'
 
 async function poll() {
-  const status = document.getElementById('liveTransit')
-  status.hidden = false
-  status.textContent = 'TCL · connexion'
   try {
     const response = await fetch('/tcl.json', { headers: { 'X-Rhone': '1' } })
     if (!response.ok) throw Error()
     const { vehicles } = await response.json()
     updateTransit(vehicles)
-    status.textContent = 'TCL · direct · ' + vehicles.length + ' véhicules'
   } catch {
     updateTransit([])
-    status.textContent = 'TCL indisponible · simulation'
   } finally {
     setTimeout(poll, 16000)
   }

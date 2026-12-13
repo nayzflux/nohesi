@@ -194,6 +194,92 @@ function floorAt(x,z,points,indices,base) {
   return false
 }
 
+// On the inside of a bend the kerb of the next segment can cut back through
+// the recessed wall. Extend the return to the outer envelope of the two
+// adjoining tapers. Short links can lead straight into the next inside
+// corner, so trace the normal as far as the exit of the connected prisms.
+function joinKerb(p,q,side,neighbours,pad,inside) {
+  for(let i=0;i<neighbours.length;i++) {
+    let shift=0
+    for(const other of neighbours) {
+      const {a,b,dx,dz,len}=other
+      const x=p[0]-a.x,z=p[2]-a.z
+      const t=x*dx+z*dz
+      if(t< -pad||t>len+pad)continue
+      const width=a.half??other.width
+      const taper=((b.half??other.width)-width)/len
+      const lateral=side*(z*dx-x*dz)
+      const gap=width+taper*t+pad-lateral
+      if(gap<1e-6||lateral<=0)continue
+      // Moving out along q's normal also changes the position along 'other'.
+      const along=side*(q.dx*dz-q.dz*dx)
+      const gain=q.dx*dx+q.dz*dz-taper*along
+      if(gain<=0)continue
+      const end=along>0?(len+pad-t)/along:along<0?(-pad-t)/along:Infinity
+      shift=Math.max(shift,Math.min(gap/gain,end+.001))
+    }
+    if(!shift)break
+    const x=p[0]-side*q.dz*shift,z=p[2]+side*q.dx*shift
+    if(shift>.35 && !inside?.(x,z))break
+    p[0]=x
+    p[2]=z
+  }
+  return p
+}
+
+// At an oblique entrance, recessing individual wall triangles can expose the
+// hollow shell between them. Intersect the kerb line with the actual slabs.
+// Only back the gaps where *both* a floor and a roof exist, keeping courtyards
+// and openings clear. The measured façade sits 4 cm in front of this lining.
+function backing(batch,q,points,indices,base,colour) {
+  const {a,b,len,dx,dz,grade}=q
+  const pad=clearance.margin+.05, height=clearance.top+.01
+  if(base>Math.min(a.y,b.y)+.4)return
+  for(const side of [-1,1]) {
+    const w=a.half??q.width
+    const taper=((b.half??q.width)-w)/len
+    const point=(t,h)=>{
+      const d=side*(w+pad+taper*t)
+      return [a.x+t*dx-d*dz,a.y+t*grade+h,a.z+t*dz+d*dx]
+    }
+    const signed=p=>{
+      const x=p[0]-a.x,z=p[2]-a.z
+      return z*dx-x*dz-side*(w+pad+taper*(x*dx+z*dz))
+    }
+    const along=p=>(p[0]-a.x)*dx+(p[2]-a.z)*dz
+    const cut=(v,u,x,y)=>along(v)+(along(u)-along(v))*x/(x-y)
+    const floors=[],roofs=[]
+    const ceiling=Math.max(a.y,b.y)+height
+    for(let i=0;i<indices.length;i+=3) {
+      const p=points[indices[i]],r=points[indices[i+1]],s=points[indices[i+2]]
+      const floor=p[1]===base&&r[1]===base&&s[1]===base
+      if(!floor&&Math.min(p[1],r[1],s[1])<ceiling)continue
+      const pa=signed(p),ra=signed(r),sa=signed(s)
+      if((pa<0)===(ra<0)&&(ra<0)===(sa<0))continue
+      const start=(pa<0)!==(ra<0)?cut(p,r,pa,ra):cut(s,p,sa,pa)
+      const end=(ra<0)!==(sa<0)?cut(r,s,ra,sa):cut(s,p,sa,pa)
+      const lo=Math.max(-pad,Math.min(start,end)),hi=Math.min(len+pad,Math.max(start,end))
+      if(hi>lo)(floor?floors:roofs).push([lo,hi])
+    }
+    // Merge the intervals made by adjacent triangles before emitting quads.
+    const spans=pieces=>{
+      const merged=[]
+      for(const span of pieces.sort((a,b)=>a[0]-b[0])) {
+        const last=merged.at(-1)
+        if(last&&span[0]<=last[1]+1e-6)last[1]=Math.max(last[1],span[1])
+        else merged.push(span)
+      }
+      return merged
+    }
+    const cover=spans(roofs)
+    for(const [x,y] of spans(floors))for(const [u,v] of cover) {
+      const l=Math.max(x,u),r=Math.min(y,v)
+      if(r-l<.001)continue
+      batch.face(point(l,clearance.bottom),point(r,clearance.bottom),point(r,height),point(l,height),colour)
+    }
+  }
+}
+
 // CityGML and the road survey disagree by a few decimetres in many narrow
 // streets. Keep the driveable volume empty, but return the part cut out of
 // the wall to the kerb, including the underside of the overhanging storey.
@@ -201,8 +287,16 @@ function floorAt(x,z,points,indices,base) {
 // must remain open and a bridge or a tunnel has its own lining.
 export function streetWalls(raw, reserved, roads) {
   const {margin,bottom,top}=clearance
+  let lining
   const walls={...reserved,face,model(points,indices,base) {
     walls.inside=points?(x,z)=>floorAt(x,z,points,indices,base):null
+    let done
+    lining=points?(q,colour)=>{
+      done??=new Set()
+      if(done.has(q))return
+      done.add(q)
+      backing(reserved,q,points,indices,base,colour)
+    }:null
   }}
   function face(a,b,c,d,colour,material,u=1,v=1,uv,photoUV) {
     const points=d?[a,b,c,d]:[a,b,c]
@@ -239,7 +333,8 @@ export function streetWalls(raw, reserved, roads) {
       if(!cut)continue
       let side=Math.sign(offset(cut[0]))
       const crosses=cut.some(p=>side*offset(p)<.2)
-      if(walls.inside && Math.abs(nx*dz-nz*dx)>.90*length && cut.some(p=>side*offset(p)<.7)) {
+      if(walls.inside && cut.some(p=>side*offset(p)<.7)) {
+        lining(q,colour)
         const t=cut.reduce((sum,p)=>sum+along(p),0)/cut.length
         const inWall=sign=>{
           const d=sign*(width+pad+taper*t+.05)
@@ -249,9 +344,11 @@ export function streetWalls(raw, reserved, roads) {
         if(left!==right)side=left?-1:1
         else if(crosses)continue
       } else if(crosses)continue
+      const neighbours=candidates.filter(r=>r!==q && r.id===q.id && !r.tunnel && !r.bridge &&
+        r.s-q.s<len+width && q.s-r.s<r.len+width && r.dx*dx+r.dz*dz>.5)
       const inset=cut.map(p=>{
         const depth=side*(width+pad+taper*along(p))-offset(p)
-        return [p[0]-dz*depth,p[1],p[2]+dx*depth]
+        return joinKerb([p[0]-dz*depth,p[1],p[2]+dx*depth],q,side,neighbours,pad,walls.inside)
       })
       for(let i=1;i+1<cut.length;i++) {
         const p=cut[0],r=cut[i],s=cut[i+1]

@@ -27,20 +27,24 @@ export function fixtureContact(car, fixture) {
   if(platform) {
     // Intersect each ramp at bumper height. The low end is flush with
     // the pavement, and the two approaches can have different slopes.
-    const {width,length,ramp,tips}=platform
+    const {width,length,ramp,tips,ends,island}=platform
     const height=car.y+.11-y
     if(height<=0) {
       const end=length/2-ramp
-      const a=end+ramp*Math.min(1,height/tips[0])
-      const b=end+ramp*Math.min(1,height/tips[1])
+      // Sample the side struck by the bumper on a cambered approach.
+      const u=clamp(2*(dx*Math.cos(yaw)+dz*Math.sin(yaw))/width,-1,1)
+      const drop=i=>ends ? tips[i]+Math.abs(u)*(ends[i][u<0?0:1]-tips[i]) : tips[i]
+      const a=end+ramp*Math.min(1,height/drop(0))
+      const b=end+ramp*Math.min(1,height/drop(1))
       dx-=Math.sin(yaw)*(b-a)/2
       dz+=Math.cos(yaw)*(b-a)/2
       shape=[width/2,(a+b)/2,0,Infinity]
     } else {
-      // Above the kerb, only the furniture at the rear remains solid.
-      const back=width>2?.28:.15
-      dx-=Math.cos(yaw)*(width/2-back)
-      dz-=Math.sin(yaw)*(width/2-back)
+      // On an island the supports run along the centre, clear of both edges.
+      const back=island?.2:width>2?.28:.15
+      const offset=island?0:width/2-back
+      dx-=Math.cos(yaw)*offset
+      dz-=Math.sin(yaw)*offset
       shape=[back,3.14,2.72,Infinity]
     }
   } else if(dx*dx+dz*dz>16)return

@@ -332,9 +332,9 @@ function frame(now) {
   }
   if (input.lookX || input.lookY || input.lookBack !== look.back) dirty = true
   look.back = input.lookBack
-  if (!get('liveTransit').hidden && !orbit && !menu.open) dirty = true
+  if (query.has('tcl') && !orbit && !menu.open) dirty = true
   if (!menu.open && !orbit && !welcoming && !race?.frozen) {
-    if (input.gas || input.brake || input.steer) started = true
+    if (input.gas || input.brake || input.steer || races.connected) started = true
     rewinding = started && input.rewind && !race
     if (rewinding) {
       game = timeline.rewind(game, dt)

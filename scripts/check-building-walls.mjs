@@ -9,7 +9,8 @@ import { missingFaces, streetWalls } from '../src/architecture.js'
 const tally={models:0,patches:0,cuts:0,alongStreet:0,covered:0,otherRoad:0,centreline:0,unexplained:0,intrusions:0}
 const streets=new Map()
 const clearance={margin:.28,bottom:-.38,top:4.15,tunnelTop:6.05}
-const focus=process.argv.slice(2)
+const focus=process.argv.slice(2).filter(arg=>arg!=='--details')
+const details=process.argv.includes('--details')?[]:null
 
 // Is the sample behind a rendered facet, looking outwards from the road?
 function covers([a,b,c],q,x,y) {
@@ -24,7 +25,7 @@ function covers([a,b,c],q,x,y) {
 
 for(const [key,data] of Object.entries(models)) {
   if(focus.length&&!focus.includes(key))continue
-  for(const [bridge,xyz,indices] of unpack(data)) {
+  for(const [model,[bridge,xyz,indices]] of unpack(data).entries()) {
     if(bridge)continue
     const points=[]
     let base=Infinity
@@ -72,13 +73,17 @@ for(const [key,data] of Object.entries(models)) {
           const side=Math.sign(offset(cut[0]))
           const w=(q.a.half??q.width)*(1-t/q.len)+(q.b.half??q.width)*t/q.len+.29
           const sample=[q.a.x+t*q.dx-q.dz*side*w,mid(1),q.a.z+t*q.dz+q.dx*side*w]
-          if(cut.some(p=>side*offset(p)<.2))tally.centreline++
+          let reason
+          if(cut.some(p=>side*offset(p)<.2))reason='centreline'
           else if(roadCandidates([sample],.28,-.38,6.05).some(r=>
-            r!==q&&prism([sample],r,.28,-.38,r.tunnel?6.05:4.15)))tally.otherRoad++
+            r!==q&&prism([sample],r,.28,-.38,r.tunnel?6.05:4.15)))reason='otherRoad'
           else {
-            tally.unexplained++
+            reason='unexplained'
             if(focus.length)console.log(q.name,q.s,cut)
           }
+          tally[reason]++
+          if(details)details.push({key,model,index:i,s:+q.s.toFixed(3),name:q.name,reason,
+            x:+mid(0).toFixed(2),z:+mid(2).toFixed(2)})
         }
         const row=streets.get(q.name)??{cuts:0,covered:0}
         row.cuts++
@@ -89,8 +94,10 @@ for(const [key,data] of Object.entries(models)) {
   }
 }
 console.log(tally)
+if(details)console.table(details)
 for(const street of ['Rue Montcharmont','Rue de Pazzi','Rue des Augustins','Rue Boissac','Passage Thiaffait',
-  'Rue du Boeuf','Rue Saint-Jean','Rue Saint-Georges','Rue du Doyenné','Rue de la Bombarde','Rue Ferrachat']) {
+  'Rue du Boeuf','Rue Saint Jean','Rue Saint Georges','Rue du Doyenné','Rue de la Bombarde','Rue Ferrachat',
+  'Rue de Gadagne','Rue Saint Nicolas','Rue des Templiers']) {
   if(streets.has(street))console.log(street,streets.get(street))
 }
 if(!tally.models||tally.intrusions)process.exitCode=1

@@ -6,6 +6,7 @@ import { obstructs, volume } from '../src/clearance.js'
 import { stationTracks, crossesTrack, onPlatform } from '../src/stations.js'
 import { fixtureContact, hitFurniture } from '../src/impacts.js'
 import { kit, tramStation } from '../src/fixtures.js'
+import { byStop, traces } from '../src/map/platforms.js'
 
 function local(a, u, w, height = -.34) {
   const c = Math.cos(a.yaw), s = Math.sin(a.yaw)
@@ -25,9 +26,12 @@ test('Both platforms face the tracks and keep the road, rails and ramps clear', 
     assert.equal(crossesTrack(box, stationTracks(tile)), false)
     assert.ok(anchors.filter(b => b !== a).every(b => !onPlatform(a, b.x, b.z, 0)))
     for (const [i, dir] of [-1, 1].entries()) {
-      const { x, z } = local(a, 0, dir * length / 2)
-      assert.ok(Math.abs(walkHeight(x, z) - a.y - tips[i]) < 1e-6)
-      assert.ok(-tips[i] <= a.platform.ramp * .08 + 1e-6)
+      const [left, right] = a.platform.ends[i]
+      for (const [u,h] of [[-width/2,left],[0,tips[i]],[width/2,right]]) {
+        const { x, z } = local(a, u, dir * length / 2)
+        assert.ok(Math.abs(walkHeight(x, z) - a.y - h) < 1e-6)
+        assert.ok(-h <= a.platform.ramp * .08 + 1e-6)
+      }
     }
     // Narrow and full-width variants both fit inside the reserved strip.
     const check = ([x, y, z]) => {
@@ -44,6 +48,40 @@ test('Both platforms face the tracks and keep the road, rails and ramps clear', 
     }
     tramStation(kit(out, 0, 0, 0, 0), a.point[3], a.platform)
   }
+})
+
+test('Both Part-Dieu Villette Sud stops use one island with two accessible edges', () => {
+  const tile = terrain(2198, 123.6)
+  const anchors = fixtures(tile).filter(a => a.kind === 'tram_stop')
+  assert.equal(anchors.length, 1)
+  const [a] = anchors
+  assert.equal(a.platform.source, 958147740)
+  assert.equal(a.platform.island, true)
+  assert.equal(a.shared.length, 1)
+  const width = a.platform.width
+  const edges = new Set()
+  tramStation(kit({
+    prop(x,y,z,w,h,d,tint) { if (tint === 0xffc445) edges.add(x) },
+    face() {}, board() {}
+  }, 0, 0, 0, 0), a.point[3], a.platform)
+  assert.deepEqual(edges, new Set([.19 - width/2, width/2 - .19]))
+  assert.ok(fixtureContact(local(a, 0, 0, 0), a))
+  for (const side of [-1,1]) {
+    assert.equal(fixtureContact(local(a, side * (width/2 - .3), 0, 0), a), undefined)
+    assert.equal(fixtureContact(local(a, side * (width/2 + 1.5), 0), a), undefined)
+  }
+})
+
+test('Perrache has two covered tram platforms, not a second pair at street level', () => {
+  const tile = terrain(-513.7, 918.9)
+  const stops = tile.points.filter(([kind]) => kind === 'tram_stop')
+  assert.equal(stops.length, 2)
+  for (const [,x,z] of stops) {
+    const ways = byStop[x + ',' + z].map(i => traces[i])
+    assert.equal(ways.length, 2)
+    assert.ok(ways.every(([,tunnel]) => tunnel))
+  }
+  assert.equal(fixtures(tile).filter(a => a.kind === 'tram_stop').length, 0)
 })
 
 test('Compact tram totems have a wider collision case than a bus pole', () => {

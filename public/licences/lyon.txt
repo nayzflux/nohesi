@@ -46,4 +46,8 @@ Les matériaux, le trafic, les raccords et certaines altitudes sont interprété
 
 Option locale hors archive · données de positions TCL, SYTRAL Mobilités via data.grandlyon.com
 https://data.grandlyon.com/siri-lite/2.0/vehicle-monitoring.json
+Tracés directionnels des bus et tramways TCL, SYTRAL Mobilités via data.grandlyon.com
+https://www.data.gouv.fr/datasets/lignes-de-bus-du-reseau-transports-en-commun-lyonnais
+https://www.data.gouv.fr/datasets/lignes-de-tramway-du-reseau-transports-en-commun-lyonnais
+Le serveur local rapproche les positions des géométries publiées et le jeu interpole les mouvements.
 Aucune position temps réel ou donnée de compte n’est incluse dans les archives.

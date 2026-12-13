@@ -1,3 +1,4 @@
+import { movement, vehiclePose } from './transit-path.js'
 import { unpack } from './lyon.js'
 import { stationTracks } from './stations.js'
 import rails from './map/tram.js'
@@ -10,15 +11,34 @@ import { clamp } from './physics.js'
 // Each tram section includes half the flexible gangway on either end.
 export const tramLength = 9.16, busLength = 11.5
 const tramParts = ['cab', 'middle', 'tail']
+// A room uses the common simulation clock, even if a driver entered
+// through the local live-transit URL. Restore their feed on leaving.
+let inRoom=false, localFeed=[]
 export let liveVehicles = []
+export function roomTransit(active){
+  inRoom=active
+  liveVehicles=active?[]:localFeed
+}
 export function updateTransit(vehicles, stamp = performance.now()) {
-  const old = new Map(liveVehicles.map(v => [v.id, v]))
-  liveVehicles = vehicles.map(v => {
+  const old = new Map(localFeed.map(v => [v.id, v]))
+  localFeed = vehicles.map(v => {
     const prev = old.get(v.id)
+    // Some polls repeat the previous measurement. Finish the running
+    // interpolation instead of jumping to its destination or restarting it.
+    if(prev?.recorded && v.recorded<=prev.recorded && prev.line===v.line)return prev
     const distance = prev ? Math.hypot(prev.x - v.x, prev.z - v.z) : Infinity
-    const from = distance < 220 ? prev : v
-    return { ...v, stamp, fromX: from.x, fromZ: from.z }
+    const from = distance < 800 && prev.line===v.line && prev.tram===v.tram ? prev : v
+    // Do not turn a stationary bus around on GPS jitter or a stale bearing.
+    const stopped=distance<2 && from===prev && prev.dir===v.dir
+    const bearing=stopped ? prev.bearing : v.bearing
+    const duration=clamp(v.recorded-from.recorded||15000,Math.max(15000,from===prev?distance*40:0),36000)
+    const active=from.motion&&!from.parked&&stamp<from.stamp+from.duration
+    const previous=active ? from.motion.point(from.motion.length*((stamp-from.stamp)/from.duration-1)) : from.motion?.end
+    const start=active&&!stopped ? previous : from
+    return { ...v, stamp, bearing, duration, fromX:start.x, fromZ:start.z, previous,
+      parked:stopped ? (prev.parked??prev.motion) : undefined }
   })
+  if(!inRoom)liveVehicles=localFeed
 }
 
 // Long continuous OSM sections used by the offline timetable.
@@ -92,41 +112,48 @@ function tram(result, speed, line, point) {
   }
 }
 
-function live(result, v, x, z, speed) {
-  const yaw = v.bearing * Math.PI / 180
-  if (v.tram) {
-    const head = onRail(x, z, yaw, 18) ?? { x, z, yaw }
-    // Trace backwards from the cab. The same hinge joins both sections,
-    // including where the broadcast position lies between two OSM nodes.
-    let prev = head, last = 0
-    tram(result, speed, v.line, distance => {
-      const u = prev.x + Math.sin(prev.yaw) * (distance - last)
-      const w = prev.z - Math.cos(prev.yaw) * (distance - last)
-      prev = onRail(u, w, prev.yaw, 3) ?? { x: u, z: w, yaw: prev.yaw }
-      prev.y ??= trackHeight(prev.x, prev.z)
-      last = distance
-      return prev
-    })
-    return
-  }
-  const q = nearest(x, z, -1, 16, -1, undefined, s => !s.tunnel && Math.abs(Math.cos(s.yaw - yaw)) > .78)
-  const direction = q && Math.cos(q.yaw - yaw) < 0 ? -1 : 1
-  const pose = q && road(q.s, laneOffset(q.s, laneCount(q.s) - 1, direction))
-  result.push({ x: pose?.x ?? x, z: pose?.z ?? z, y: pose?.y ?? ground(x, z),
-    yaw: pose ? pose.yaw + (direction < 0 ? Math.PI : 0) : yaw, pitch: Math.atan((pose?.grade ?? 0) * direction),
-    kind: 'bus', line: v.line, speed, halfWidth: 1.24, halfLength: busLength / 2 })
+function fitStreet(p,official){
+  const q=nearest(p.x,p.z,-1,official?9:16,-1,undefined,
+    s=>Math.abs(Math.cos(s.yaw-p.yaw))>.83 && (!s.tunnel||official&&s.major),undefined,p.yaw)
+  if(!q)return {...p,y:ground(p.x,p.z)}
+  const direction=Math.cos(q.yaw-p.yaw)<0?-1:1
+  const pose=road(q.s,laneOffset(q.s,laneCount(q.s)-1,direction))
+  // Keep the longitudinal position from SYTRAL. Only align laterally,
+  // tapering corrections when the vehicle uses a separate busway.
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  const offset=(pose.x-p.x)*c+(pose.z-p.z)*s
+  const shift=offset*clamp(((official?7:10)-Math.abs(offset))/5,0,1)
+  return {x:p.x+c*shift,z:p.z+s*shift,y:pose.y}
+}
+function fitRail(p,official){
+  const rail=onRail(p.x,p.z,p.yaw,official?5:12)
+  if(!rail || Math.cos(rail.yaw-p.yaw)<.75)return {...p,y:trackHeight(p.x,p.z)}
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw)
+  const shift=(rail.x-p.x)*c+(rail.z-p.z)*s
+  return {x:p.x+c*shift,z:p.z+s*shift,y:rail.y??trackHeight(rail.x,rail.z)}
+}
+
+function live(result,v,t){
+  const motion=v.motion??=v.parked??movement(v,v.tram?fitRail:fitStreet)
+  const pose=vehiclePose(motion,v.parked?1:t)
+  if(v.tram)tram(result,pose.speed,v.line,d=>motion.point(pose.s+d))
+  else result.push({...pose,kind:'bus',line:v.line,halfWidth:1.24,halfLength:busLength/2})
 }
 
 export function transitNear(center, time, radius, now = performance.now()) {
   const result = []
   if (liveVehicles.length) {
     for (const v of liveVehicles) {
-      const t = clamp((now - v.stamp) / 15000, 0, 1)
+      const t = clamp((now - v.stamp) / v.duration, 0, 1)
       const dx = v.x - v.fromX, dz = v.z - v.fromZ
       const x = v.fromX + dx * t, z = v.fromZ + dz * t
-      const reach = radius + (v.tram ? 42 : 24)
+      // A bend can take the vehicle well away from the straight GPS chord.
+      const reach = radius + (v.tram ? 42 : 24) + (v.trace ? .65*Math.hypot(dx,dz) : 0)
       if ((center.x - x) ** 2 + (center.z - z) ** 2 > reach ** 2) continue
-      live(result, v, x, z, t < 1 ? Math.hypot(dx, dz) / 15 : 0)
+      const start=result.length
+      live(result,v,t)
+      const actual=result[start]
+      if(Math.hypot(center.x-actual.x,center.z-actual.z)>radius+(v.tram?42:24))result.length=start
     }
     return result
   }

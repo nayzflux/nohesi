@@ -6,7 +6,8 @@ import models from './map/models.js'
 import bearings from './map/benches.js'
 import { blockedByFence } from './enclosures.js'
 import { signage } from './signs.js'
-import { stationTracks, crossesTrack, onPlatform, tramPlatform } from './stations.js'
+import { stationTracks, crossesTrack, onPlatform, tramPlatform, tramMarker,
+  coveredPlatform, platformSurvey, stopAxis } from './stations.js'
 
 // Use the same coordinates as the visible buildings, including courtyard
 // holes. Index the projected triangles, not the convex hull of a large block.
@@ -185,11 +186,21 @@ function platformsOn(tile) {
   const cached=stations.get(tile)
   if(cached && cached.borders===tile.borders)return cached.list
   const list=[]
-  for(const point of tile.points){
+  const stops=tile.points.filter(p=>p[0]==='tram_stop')
+  for(const point of stops){
     const [kind,X,Z]=point
-    if(kind!=='tram_stop')continue
     const site=tramPlatform(X/10,Z/10,stationTracks(tile),list,inBuilding)
-    if(site)list.push({...site,id:kind+':'+X+','+Z,key:tile.key,point,kind,compact:false})
+    const id=kind+':'+X+','+Z
+    if(site)list.push({...site,id,key:tile.key,point,kind,compact:false})
+  }
+  // Both positions can refer to one island. Associate the other direction
+  // after placement so either of the two tracks can supply the best fit.
+  for(const a of list)if(a.platform.island)for(const point of stops){
+    if(list.some(b=>b.point===point))continue
+    const [kind,X,Z]=point,x=X/10,z=Z/10
+    if(Math.hypot(x-a.x,z-a.z)>=17)continue
+    const survey=platformSurvey(x,z,stopAxis(x,z,stationTracks(tile)))
+    if(survey?.id===a.platform.source)(a.shared??=[]).push(kind+':'+X+','+Z)
   }
   stations.set(tile,{borders:tile.borders,list})
   return list
@@ -219,9 +230,12 @@ export function placement(tile) {
     const stop=kind==='tram_stop'||kind==='bus_stop'
     if(stop)tracks??=stationTracks(tile)
     if(kind==='tram_stop'){
-      const anchor=platforms.find(a=>a.id===id)
+      // The surface map omits tram tracks inside buildings. Never put
+      // their totems on a roof or on the next road (Perrache).
+      if(coveredPlatform(originalX,originalZ))return
+      const anchor=platforms.find(a=>a.id===id || a.shared?.includes(id))
       if(anchor){
-        claimed.push(anchor)
+        if(!claimed.includes(anchor))claimed.push(anchor)
         return anchor
       }
       compact=true
@@ -260,6 +274,10 @@ export function placement(tile) {
       return anchor
     }
     const side=p?.offset<0?-1:1
+    if(kind==='tram_stop'){
+      const marker=tramMarker(originalX,originalZ,tracks,attempt)
+      if(marker)return marker
+    }
     const keep=attempt(originalX,originalZ,p?.yaw??0,side)
     if(keep || kind==='wood')return keep
     if(kind==='bench') {

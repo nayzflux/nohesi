@@ -435,7 +435,7 @@ test('SIRI rejects stale and out-of-map positions and omits metro trains', () =>
   }
   const VehicleActivity=[sample('T1'),sample('B'),sample('T3',190000),sample('C3',0,4.42)]
   const {vehicles}=positions({Siri:{ServiceDelivery:{VehicleMonitoringDelivery:{VehicleActivity}}}})
-  assert.deepEqual(vehicles,[{id:'17',line:'T1',x:0,z:0,bearing:0,tram:true}])
+  assert.deepEqual(vehicles,[{id:'17',line:'T1',x:0,z:0,bearing:0,tram:true,recorded:Date.parse(VehicleActivity[0].RecordedAtTime)}])
 })
 
 test('A slide is caught with the driving aids and spins without any help', () => {

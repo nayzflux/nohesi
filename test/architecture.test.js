@@ -5,7 +5,7 @@ import { supportedSpans } from '../src/storefronts.js'
 import { trim } from '../src/facades.js'
 import { buildings } from '../src/placement.js'
 import { terrain } from '../src/terrain.js'
-import { prism, reserve } from '../src/clearance.js'
+import { prism, reserve, roadCandidates } from '../src/clearance.js'
 import { segmentAt, road, width } from '../src/road.js'
 
 const box=[[0,0,0],[6,0,0],[6,0,5],[0,0,5],[0,9,0],[6,9,0],[6,9,5],[0,9,5]]
@@ -127,6 +127,74 @@ test('street cut preserves wall UV, survey ID, overhead return and a tapered roa
     }
   }
   assert.ok(recessed>0&&returns>0)
+})
+
+test('real recessed walls follow bends without being clipped by the next road segment',()=>{
+  // Four open cuts at Part-Dieu and Perrache, plus oblique walls at
+  // Rue des Templiers and on two consecutive short links in the east.
+  const fixtures=[
+    [5998,4,246,495100104,1],
+    [-2997,13,2142,701100087,1],[-2997,13,2145,701100087,1],[-2997,13,2148,701100087,1],
+    [-2001,26,213,615600065,-1],[7998,6,45,1923600080,1]
+  ]
+  for(const [key,model,i,s,side] of fixtures) {
+    const [,xyz,indices]=buildings({key})[model]
+    const points=[]
+    for(let j=0;j<xyz.length;j+=3)points.push(xyz.slice(j,j+3).map(v=>v/10))
+    const q=segmentAt(s)
+    const tri=indices.slice(i,i+3).map(j=>points[j])
+    const cut=prism(tri,q,.28,-.38,4.15)
+    assert.ok(cut)
+    const centre=k=>cut.reduce((sum,p)=>sum+p[k],0)/cut.length
+    const along=p=>(p[0]-centre(0))*q.dx+(p[2]-centre(2))*q.dz
+    const offset=p=>(p[2]-q.a.z)*q.dx-(p[0]-q.a.x)*q.dz
+    let hit=false
+    const raw={face(a,b,c,d,colour,material,u,v,uv,row) {
+      const polygon=d?[a,b,c,d]:[a,b,c]
+      for(const r of roadCandidates(polygon,.26,-.36,6.03)) {
+        assert.equal(prism(polygon,r,.26,-.36,r.tunnel?6.03:4.13),null)
+      }
+      if(!material)return
+      const ax=along(a),bx=along(b)-ax,cx=along(c)-ax
+      const by=b[1]-a[1],cy=c[1]-a[1],det=bx*cy-cx*by
+      if(Math.abs(det)<1e-5)return
+      const h=centre(1)-a[1]
+      const r=(-ax*cy-h*cx)/det,t=(h*bx+ax*by)/det
+      if(r<0||t<0||r+t>1)return
+      const depth=offset(a)*(1-r-t)+offset(b)*r+offset(c)*t
+      if(side*depth<=0)return
+      assert.equal(material,wallMaterial)
+      assert.ok(uv.every(Number.isFinite))
+      assert.deepEqual(row,[17,0,17,0,17,0])
+      hit=true
+    }}
+    const walls=streetWalls(raw,reserve(raw,clearance))
+    walls.model(points,indices,Math.min(...points.map(p=>p[1])))
+    walls.face(...tri,null,0xffffff,wallMaterial,1,1,[0,0,1,0,1,1],[17,0,17,0,17,0])
+    assert.ok(hit,'missing textured return on '+s+' triangle index '+i)
+  }
+})
+
+test('a hollow corner is backed only under the roof and over the floor of its block',()=>{
+  const q={a:{x:0,y:0,z:0},b:{x:6,y:0,z:0},len:6,dx:1,dz:0,width:1,grade:0}
+  const faces=[]
+  const raw={face:(...args)=>faces.push(args)}
+  const walls=streetWalls(raw,reserve(raw,{...clearance,roads:[q]}),[q])
+  // Only one of the two triangular roof panels. Its diagonal meets the kerb
+  // at x=6*z/5. No lining should extend past that edge into the opening.
+  walls.model(box,[...floor,4,5,6,...sides],0)
+  walls.face(box[0],box[1],box[5],box[4],0xffffff,wallMaterial)
+  const lining=faces.filter(([a,b,c])=>[a,b,c].every(p=>Math.abs(p[2]-1.33)<1e-5))
+  assert.ok(lining.length)
+  for(const [a,b,c,d] of lining) {
+    const points=d?[a,b,c,d]:[a,b,c]
+    assert.ok(points.every(p=>p[0]>=6*p[2]/5-1e-6&&p[0]<=6))
+    assert.equal(prism(points,q,.28,-.38,4.15),null)
+  }
+  faces.length=0
+  walls.model(box,[...roof,...sides],0)
+  walls.face(box[0],box[1],box[5],box[4],0xffffff,wallMaterial)
+  assert.ok(faces.every(([a,b,c])=>[a,b,c].every(p=>p[2]===0)))
 })
 
 test('a passage across a block is not lined across its entrance',()=>{

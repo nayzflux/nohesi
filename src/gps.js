@@ -232,7 +232,7 @@ export function itinerary(game, target) {
 
 // Project onto segments, not just vertices. Height keeps a car on the
 // upper deck from completing a route to a tunnel directly beneath it.
-export function follow(route, x, z, y) {
+export function projectRoute(route, x, z, y) {
   const { points } = route
   let best = Infinity, here = 0, index = route.index
   let distance = Infinity, vertical = Infinity
@@ -251,6 +251,11 @@ export function follow(route, x, z, y) {
       vertical = h
     }
   }
+  return {index,here,distance,vertical}
+}
+
+export function follow(route, x, z, y) {
+  const {index,here,distance,vertical}=projectRoute(route,x,z,y)
   route.index = index
   route.off = distance
   const next = route.turns.find(t => t.at > here - 4)
