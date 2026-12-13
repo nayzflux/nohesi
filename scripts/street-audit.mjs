@@ -112,6 +112,8 @@ export function auditTile(key,bytes,index){
 }
 
 export function assertClear(hits) {
-  const blocked=hits.filter(hit=>hit.blocking)
+  // A lateral intrusion by a deck can miss a car centred on the
+  // lower lane and still be visible or driveable from the other side.
+  const blocked=hits.filter(hit=>hit.blocking || hit.kind==='surface')
   if(blocked.length)throw Error('Street clearance failed ('+blocked.length+'). '+JSON.stringify(blocked.slice(0,3)))
 }
