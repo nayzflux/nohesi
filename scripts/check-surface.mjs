@@ -7,7 +7,7 @@ import { contains, covered } from '../src/polygons.js'
 
 const [x0, z0, radius] = process.argv.slice(2).map(Number)
 const every = Number.isFinite(x0) ? 1 : 12
-const bins = [.012, .03, .08, .2, .5, Infinity], counts = bins.map(() => 0)
+const bins = [.012, .03, .08, .2, 1, Infinity], counts = bins.map(() => 0)
 const worst = []
 let segments = 0, cuts = 0, n = 0
 for (const [, list] of roadTiles) {
@@ -64,5 +64,7 @@ for (const [, list] of roadTiles) {
 console.log({ points, doubled, empty })
 if (lost.length) console.table(lost)
 worst.sort((a, b) => b.gap - a.gap)
-console.log({ segments, cuts, bins: Object.fromEntries(bins.map((b, i) => ['<' + b, counts[i]])) })
+// Beyond a metre the two streets are on different levels and the renderer
+// builds a wall between them: a slip road leaving for a trémie, for instance.
+console.log({ segments, cuts, bins: Object.fromEntries(bins.map((b, i) => [b === Infinity ? 'wall' : '<' + b, counts[i]])) })
 console.table(worst.slice(0, 14))
