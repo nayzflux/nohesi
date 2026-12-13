@@ -3,7 +3,8 @@
 // bank along the lower sidewalk, only under the approach to the bridge.
 import { nearbySegments, network } from './road.js'
 import { frame, sample, surfaceY } from './surface.js'
-import { tileId } from './lyon.js'
+import packed from './map/banks.js'
+import { tileId, unpack } from './lyon.js'
 import { reserve } from './clearance.js'
 
 const ends=new Map()
@@ -52,14 +53,14 @@ function height(deck,x,z) {
 // A clip against a crossing street can leave a triangle instead of a whole
 // panel. Split at its middle vertex so contact and rendering can interpolate
 // both the sill and the cap of exactly the same remaining wall.
-function panel(walls,q,side,a,b,c,d,bank=false) {
+function panel(walls,q,side,a,b,c,d,bank=false,median=false) {
   function add(p,r,lo,hi) {
     const dx=r[0]-p[0],dz=r[2]-p[2],len=Math.hypot(dx,dz)
     if(len<.001)return
     const a={x:p[0],z:p[2],y:Math.min(p[1],lo),cap:Math.max(p[1],lo)}
     const b={x:r[0],z:r[2],y:Math.min(r[1],hi),cap:Math.max(r[1],hi)}
     if(Math.max(a.cap-a.y,b.cap-b.y)<.001)return
-    walls.push({a,b,q,side,dx:dx/len,dz:dz/len,len,abutment:!bank,bank})
+    walls.push({a,b,q,side,dx:dx/len,dz:dz/len,len,abutment:!bank,bank,median})
   }
   if(d)return add(a,b,d[1],c[1])
   const along=v=>v[0]*q.dx+v[2]*q.dz
@@ -71,29 +72,10 @@ function panel(walls,q,side,a,b,c,d,bank=false) {
   add(m,r,y,r[1])
 }
 
-// Gailleton / Perrache: the DEM jumps between three different decks in
-// the same cell. Use a continuous crest along each lower pavement. Knots
-// are (chainage in metres, elevation NGF) interpolated from the shoulders
-// clear of the viaduct, with the cap lowered beneath the actual beams.
-// The narrowing median ends BEFORE the two pavements start to overlap.
-const banks=[
-  {id:6982,side:1,levels:[
-    [130,163.7],[145,165.1],[165,166.1],[177,166.45],[190,167.45],[205,167.8],
-    [225,167.9],[240,168.25],[248,168.95],[254,168.85],[259,168.34],[263,168.06],
-    [278,167.55],[291,166.95],[299,167.05]
-  ]},
-  {id:6982,side:-1,median:true,levels:[
-    [178,.14],[188,.95],[218,.95],[224,.14]
-  ]},
-  {id:6978,side:-1,median:true,levels:[
-    [210,.14],[217,.86],[245,.86],[256,.14]
-  ]},
-  {id:6978,side:1,levels:[
-    [146,165.35],[158,166.1],[174,167.5],[193,168.55],
-    [217,168.9],[230,168.6],[238,167.25],[245,166.92],[270,166.7],[302,166.25],[313,166]
-  ]}
-]
-const sections=new Map()
+// Fitted in the offline survey pass, in metres along the route.
+const sections=new Map(), coverage=new Map()
+export function retains(q,side){return !!(coverage.get(q)&(side<0?1:2))}
+const banks=unpack(packed)
 for(const bank of banks) {
   const {id,levels}=bank
   const road=network[id]
@@ -102,6 +84,7 @@ for(const bank of banks) {
     const key=tileId((q.a.x+q.b.x)/2,(q.a.z+q.b.z)/2)
     if(!sections.has(key))sections.set(key,[])
     sections.get(key).push({q,bank})
+    coverage.set(q,(coverage.get(q)??0)|(bank.side<0?1:2))
   }
 }
 
@@ -109,7 +92,7 @@ export function bankWalls(key,walls) {
   for(const {q,bank:{side,levels,median}} of sections.get(key)??[]) {
     const start=q.s-network[q.id].start
     const a=shoulder(q,side,0,.065),b=shoulder(q,side,1,.065)
-    const clear=reserve({face:(a,b,c,d)=>panel(walls,q,side,a,b,c,d,true)},
+    const clear=reserve({face:(a,b,c,d)=>panel(walls,q,side,a,b,c,d,true,median)},
       {margin:.31,bottom:.01,top:4.28,tunnelTop:6.1})
     for(let i=1;i<levels.length;i++) {
       const [s0,h0]=levels[i-1],[s1,h1]=levels[i]
@@ -136,8 +119,7 @@ export function abutmentWalls(key,walls) {
       const dot=dir*(upper.dz*q.dx-upper.dx*q.dz)
       if(Math.abs(dot)<.18)continue
       const side=Math.sign(dot)
-      if(banks.some(b=>b.id===q.id&&b.side===side&&q.s-network[q.id].start<b.levels.at(-1)[0]&&
-        q.s+q.len-network[q.id].start>b.levels[0][0]))continue
+      if(retains(q,side))continue
       // Only consider the bank facing the solid end of the ramp.
       const lateral=side*((p.z-q.a.z)*q.dx-(p.x-q.a.x)*q.dz)
       if(lateral< -1||lateral>q.width+7)continue

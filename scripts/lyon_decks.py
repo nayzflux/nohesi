@@ -16,7 +16,7 @@ sys.path.insert(0,'.geo/lib')
 import numpy as np
 from scipy import sparse as sp
 import osqp
-from lyon_alignments import perrache
+from lyon_alignments import local_frame, overrides
 
 folder = Path('.geo')
 dest = Path('src/map/decks.js')
@@ -42,32 +42,37 @@ def engineering(data):
     not a surface return from a garden or a bus platform above the roadway.
     """
     x,z,y,X,Z,Y,s,length,width,route,order,flags,*_=data.T
-    u,v=perrache(x,z)
-    east,north=perrache(X,Z)
-    U,V=(u+east)/2,(v+north)/2
-    under=(order<0)&(U>-2.5)&(U<251)&(V>-30)&(V<39)&(np.abs(north-v)<length*.25)
-    t=np.clip(U/250.,0,1)
-    # From the Saône to the Rhône. Main bores have a low point near the
-    # east portal. The northern underpass is already low on the west side.
-    goal=161.47+4.83*((t-.83)/.83)**2
-    extra=(V<-4)&(V>-14)
-    goal[extra]=161.6-.28*np.sin(t[extra]*np.pi)
-    south=(V>15)&(V<28)
-    goal[south]=166.38+.96*t[south]+.42*t[south]**3
-    outer=V>28
-    goal[outer]=166.35-3.1*np.sin(np.minimum(1,t[outer]/.88)*np.pi/2)**2
-    weight=np.where(under,11.,0.)
-    # Farges. The slopes run side by side, only a couple of metres apart.
-    # Lidar class 2 oscillates between the two beside the parapet. Respect
-    # each side's surveyed levels instead of averaging across the switchback.
-    sel=(x>-927)&(x<-889)&(z>-42)&(z<32)
-    for r in np.unique(route[sel&(np.hypot(x+924.9,z-29.52)<.24)]):
-        k=np.flatnonzero(route==r)
-        d=s[k]-s[k[0]]+.5*length[k]
-        goal[k]=np.interp(d,[0,8,16,25,34,40,44,50,67.5,77,102,118],
-                           [226.32,227.03,228.04,229.06,230.34,231.01,
-                            231.14,231.32,232.55,233.34,235.53,236.27])
-        weight[k]=20
+    goal=np.zeros_like(y)
+    weight=np.zeros_like(y)
+    for spec in overrides['bores']:
+        u,v=local_frame(spec,x,z)
+        east,north=local_frame(spec,X,Z)
+        U,V=(u+east)/2,(v+north)/2
+        l,r,a,b=spec['profileBounds']
+        under=(order<0)&(U>l)&(U<r)&(V>a)&(V<b)&(np.abs(north-v)<length*.25)
+        weight[under]=spec['weight']
+        for curve in spec['profiles']:
+            mask=under&(V>curve.get('min',-np.inf))&(V<curve.get('max',np.inf))
+            t=np.clip(U[mask]/spec['length'],0,1)
+            base,rise,*extra=curve['coefficients']
+            shape=curve['shape']
+            if shape=='sag':
+                goal[mask]=base+rise*((t-extra[0])/extra[0])**2
+            elif shape=='sin':
+                goal[mask]=base+rise*np.sin(t*np.pi)
+            elif shape=='cubic':
+                goal[mask]=base+rise*t+extra[0]*t**3
+            elif shape=='ease':
+                goal[mask]=base+rise*np.sin(np.minimum(1,t/extra[0])*np.pi/2)**2
+            else:
+                raise ValueError(f'Unsupported bore profile {shape}')
+    for spec in overrides['switchbacks']:
+        px,pz=spec['pivot']
+        for r in np.unique(route[np.hypot(x-px,z-pz)<.24]):
+            k=np.flatnonzero(route==r)
+            d=s[k]-s[k[0]]+.5*length[k]
+            goal[k]=np.interp(d,spec['chainage'],spec['heights'])
+            weight[k]=spec['weight']
     return goal,weight
 
 
@@ -136,6 +141,43 @@ def fit():
             if A and B:
                 samples.append((A,B,target-.45,False,a,b))
     probes=overlap_probes(data)
+    # Close parallel axes inside a bore often have the same XYZ in
+    # the survey. Only a portal can join a tunnel to a surface street.
+    # Measure distance along each uninterrupted underground run.
+    tunnel=order<0
+    start=tunnel & ((route!=np.roll(route,1)) | ~np.roll(tunnel,1))
+    end=tunnel & ((route!=np.roll(route,-1)) | ~np.roll(tunnel,-1))
+    start[0]=end[-1]=True
+    a=np.maximum.accumulate(np.where(start,s,-np.inf))
+    b=np.minimum.accumulate(np.where(end,s+length,np.inf)[::-1])[::-1]
+    i,j=probes[:,:2].T.astype(int)
+    below=np.where(tunnel[i],i,j)
+    pos=s[below]+np.where(tunnel[i],probes[:,2],probes[:,3])
+    depth=np.minimum(pos-a[below],b[below]-pos)
+    buried=(tunnel[i]!=tunnel[j])&(depth>12)&(probes[:,4]==0)
+    probes[buried,4]=np.sign(order[i[buried]]-order[j[buried]])
+    # A converging exit ramp can carry the surface flag before it
+    # actually leaves the tunnel. A continuous common junction nearby,
+    # parallel tangents and similar original grades identify this case.
+    # Match the 3D vertex including layer, never just a pair of XYs.
+    candidates=np.flatnonzero((tunnel[i]!=tunnel[j])&(depth<55)&
+                               (np.abs(dx[i]*dx[j]+dz[i]*dz[j])>.94))
+    def joints(k,offset):
+        pos=s[k]+offset
+        first,last=np.searchsorted(s,[pos-55,pos+55])
+        vertices=set()
+        for v in range(max(first-1,0),last):
+            if route[v]!=route[k]:continue
+            if abs(s[v]-pos)<55:vertices.add(left[v])
+            if abs(s[v]+length[v]-pos)<55:vertices.add(right[v])
+        return vertices
+    merges=set()
+    for row in candidates:
+        u,v=probes[row,2:4]
+        if abs(point(i[row],u)[-1]-point(j[row],v)[-1])>2.5:continue
+        if joints(i[row],u)&joints(j[row],v):
+            probes[row,4]=0
+            merges.add((below[row],j[row] if tunnel[i[row]] else i[row]))
     for i,j,u,v,sign,depth in probes[probes[:,4]!=0]:
         a,b=int(i),int(j)
         if sign<0:a,b,u,v=b,a,v,u
@@ -241,7 +283,10 @@ def fit():
     samples[indices+1]=right
     alt=nodes[samples,2]+change[samples]
     result=np.diff(np.rint(alt*1e7).astype(np.int64),prepend=0).tolist()
-    save({'heights':result})
+    from lyon_portals import portal_offsets
+    offsets=portal_offsets(data,alt,merges)
+    print('Portal offsets',len(offsets),'routes',sum(map(len,offsets.values())),'vertices')
+    save({'heights':result,'offsets':offsets})
 
 
 if __name__=='__main__':

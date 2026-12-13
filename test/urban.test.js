@@ -6,8 +6,64 @@ import { blockAt, inBuilding } from '../src/placement.js'
 import { landHeight, terrain } from '../src/terrain.js'
 import { structure } from '../src/structures.js'
 import { retainingWalls, hitRetaining, drawRetaining } from '../src/retaining.js'
-import { tileId } from '../src/lyon.js'
+import packed from '../src/map/banks.js'
+import { roadLevels } from '../src/surface.js'
+import { tileId, unpack } from '../src/lyon.js'
 import { sector } from '../src/horizon.js'
+
+test('Road profiles group connected asphalt but keep overpasses independent of enumeration order',()=>{
+  const p=road(698200254,4.76),near=nearbySegments(p.x,p.z,20)
+  const stack=roadLevels(near,p.x,p.z,5)
+  assert.deepEqual(stack,roadLevels(near.reverse(),p.x,p.z,5))
+  const lower=stack.find(l=>l.strips.some(s=>s.q.id===6982))
+  const upper=stack.find(l=>l.strips.some(s=>s.q.id===7031))
+  assert.ok(upper.low-lower.high>4)
+  assert.ok(stack.every(l=>l.high-l.low<=.6))
+})
+
+test('Vivier-Merle — no false junction halfway through a covered parallel carriageway',()=>{
+  for(const [x,z] of [[1911.94,-244.64],[1913.70,-238.93],[1946.75,.65],[1940.99,-42.78]]){
+    // Include shoulders. A corrected merge may now put a kerb, rather
+    // than the asphalt itself, just beside the original overlap point.
+    const stack=roadLevels(nearbySegments(x,z,15),x,z,1.5)
+    const bore=stack.find(l=>l.strips.some(s=>s.q.tunnel))
+    const street=stack.find(l=>l.strips.some(s=>!s.q.tunnel))
+    assert.ok(bore&&street&&street.low-bore.high>=4.5,'headroom at '+[x,z])
+  }
+})
+
+test('Tchécoslovaques — the parallel exit ramp meets the tunnel at its real portal',()=>{
+  const x=1996.51,z=1009.97
+  const stack=roadLevels(nearbySegments(x,z,15),x,z)
+  assert.ok(stack.some(l=>l.high-l.low<.1&&l.strips.some(s=>s.q.tunnel)&&l.strips.some(s=>!s.q.tunnel)))
+})
+
+test('Converging ramps never intersect a bore at head height before the merge',()=>{
+  for(const [from,to] of [[683000280,683000349],[490300020,490300135]]){
+    for(let s=from;s<to;s+=.25){
+      const p=road(s)
+      assert.ok(Math.abs(road(s+.25).y-p.y)<.06,'step at '+s)
+      for(const level of roadLevels(nearbySegments(p.x,p.z,16),p.x,p.z)){
+        const gap=level.low-p.y
+        assert.ok(gap<.8||gap>=3.8,'obstructed at '+s+' by '+gap)
+      }
+    }
+  }
+})
+
+test('All automatic banks have increasing chainage and disjoint footprints per side',()=>{
+  const ends=new Map()
+  for(const {id,side,levels} of unpack(packed)){
+    const key=id*2+(side===1?1:0)
+    assert.ok(levels[0][0]>=(ends.get(key)??0))
+    assert.ok(levels.at(-1)[0]<=network[id].size+.005)
+    for(let i=1;i<levels.length;i++){
+      assert.ok(levels[i][0]>levels[i-1][0])
+      assert.ok(Number.isFinite(levels[i][1]))
+    }
+    ends.set(key,levels.at(-1)[0])
+  }
+})
 
 test('Retaining walls leave clearance for the lower carriageways',()=>{
   let count=0
@@ -46,12 +102,17 @@ test('bridge abutments and steep banks clear driving envelopes and overhead appr
 test('Gailleton — four continuous runs, trimmed caps and embankments clear both levels',()=>{
   const keys=[-1996,-996]
   const walls=keys.flatMap(retainingWalls).filter(w=>w.bank)
-  for(const [id,side,start,end] of [[6982,1,130,299],[6982,-1,178,224],[6978,1,146,313],[6978,-1,210,256]]) {
-    const run=walls.filter(w=>w.q.id===id&&w.side===side).sort((a,b)=>a.q.s-b.q.s)
+  for(const [id,side,start,end] of [[6982,1,135,285],[6982,-1,180,221],[6978,1,152,285],[6978,-1,221,255]]) {
+    // Test the whole fitted run containing this interval. Endpoints
+    // follow the scan and are no longer prescribed by hand.
+    const bank=unpack(packed).find(p=>p.id===id&&p.side===side&&p.levels[0][0]<=start&&p.levels.at(-1)[0]>=end)
+    assert.ok(bank,'missing span '+[id,side,start,end])
+    const run=walls.filter(w=>w.q.id===id&&w.side===side&&
+      w.q.s+w.q.len>network[id].start+bank.levels[0][0]&&w.q.s<network[id].start+bank.levels.at(-1)[0]).sort((a,b)=>a.q.s-b.q.s)
     assert.ok(run.length>3)
     const chain=(w,p)=>w.q.s-network[id].start+(p.x-w.q.a.x)*w.q.dx+(p.z-w.q.a.z)*w.q.dz
-    assert.ok(Math.abs(chain(run[0],run[0].a)-start)<1)
-    assert.ok(Math.abs(chain(run.at(-1),run.at(-1).b)-end)<1)
+    assert.ok(Math.abs(chain(run[0],run[0].a)-bank.levels[0][0])<1)
+    assert.ok(Math.abs(chain(run.at(-1),run.at(-1).b)-bank.levels.at(-1)[0])<1)
     for(let i=1;i<run.length;i++){
       const p=run[i-1].b,r=run[i].a
       assert.ok(Math.hypot(p.x-r.x,p.z-r.z,p.cap-r.cap)<.002,'open joint at '+run[i].q.s)

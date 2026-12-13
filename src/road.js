@@ -5,6 +5,7 @@ import decks from './map/decks.js'
 import constraints from './map/clearances.js'
 import { align } from './alignment.js'
 
+const adjusted = decks && unpack(decks)
 const stride = 100000
 const grid = new Map()
 const cell = 32
@@ -103,6 +104,27 @@ function buildRoute(parts, loop, mouths, anchor) {
   }
   if (!segments.length) return
   s=align(segments,samples,start,loop,anchor)
+  // Refit frames and arc length before any spatial indices, mitres or
+  // collision shapes are built. Never move a connected portal endpoint.
+  const offsets=adjusted?.offsets?.[id]
+  if(offsets){
+    for(const [index,x,z] of offsets) {
+      const p=samples[index]
+      if(!p||!segments[index]?.tunnel||!segments[index-1]?.tunnel)throw Error('Stale portal survey')
+      p.x+=x
+      p.z+=z
+    }
+    s=start
+    for(const q of segments){
+      const x=q.b.x-q.a.x,z=q.b.z-q.a.z
+      q.len=Math.hypot(x,z)
+      q.dx=x/q.len
+      q.dz=z/q.len
+      q.yaw=Math.atan2(x,-z)
+      q.s=s
+      s+=q.len
+    }
+  }
   const route = { id, start, end: s, size: s - start, samples, segments, loop }
   if (!loop) {
     samples[0].terminal = true
@@ -260,7 +282,6 @@ export function junctionTable(route,i) {
 function settleNetwork() {
   const constrained = []
   const medians = []
-  const adjusted = decks && unpack(decks)
   // Smooth isolated profile noise before linking roads at the same elevation.
   if (!adjusted?.heights) for (const route of network) {
     for (let i = 1; i < route.segments.length; i++) {

@@ -2,6 +2,7 @@ import { leCheval } from './enclosures.js'
 import { ShapeUtils, Vector2 } from 'three'
 import { registerFronts } from './storefronts.js'
 import { buildings as cityModels } from './placement.js'
+import { duplicateDeck, matchDeck } from './deck-match.js'
 import monuments from './map/monuments.js'
 import { unpack, tileId } from './lyon.js'
 import { ground, landHeight, walkHeight } from './terrain.js'
@@ -369,13 +370,9 @@ export function streetWalls(raw, reserved, roads) {
   return walls
 }
 
-// The aligned M7, ramps and Galliéni tramway already build these decks.
-// Clipping the older CityGML shells over the lanes left floating triangles.
-// Match the actual survey anchors, never all bridges in a neighbourhood.
-const replacedDecks=new Set([
-  '-1996:-3436,1672,11838','-1996:-3155,1686,10579','-1996:-2843,1690,10666',
-  '-996:-2593,1700,10067'
-])
+// Cached only while the tile is resident. A reimport can reorder every
+// vertex and bridge record without changing the classification.
+const deckMatches=new WeakMap()
 
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
@@ -420,7 +417,6 @@ export function architecture(tile,batch,materials,far=false) {
   // All triangles in a plane share the same UV origin, including cut-out walls.
   const buildings = cityModels(tile)
   for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
-    if(bridge && replacedDecks.has(tile.key+':'+xyz.slice(0,3).join(',')))continue
     let x=0,z=0,base=Infinity,top=-Infinity
     const points=[]
     for(let i=0;i<xyz.length;i+=3) {
@@ -435,6 +431,10 @@ export function architecture(tile,batch,materials,far=false) {
     if(special==='basilica'||special==='museum'||special==='hotel'||special==='opera')continue
     if(Math.hypot(x+879,z+678)<30 && top>360)continue
     if(far && !special && top-base<52) continue
+    if(bridge) {
+      if(!deckMatches.has(xyz))deckMatches.set(xyz,duplicateDeck(matchDeck(points,indices,clearance.top)))
+      if(deckMatches.get(xyz))continue
+    }
     const modern=(!['basilica','hotel','pencil','opera'].includes(special) &&
       (top-base>40 || x>1320 && x<2250 && z>-740 && z<400 || z>1390 && x<-860))
     const seed=hash(x,z)

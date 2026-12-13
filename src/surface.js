@@ -174,6 +174,41 @@ export function linked(q, other) {
   return tied
 }
 
+// Layer order is only local: at the end of a bridge the ramp and the
+// street really do meet. Away from the joint, use the fitted height at the
+// query point, not the height of the nearest vertex or the ground raster.
+// In particular an intermediate ramp must never pull two decks together.
+export function separateLevels(q,other,gap) {
+  const d=Math.abs(gap)
+  if(d>=wideApart)return true
+  if(d<apart || q.order===other.order)return false
+  return !linked(q,other)
+}
+
+// Sorted physical surfaces under a point. Only coincident strips belonging
+// to the same level are combined. Keep the contributing road IDs so a
+// retaining face can distinguish its own shoulder from an overhead ramp.
+export function roadLevels(roads,x,z,margin=0) {
+  const stack=[]
+  for(const q of roads) {
+    const s=sample(q,x,z)
+    if(!s.inside || Math.abs(s.c)>s.half+margin)continue
+    stack.push({q,y:s.y,offset:s.c,half:s.half})
+  }
+  stack.sort((a,b)=>a.y-b.y||a.q.s-b.q.s)
+  const layers=[]
+  for(const strip of stack) {
+    const level=layers.at(-1)
+    if(!level||strip.y-level.low>joined)
+      layers.push({low:strip.y,high:strip.y,strips:[strip]})
+    else {
+      level.high=strip.y
+      level.strips.push(strip)
+    }
+  }
+  return layers
+}
+
 const probe = { t: 0, c: 0, w: 0, y: 0, inside: false }
 const weights = [], levels = [], near = [], far = [], present = []
 
@@ -192,7 +227,7 @@ export function surfaceY(q, x, z) {
   present[0] = q
   for (const other of list) {
     const p = sample(other, x, z, probe, false)
-    if (p.w <= 0 || Math.abs(p.y - base) >= wideApart * 2) continue
+    if (p.w <= 0 || separateLevels(q,other,p.y-base)) continue
     weights[count] = p.w
     present[count] = other
     levels[count++] = p.y

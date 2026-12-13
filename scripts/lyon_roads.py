@@ -4,7 +4,7 @@ from collections import defaultdict
 from lyon_sources import *
 import numpy as np
 from lyon_profiles import profiles, widths
-from lyon_alignments import straight_bores,switchback
+from lyon_alignments import straight_bores,switchback,overrides
 
 def load(name):
     return pickle.loads((root/(name+'.pkl')).read_bytes())
@@ -31,10 +31,12 @@ def build(ground):
         level=int(t['POS_SOL'])
         x,z=pts[0]
         if level<0 and line.length>250:
-            if t['NUMERO']=='M6': name='Tunnel de Fourvière'
-            elif z<-2900 and fast: name='Tunnel de Caluire' if x>-1600 else 'Tunnel de Rochecardon'
-            elif fast: name='Tunnel de la Duchère'
-            elif -2000<z<-1550: name='Tunnel de la Croix-Rousse'
+            for spec in overrides['tunnelNames']:
+                if (spec.get('number',t['NUMERO'])==t['NUMERO'] and spec.get('fast',fast)==fast
+                    and spec.get('minZ',-math.inf)<z<spec.get('maxZ',math.inf)
+                    and x>spec.get('minX',-math.inf)):
+                    name=spec['name']
+                    break
         lanes=min(5,t['NB_VOIES'] or (1 if one else 2))
         w=max(4.2,lanes*(3.45 if fast else 2.85),min(t['LARGEUR'] or 0,18))
         flags=(1 if one else 0)|(2 if fast else 0)|(4 if level>0 else 8 if level<0 else 0)|(16 if t['IMPORTANCE'] in '123' else 0)|(32 if t['PRIVE']=='Oui' else 0)
@@ -50,7 +52,7 @@ def build(ground):
         if not one: graph[pts[-1]].append((pts[0],i,-1))
     # Pick a directed lap via checkpoints on the principal carriageways.
     guide=geo.LineString([p for _,*points in json.loads(Path('scripts/loop.json').read_bytes()) for p in points])
-    checkpoints=[(-746,1866),(-1810,-245),(-3240,-2100),(-694,-4020),(1800,-3375),(4310,-3160),(5680,1300),(3370,4310),(670,4120),(-917,2755)]
+    checkpoints=overrides['lapCheckpoints']
     def snap(x,z):
         p=geo.Point(x,z)
         choices=[]
@@ -122,12 +124,14 @@ def build(ground):
     # Missing Zs under the Saône. A smooth sag fitted between portal and
     # hillside, not a surveyed profile (Périphérique Nord, ouvrages d'art).
     for name,w,f,n,flat in records:
-        if name!='Tunnel de Caluire':continue
+        spec=overrides['tunnelProfiles'].get(name,{})
+        if 'sagX' not in spec:continue
+        start,mid,end=spec['sagX']
         for i in range(0,len(flat),3):
             x=flat[i]/10
-            if -1510<x<260:
-                t=(x+1510)/800 if x< -710 else (260-x)/970
-                flat[i+2]-=round(139*t*t*(3-2*t))
+            if start<x<end:
+                t=(x-start)/(mid-start) if x<mid else (end-x)/(end-mid)
+                flat[i+2]-=round(spec['dropDm']*t*t*(3-2*t))
     for way,section,level in zip(records,sections,orders):
         if section or abs(level)>1:way.append(section)
         if abs(level)>1:way.append(level)
