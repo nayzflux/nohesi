@@ -22,14 +22,14 @@ const dummy = new T.Object3D()
 export function batch() {
   const buffers = new Map(), props = new Map()
   let landMesh
-  function relief(x,z,stride,n,heights,land,tint,openings) {
+  function relief(x,z,stride,n,heights,land,tint,openings,hidden) {
     const geo=new T.BufferGeometry(),positions=[],colors=[],indices=[]
     for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
       const k=j*(n+1)+i
       positions.push(x+i*stride,heights[k],z+j*stride)
       const c=color(land[Math.min(j,n-1)*n+Math.min(i,n-1)]||tint)
       colors.push(c.r,c.g,c.b)
-      if(i&&j&&!openings?.has(k-n-2))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
+      if(i&&j&&!openings?.has(k-n-2)&&!hidden?.has(k-n-2))indices.push(k-n-2,k-1,k,k-n-2,k,k-n-1)
     }
     // Give each trimmed portal cell an independent floor without dragging
     // the connected hillside triangles down across the tunnel entrance.
@@ -58,7 +58,8 @@ export function batch() {
     for (let k=0;k<(d?4:3);k++) rgb.push(col.r,col.g,col.b)
     if (material.map) {
       if (uv) tex.push(...uv)
-      else tex.push(0,0,u,0,u,v,0,v)
+        else if (d) tex.push(0,0,u,0,u,v,0,v)
+        else tex.push(0,0,u,0,u,v)
     }
   }
   function prop(x,y,z,w,h,d,tint,yaw=0,shape='box',pitch=0,roll=0) {

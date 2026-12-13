@@ -38,6 +38,51 @@ def terrain():
         assert grid.min()>140 and grid.max()<500,(grid.min(),grid.max())
         np.save(fn,grid)
     return np.load(fn)
+
+
+def surveyed_terrain():
+    """Reconcile the MNT with class 2, especially outside its 1m coverage.
+
+    The laser samples below trees, beside a bridge or on a sharp bank may
+    reflect a different surface. Require a coherent neighbourhood. Never
+    overwrite a metre-scale step just because the scan disagrees with it.
+    """
+    from lyon_profiles import cloud_blocks,window
+    import warnings
+    source=shared/'survey-1m'
+    files=list(source.glob('????-?????.npz'))
+    if not files:
+        return terrain()
+    cache=root/'survey-accepted.npy'
+    newest=max(p.stat().st_mtime for p in [*files,Path(__file__),root/'terrain-shared.npy'])
+    if cache.exists() and cache.stat().st_mtime>=newest:
+        return np.load(cache)
+    with rasterio.open(shared/'mnt_1m.tif') as ds:
+        box=ds.bounds
+    g=terrain()
+    checked=updated=outliers=0
+    for row in range(0,6721,384):
+        z,x=np.mgrid[row:min(row+384,6721):2,0:6481:2].reshape(2,-1)
+        a,b=x*2-5760,z*2-5760
+        for pos,cloud,i,j in cloud_blocks(a,b):
+            samples=window(cloud[0],i,j)
+            with warnings.catch_warnings():
+                warnings.filterwarnings('ignore','All-NaN slice encountered')
+                median=np.nanmedian(samples,axis=1)
+            consistent=np.sum(np.abs(samples-median[:,None])<.31,axis=1)>=5
+            checked+=int(consistent.sum())
+            X=x[pos]
+            Z=z[pos]
+            diff=median-g[Z,X]
+            e,n=to_l93.transform(4.83365+a[pos]/77800,45.7578-b[pos]/111140)
+            coarse=(e<box.left)|(e>box.right)|(n<box.bottom)|(n>box.top)
+            keep=consistent & (np.abs(diff)>.11)&(np.abs(diff)<np.where(coarse,5,1.3))
+            outliers+=int((consistent & (np.abs(diff)>=np.where(coarse,5,1.3))).sum())
+            updated+=int(keep.sum())
+            g[Z[keep],X[keep]]+=diff[keep]*np.where(coarse[keep],.94,.60)
+    print('Terrain check',len(files),'cells',checked,'observations',updated,'refined',outliers,'divergent',flush=True)
+    np.save(cache,g)
+    return g
 if __name__=='__main__':
     a=terrain()
     print(a.min(),a.max(),a[2880,2880])

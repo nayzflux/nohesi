@@ -325,7 +325,7 @@ export function clad(batch,a,b,c,wall,tint,material,modern, seed, church = false
     uv.push(((p[0]*dx+p[2]*dz-left)/width*bays+seed%4)/4,
       ((p[1]-base)/height*floors+(seed>>2)%4)/4)
   }
-  if (photo) {
+  if (photo && typeof Image !== 'undefined') {
     const [atlas, ...coords] = photo
     const mapped = photoMaterial(material, atlas)
     batch.face(a, b, c, null, tint, mapped, 1, 1, uv, coords.map(v => v / 65535))

@@ -1,0 +1,163 @@
+import { nearest, road, width, walkWidth, segmentAt, wrap } from './road.js'
+import { terrain, landHeight, walkHeight, ground } from './terrain.js'
+import { volume, obstructs } from './clearance.js'
+import { size, unpack } from './lyon.js'
+import models from './map/models.js'
+
+// Use the same coordinates as the visible buildings, including courtyard
+// holes. Index the projected triangles, not the convex hull of a large block.
+const cell=16
+const cache=new WeakMap()
+export function buildings(tile) {
+  if(!models[tile.key])return []
+  return tile.models??=unpack(models[tile.key])
+}
+
+function solids(tile) {
+  if(cache.has(tile))return cache.get(tile)
+  const grid=new Map()
+  function add(rings,base,top) {
+    const ring=rings[0]
+    let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
+    for(let i=0;i<ring.length;i+=2){
+      a=Math.min(a,ring[i]);b=Math.min(b,ring[i+1])
+      c=Math.max(c,ring[i]);d=Math.max(d,ring[i+1])
+    }
+    if(c-a<.25||d-b<.25)return
+    const block={rings,base,top,a,b,c,d}
+    for(let i=Math.floor(a/(10*cell));i<=Math.floor(c/(10*cell));i++)
+      for(let j=Math.floor(b/(10*cell));j<=Math.floor(d/(10*cell));j++){
+        const key=i*4096+j
+        if(!grid.has(key))grid.set(key,[])
+        grid.get(key).push(block)
+      }
+  }
+  for(const [h,,,rings,,clearance=0,piers] of tile.buildings){
+    const base=ground(rings[0][0]/10,rings[0][1]/10)
+    add(rings,base+clearance/10-(clearance?0:3),base+h/10)
+    for(const part of piers??[])add(part,base-3,base+clearance/10)
+  }
+  for(const [bridge,xyz,indices] of buildings(tile)){
+    if(bridge) continue
+    let low=Infinity,high=-Infinity
+    for(let i=1;i<xyz.length;i+=3){low=Math.min(low,xyz[i]);high=Math.max(high,xyz[i])}
+    for(let i=0;i<indices.length;i+=3){
+      const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
+      const twiceArea=(xyz[b]-xyz[a])*(xyz[c+2]-xyz[a+2])-(xyz[b+2]-xyz[a+2])*(xyz[c]-xyz[a])
+      if(Math.abs(twiceArea)<15)continue
+      add([[xyz[a],xyz[a+2],xyz[b],xyz[b+2],xyz[c],xyz[c+2]]],low/10-.45,high/10)
+    }
+  }
+  cache.set(tile,grid)
+  return grid
+}
+
+function overlaps(x,z,radius,block) {
+  if(x+radius<block.a||x-radius>block.c||z+radius<block.b||z-radius>block.d)return false
+  let inside=false
+  for(const ring of block.rings)for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+    const a=ring[i],b=ring[i+1],dx=ring[j]-a,dz=ring[j+1]-b
+    if((b>z)!==(ring[j+1]>z) && x<a+(z-b)*dx/dz)inside=!inside
+    const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+    if((x-a-t*dx)**2+(z-b-t*dz)**2<radius*radius)return true
+  }
+  return inside
+}
+
+export function inBuilding(x,z,y,radius=.15,height=2.2) {
+  for (let i=Math.floor((x-100-radius)/size);i<=Math.floor((x+100+radius)/size);i++){
+    for(let j=Math.floor((z-100-radius)/size);j<=Math.floor((z+100+radius)/size);j++){
+      const tile=terrain(i*size,j*size)
+      if(!tile)continue
+      const grid=solids(tile)
+      for(let u=Math.floor((x-radius)/cell);u<=Math.floor((x+radius)/cell);u++)
+        for(let v=Math.floor((z-radius)/cell);v<=Math.floor((z+radius)/cell);v++){
+          const list=grid.get(u*4096+v)
+          if(!list)continue
+          for(const block of list) {
+            if(block.base<y+height && block.top>y+.05 && overlaps(x*10,z*10,radius*10,block))return true
+          }
+        }
+    }
+  }
+  return false
+}
+
+const sizes={
+  tree:[.58,4.4,.58],wood:[.56,4.5,.56],bench:[.62,1,1.98],waste_basket:[.52,1,.52],
+  bicycle_parking:[.97,1.45,1.68],bus_stop:[1.5,2.95,3.35],tram_stop:[1.5,2.95,3.35],
+  subway_entrance:[.8,3,.6],traffic_signals:[.54,3.6,.64],street_lamp:[.36,6.8,.36],
+  sign:[.78,2.65,.24],stop:[.76,2.6,.25],give_way:[.88,2.7,.24],bollard:[.2,1.02,.2]
+}
+
+export function placement(tile) {
+  const claimed=[]
+  const transit=([kind])=>kind==='bus_stop'||kind==='tram_stop'||kind==='subway_entrance'
+  const ordered=tile.points.filter(transit).concat(tile.points.filter(p=>!transit(p)))
+  function place(point,compact=false) {
+    const [kind,X,Z,extra]=point
+    const originalX=X/10,originalZ=Z/10
+    const tree=kind==='tree'||kind==='wood'
+    const sign=kind==='traffic_signals'||kind==='stop'||kind==='give_way'||kind==='sign'
+    if(!compact&&transit(point)&&point[5]===0)compact=true
+    const [w,h,d]=compact?[.26,3.01,.81]:sizes[kind]??[.6,1.13,.6]
+    const radius=tree?Math.max(.23,(Number(extra)||8)*.015+.1):Math.max(w,d)/2
+    const base=ground(originalX,originalZ)
+    const p=nearest(originalX,originalZ,-1,18,-1,undefined,q=>!q.tunnel &&
+      (Math.abs(q.a.y-base)<(q.bridge?2.45:3.75)))
+    if(kind==='wood' && p && p.distance<width(p.s)+1.4)return
+    if(tree && p && p.distance<width(p.s)-1.4)return
+    function attempt(x,z,yaw,side) {
+      // Markers projected onto the road centreline are snapped to the
+      // approach curb. Keep poles, furniture and the entire shelter clear.
+      const y=walkHeight(x,z,base)
+      if(Math.abs(y-base)>3.2 || !Number.isFinite(y))return
+      if(claimed.some(a=>(a.x-x)**2+(a.z-z)**2 < (radius+a.radius+.1)**2))return
+      if(obstructs(volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw),.16,-.32,4.2))return
+      if(inBuilding(x,z,y,tree?radius+.18:w*.51,h))return
+      if(d>1.3)for(const dir of [-1,1]) {
+        const a=x+Math.sin(yaw)*d*.46*dir,b=z-Math.cos(yaw)*d*.46*dir
+        if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
+      }
+      if(tree && landHeight(x,z)<y-1.6 && !p)return
+      claimed.push({x,z,radius,y,kind,compact})
+      if(sign && side<0 && !p?.segment.one){yaw+=Math.PI;side=1}
+      return {x,z,y,yaw,side,compact}
+    }
+    const side=p?.offset<0?-1:1
+    const keep=attempt(originalX,originalZ,p?.yaw??0,side)
+    if(keep || kind==='wood')return keep
+    const fallback=()=>{
+      if(!transit(point))return
+      if(!compact)return place(point,true)
+      // Some platforms are on a plaza, in a bus terminal or by a turning
+      // circle. Look for an unobstructed pole position on the same side.
+      for(const r of [.8,1.6,2.4,3.6,5.2,7.2])for(let i=0;i<16;i++){
+        const yaw=(p?.yaw??0)+i*Math.PI/8
+        const x=originalX+r*Math.cos(yaw),z=originalZ+r*Math.sin(yaw)
+        if(p && Math.abs(p.offset)>.3 && (p.offset+(x-originalX)*Math.cos(p.yaw)+
+            (z-originalZ)*Math.sin(p.yaw))*side<0)continue
+        const pick=attempt(x,z,p?.yaw??0,side)
+        if(pick)return pick
+      }
+    }
+    if(!p)return fallback()
+    const edge=width(p.s)
+    if(p.distance>edge+4.4 || tree && p.distance>edge+1.5)return fallback()
+    const shifts=sign?[0,-1.2,-2.5,-4,1.3,2.5,-6]:tree?[0,.86,-.86]:
+      compact?[0,-.8,.8,-1.75,1.75,-3,3,-4.8,4.8,-6.5,6.5]:[0,-1.25,1.25,-2.65,2.65]
+    for(const shift of shifts){
+      const s=wrap(p.s+shift)
+      const q=segmentAt(s)
+      if(q.tunnel || Math.abs(q.a.y-base)>3.5)continue
+      const signSide=sign && q.one && Math.abs(p.offset)<.35?1:side
+      const walk=walkWidth(q,signSide,(s-q.s)/q.len)
+      const offset=width(s)+Math.max(w*.5+.27,Math.min(walk*.6,compact?.56:sign?.67:1.04))
+      const pos=road(s,signSide*offset)
+      const pick=attempt(pos.x,pos.z,q.yaw,signSide)
+      if(pick)return pick
+    }
+    return fallback()
+  }
+  return {place,claimed,ordered}
+}

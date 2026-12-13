@@ -1,6 +1,8 @@
 """Quantise to local decimetres and emit independent, offline DEFLATE tiles."""
 from lyon_dem import *
 from lyon_roads import load,build
+from lyon_space import Carriageways
+from lyon_water import water_levels,coastline
 from scipy.spatial import cKDTree
 import zlib,base64,math
 from collections import defaultdict, Counter
@@ -8,7 +10,7 @@ from collections import defaultdict, Counter
 size=240
 out=Path('src/map')
 out.mkdir(exist_ok=True)
-grid=terrain()
+grid=terrain() if 'roads' in sys.argv else surveyed_terrain()
 def ground(x,z):
     return float(grid[min(6720,max(0,round(z/2)+2880)),min(6480,max(0,round(x/2)+2880))])
 def pack(obj):
@@ -27,10 +29,14 @@ def rings(p):
 
 if 'roads' in sys.argv:
     ways,ring=build(ground)
-    print(Counter(f&12 for n,w,f,l,p in ways),sum(sum(math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]) for i in range(3,len(p),3)) for n,w,f,l,p in ways)/10000)
+    print(Counter(f&12 for n,w,f,l,p,*_ in ways),sum(sum(math.hypot(p[i]-p[i-3],p[i+1]-p[i-2]) for i in range(3,len(p),3)) for n,w,f,l,p,*_ in ways)/10000)
     write('streets',pack([ways,ring]))
+    from lyon_decks import survey,fit
+    survey()
+    fit()
     sys.exit()
 
+roads=Carriageways()
 tiles=defaultdict(lambda: [[],[],[],[]])
 water=[]
 for kind,p,name in load('areas'):
@@ -39,37 +45,49 @@ for kind,p,name in load('areas'):
     if p.is_empty or p.area<2: continue
     if kind=='water' and p.area>2000:
         water.extend(rings(poly) for poly in geo.get_parts(p.simplify(3)) if poly.geom_type=='Polygon')
+    if kind=='water':
+        level=water_levels(p,grid)
     x0,z0,x1,z1=p.bounds
     for i in range(math.floor(x0/size),math.floor(x1/size)+1):
         for j in range(math.floor(z0/size),math.floor(z1/size)+1):
             area=geo.clip_by_rect(p,i*size,j*size,(i+1)*size,(j+1)*size)
             for poly in geo.get_parts(area):
                 if poly.area>2:
-                    rep=poly.representative_point()
-                    level=162.5 if kind!='water' or p.area>500000 else ground(rep.x,rep.y)+.16
-                    tiles[i*1000+j][0].append(['bellecour' if name=='Place Bellecour' else kind,rings(poly),round(level*10)])
+                    if kind=='water':
+                        record=[kind,rings(poly),level(j*size),level((j+1)*size)]
+                    else:
+                        record=['bellecour' if name=='Place Bellecour' else kind,rings(poly)]
+                    tiles[i*1000+j][0].append(record)
 write('water',pack(water))
+shore=coastline(tiles,size,rings)
 
 trees=load('trees')
 tree_index=cKDTree([t[:2] for t in trees])
 for x,z,h,d in trees:
     tiles[tile(x,z)][3].append(['tree',round(x*10),round(z*10),min(30,h),min(18,d)])
-for k,x,z,name in load('points'):
+for k,x,z,name,*detail in load('points'):
     if k=='tree' and tree_index.query([x,z])[0]<4: continue
-    tiles[tile(x,z)][3].append([k,round(x*10),round(z*10),name])
+    tiles[tile(x,z)][3].append([k,round(x*10),round(z*10),name,*detail])
 trams=[]
-for k,path,w,bridge,name in load('paths'):
+paths=load('paths')
+spans=roads.spans(paths,ground)
+for number,(k,path,w,bridge,name) in enumerate(paths):
     if k=='tram' and not bridge and path.length>380 and all(inside(*p) for p in path.coords):
         trams.append(coords(path.coords))
     # Split long lines without losing the segments crossing a tile edge.
     if 'Berges du Rh' in name and k in ('pedestrian','cycleway','footway','path'):
         k='bankCycle' if k=='cycleway' else 'bankWalk'
-    path=path.segmentize(6 if k.startswith('bank') else 24)
-    pts=list(path.coords)
+    if number in spans:
+        pts,heights=spans[number]
+    else:
+        pts=list(path.segmentize(6 if k.startswith('bank') else 24).coords)
+        heights=None
     for i in range(0,len(pts)-1,12):
         part=pts[i:i+13]
         x,z=part[len(part)//2]
-        tiles[tile(x,z)][2].append([k,round(min(w,12)*10),int(bridge),coords(part)])
+        record=[k,round(min(w,12)*10),int(bridge),coords(part)]
+        if heights: record.append(heights[i:i+13])
+        tiles[tile(x,z)][2].append(record)
 print('streetscape',len(trams),flush=True)
 write('tram',pack(trams))
 
@@ -82,7 +100,7 @@ with rasterio.open(shared/'mns_1m.tif') as ds:
 # Add canopy samples only inside mapped parks and woods, away from surveyed trees.
 woods=[p for k,p,n in load('areas') if k=='green' and p.area>1500]
 wood_index=geo.STRtree(woods)
-tree_index=cKDTree([t[:2] for t in trees]+[(x,z) for k,x,z,n in load('points') if k=='tree'])
+tree_index=cKDTree([t[:2] for t in trees]+[(x,z) for k,x,z,*_ in load('points') if k=='tree'])
 rng=np.random.default_rng(42)
 for zz in range(-5760,7680,240):
     z,x=np.mgrid[zz:zz+240:9,-5760:7200:9].reshape(2,-1)
@@ -101,7 +119,7 @@ ign=load('BATIMENT')
 index=geo.STRtree([p for p,_,_ in ign])
 stats=Counter()
 seen=set()
-for p,h,levels,kind,roof,name in load('buildings'):
+for p,h,levels,kind,roof,name,clearance in load('buildings'):
     if kind in ('roof','carport') or p.area<10:continue
     pt=p.representative_point()
     x,z=pt.x,pt.y
@@ -133,15 +151,34 @@ for p,h,levels,kind,roof,name in load('buildings'):
     p=p.simplify(.35 if abs(x)<2300 and abs(z)<3000 else .7)
     if p.geom_type!='Polygon' or p.is_empty:continue
     landmark=name if name in ['Tour Incity','Tour Oxygène','Tour To-Lyon','Tour Silex 2','Grand Hôtel-Dieu','Euronews'] else ''
-    tiles[tile(x,z)][1].append([round(min(h,200)*10),style,int(pitched),rings(p),landmark])
+    if clearance: h=max(h,clearance+1.)
+    for outline,under,pillars in roads.footprints(p,base,h,clearance):
+        record=[round(min(h,200)*10),style,int(pitched),rings(outline),landmark]
+        if under:record.append(round(under*10))
+        if pillars:record.append([rings(part) for part in pillars])
+        tiles[tile(x,z)][1].append(record)
 print(stats,flush=True)
+print(roads.stats,flush=True)
 packed={}
 for x in range(-5760,7200,size):
     for z in range(-5760,7680,size):
-        step=4 if -2160<=x<2640 and -3120<=z<3840 else 12
+        step=4
         i,j=(z+5760)//2,(x+5760)//2
+        if not (-2160<=x<2640 and -3120<=z<3840):
+            # Keep full detail on hills, banks, railway cuts and junctions.
+            # Coarser tiles are allowed only after measuring the error.
+            fine=grid[i:i+121:2,j:j+121:2]
+            u,v=np.mgrid[0:61,0:61]
+            for candidate in (12,8):
+                projected=map_coordinates(fine[::candidate//4,::candidate//4],[u*4/candidate,v*4/candidate],order=1)
+                diff=np.abs(fine-projected)
+                if (diff>.37).sum()<90 and diff.max()<1.55:
+                    step=candidate
+                    break
         a=grid[i:i+121:step//2,j:j+121:step//2]
         b=np.rint(a*10).astype('int32').flatten()
         key=tile(x,z)
-        packed[key]=pack([step,np.diff(b,prepend=0).tolist(),*tiles[key]])
+        data=[step,np.diff(b,prepend=0).tolist(),*tiles[key]]
+        if key in shore:data.append(shore[key])
+        packed[key]=pack(data)
 write('tiles',packed)

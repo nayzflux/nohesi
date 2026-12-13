@@ -34,6 +34,50 @@ const views = [
   ['tunnel-pluie', 20, false, 15, 'rain'],
   ['pluie-eco', 2, false, 15, 'rain']
 ]
+const perrache = [
+  ['perrache-rhone',1480],['perrache-courbe',1568],['perrache-approche',1655],
+  ['perrache-entree',1727],['perrache-dalle',1800],['perrache-centre',1870],
+  ['perrache-sortie',1980],['perrache-saone',2025],['perrache-kitchener',2150],
+  ['perrache-retour',706500059],['perrache-inferieur',704400215],
+  ['perrache-bretelle',703900186],['perrache-bus',1483900068],
+  ['perrache-parvis',1483900151],['perrache-dessus',1880,{range:245,angle:.76,tilt:.72}],
+  ['perrache-nord',1880,{range:218,angle:3.58,tilt:.39}]
+]
+const slopes=[
+  ['farges-montee',622300013],['farges-gourguillon',622300023],['farges-amorce',622300031],
+  ['farges-epingle',622300041],['farges-minimes',622300050],
+  ['farges-haut',622300073],['farges-descente',622300075,false,true],
+  ['farges-sommet',622500106],['farges-plan',622300042,{range:52,angle:.45,tilt:1.415}],
+  ['farges-pente',622300038,{range:53,angle:2.67,tilt:.63}],
+  ['farges-terrasse',622300039,{range:72,angle:4.54,tilt:.73}]
+]
+for(const [name,s,orbit,reverse] of slopes){
+  if(names.includes('farges'))names.push(name)
+  if(names.includes(name))views.push([name,{s,reverse},orbit])
+}
+if (names.length && names.some(n=>n.startsWith('perrache'))) {
+  for (const [name,s,orbit] of perrache) {
+    views.push([name,{s},orbit])
+    if (names.includes('perrache'))names.push(name)
+  }
+}
+for(const arg of [...names]){
+  const found=/^s=(-?\d+(?:\.\d+)?)(r?)$/.exec(arg)
+  if (!found)continue
+  const name='route-'+found[1]+found[2]
+  views.push([name,{s:Number(found[1]),reverse:!!found[2]}])
+  names.push(name)
+}
+// Any point of the map: at=x,z for an oblique aerial view, at=x,z:range for
+// another distance, and a trailing g for the chase camera on the nearest road.
+for(const arg of [...names]){
+  const found=/^at=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?::(\d+(?:\.\d+)?))?(g?)$/.exec(arg)
+  if (!found)continue
+  const name='at_'+found[1]+'_'+found[2]+(found[4]&&'g')
+  views.push([name,{x:Number(found[1]),z:Number(found[2])},
+    found[4]?false:{range:Number(found[3]??46),angle:.6,tilt:.95}])
+  names.push(name)
+}
 await mkdir(output, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
 await server.listen()
@@ -89,7 +133,8 @@ try {
       if (changed.length < 20) throw new Error('No visible change between ' + reference + ' and ' + name)
     }
     window.capture = async ([name, index, overhead, hour, weather, mode = 0]) => {
-      const start = destinations[index]
+      const start = typeof index==='object'?index:destinations[index]
+      if (start.x !== undefined) start.s = nearest(start.x, start.z, -1, 400).s
       const crossing = nearest(1558.6, 689.4, -1, 25, -1, undefined, q => q.name === 'Cours Gambetta')
       const s = name.startsWith('carrefour') ? crossing.s - (overhead ? 0 : 17) : start.s
       const density = name === 'circulation' ? 1 : 0
@@ -99,7 +144,7 @@ try {
       view.quality(name !== 'pluie-eco')
       const orbit = name === 'quais'
         ? { range: 105, angle: 0.35, tilt: 0.55 }
-        : overhead ? { range: 74, angle: 0, tilt: 1.4 } : null
+        : typeof overhead==='object' ? overhead : overhead ? { range: 74, angle: 0, tilt: 1.4 } : null
       view.reset()
       let pending
       do {

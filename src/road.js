@@ -1,6 +1,8 @@
 import { clamp } from './physics.js'
 import { unpack, tileId } from './lyon.js'
 import data from './map/streets.js'
+import decks from './map/decks.js'
+import { align } from './alignment.js'
 
 const stride = 100000
 const grid = new Map()
@@ -16,22 +18,47 @@ function insert(map, key, item) {
 }
 
 // Give narrow city streets more room while preserving motorway medians.
-function halfWidth(w, flags, lanes) {
+function halfWidth(w, flags, lanes, section) {
   const width = w / 10
+  // Métropole records the moving lanes separately from parking. IGN
+  // sometimes has only the number of lanes for the same section.
+  if (section?.[5] > 0) {
+    const minWidth = lanes === 1 ? (section[2]===10?1.55:1.88) : lanes * 1.18
+    return Math.max(minWidth, section[5] / 20)
+  }
   if (flags & 2) return width + 0.12
   const extra = lanes === 1 ? 0.32 : 0.42
   return width + Math.min(extra, width * 0.15)
 }
 
-function buildRoute(parts, loop, mouths) {
+// Width of sidewalk on each side, in the direction of the IGN way.
+// A measured zero is different from a missing observation.
+export function sidewalk(q, side) {
+  if (q.tunnel || q.fast) return 0
+  const dm = q.section?.[side < 0 ? 0 : 1]
+  if (dm === 0) return 0
+  if (dm > 0) return clamp(dm / 10, .45, q.bridge ? 4.8 : 6.4)
+  return q.private ? .64 : q.bridge ? 1.65 : q.major ? 1.95 : 1.52
+}
+
+export function walkWidth(q, side, t) {
+  const key = side < 0 ? 'leftWalk' : 'rightWalk'
+  return mix(q.a[key] ?? sidewalk(q,side), q.b[key] ?? sidewalk(q,side), t)
+}
+
+function buildRoute(parts, loop, mouths, anchor) {
   const id = network.length
   const start = id * stride
   const samples = [], segments = []
   let s = start
   let a
-  for (const [name, w, flags, lanes, pts] of parts) {
+  for (const [name, w, flags, lanes, pts, section, order] of parts) {
+    const level = order ?? (flags & 4 ? 1 : flags & 8 ? -1 : 0)
     for (let i = 0; i < pts.length; i += 3) {
       const p = { x: pts[i] / 10, z: pts[i + 1] / 10, y: pts[i + 2] / 10 }
+      // The IGN may put a survey point at exactly the XY crossing of a
+      // ramp and a deck. Only the ends of the way are actual connectors.
+      if (level && i && i < pts.length-3) p.layer = level
       if (!a) {
         samples.push(a = p)
         continue
@@ -58,9 +85,11 @@ function buildRoute(parts, loop, mouths) {
       for (const distance of distances) {
         const t = distance / length
         const b = distance === distances.at(-1) ? p : { x: mix(from.x,p.x,t), z: mix(from.z,p.z,t), y: mix(from.y,p.y,t) }
+        if (b !== p && level) b.layer = level
         const seg = {
-          id, s, a, b, dx, dz, len: distance - previous, name, lanes,
-          width: halfWidth(w, flags, lanes), yaw: Math.atan2(dx,-dz), one: !!(flags & 1), fast: !!(flags & 2),
+          id, s, a, b, dx, dz, len: distance - previous, name, lanes, section,
+          order: level,
+          width: halfWidth(w, flags, lanes, section), yaw: Math.atan2(dx,-dz), one: !!(flags & 1), fast: !!(flags & 2),
           bridge: !!(flags & 4), tunnel: !!(flags & 8), major: !!(flags & 16), private: !!(flags & 32)
         }
         previous = distance
@@ -72,12 +101,21 @@ function buildRoute(parts, loop, mouths) {
     }
   }
   if (!segments.length) return
+  s=align(segments,samples,start,loop,anchor)
   const route = { id, start, end: s, size: s - start, samples, segments, loop }
+  if (!loop) {
+    samples[0].terminal = true
+    samples.at(-1).terminal = true
+  }
   network.push(route)
   for(let i=0;i<segments.length;i++){
     const prev=i?segments[i-1]:loop?segments.at(-1):segments[i]
     const q=segments[i],node=q.a
     node.half=(prev.width+q.width)/2
+    if (q.section !== prev.section || q.fast !== prev.fast || q.bridge !== prev.bridge) {
+      node.leftWalk=(sidewalk(prev,-1)+sidewalk(q,-1))/2
+      node.rightWalk=(sidewalk(prev,1)+sidewalk(q,1))/2
+    }
     // Intersect the two offset lines. Limit the miter on hairpins and
     // very short links so the outer curb cannot fold across the next one.
     const denom=1+prev.dx*q.dx+prev.dz*q.dz
@@ -89,7 +127,8 @@ function buildRoute(parts, loop, mouths) {
       node.previous = { dx: prev.dx, dz: prev.dz }
     }
   }
-  if(loop)Object.assign(samples.at(-1),{half:samples[0].half,nx:samples[0].nx,nz:samples[0].nz})
+  if(loop)Object.assign(samples.at(-1),{half:samples[0].half,nx:samples[0].nx,nz:samples[0].nz,
+    leftWalk:samples[0].leftWalk,rightWalk:samples[0].rightWalk})
   for (const seg of segments) {
     const x = (seg.a.x + seg.b.x) / 2, z = (seg.a.z + seg.b.z) / 2
     insert(grid, Math.floor(x / cell) * 10000 + Math.floor(z / cell), seg)
@@ -105,45 +144,40 @@ function buildRoute(parts, loop, mouths) {
 }
 
 function nodeKey(p) {
-  return Math.round(p.x * 10) * 262144 + Math.round(p.z * 10)
+  return Math.round(p.x * 10) * 262144 + Math.round(p.z * 10) + (p.layer??0)*2**36
+}
+
+function sourceKey(points,i,flags,order) {
+  const layer = i && i < points.length - 3 ? (order ?? (flags & 4 ? 1 : flags & 8 ? -1 : 0)) : 0
+  return points[i] * 262144 + points[i + 1] + layer * 2**36
 }
 
 function buildNetwork() {
   const [ways, ring] = unpack(data)
   const mouths = new Map()
   const endpoints = new Map()
-  for (const [, w, flags, lanes, points] of ways) {
+  for (const [, w, flags, lanes, points, section, order] of ways) {
     for (let i = 0; i < points.length; i += 3) {
-      const key = points[i] * 262144 + points[i + 1]
+      const key = sourceKey(points,i,flags,order)
       const entry = endpoints.get(key) ?? { count: 0, radius: 0 }
       entry.count++
-      entry.radius = Math.max(entry.radius, halfWidth(w, flags, lanes) + 0.65)
+      entry.radius = Math.max(entry.radius, halfWidth(w, flags, lanes, section) + 0.65)
       endpoints.set(key, entry)
       if (entry.count >= 2) mouths.set(key, Math.min(5, entry.radius))
     }
   }
   // A short stub before the actual joint should not hide the next approach.
-  for (const [, , , , points] of ways) {
+  for (const [, , flags, , points, , order] of ways) {
     for (let i = 0; i < points.length; i += 3) {
-      const key = points[i] * 262144 + points[i + 1]
+      const key = sourceKey(points,i,flags,order)
       if (endpoints.get(key).count < 2) continue
       for (const j of [i - 3, i + 3]) {
         if (j < 0 || j >= points.length) continue
         if (Math.hypot(points[i] - points[j], points[i + 1] - points[j + 1]) < 35) {
-          const stub = points[j] * 262144 + points[j + 1]
+          const stub = sourceKey(points,j,flags,order)
           if (!mouths.has(stub)) mouths.set(stub, 2.5)
         }
       }
-    }
-  }
-  // In the two road tubes of Croix-Rousse, some samples follow the hill
-  // (up to 60 m above the bore). Interpolate between the two portal levels.
-  // Keep the higher parallel tube and the surface access road separate.
-  for (const [name, , flags, , pts] of ways) {
-    if (!(flags & 8) || name.toLowerCase() !== 'tunnel de la croix-rousse') continue
-    if (Math.abs(pts[0] - pts.at(-3)) > 17000) continue
-    for (let i = 0; i < pts.length; i += 3) {
-      pts[i + 2] = 1713 - 3 * clamp((pts[i] / 10 + 195) / 423, 0, 1)
     }
   }
   const used = new Set(ring.map(([id]) => id))
@@ -152,9 +186,11 @@ function buildNetwork() {
     if (direction > 0) return way
     const points = []
     for (let i = way[4].length-3; i >= 0; i -= 3) points.push(...way[4].slice(i,i+3))
-    return [...way.slice(0,4), points]
+    const section = way[5]
+    return [...way.slice(0,4), points, section && [section[1],section[0],...section.slice(2)], way[6]]
   })
-  buildRoute(parts, true, mouths)
+  const anchor=p=>(endpoints.get(nodeKey(p))?.count??0)>1
+  buildRoute(parts, true, mouths, anchor)
   // Join consecutive named ways for traffic without joining across different decks.
   const starts = new Map(), ends = new Map()
   const key = (w, i) => [w[0], w[2]&1, w[4].at(i), w[4].at(i+1), w[4].at(i+2)].join('/')
@@ -178,7 +214,7 @@ function buildNetwork() {
         else chain.unshift(ways[next])
       }
     }
-    buildRoute(chain, false, mouths)
+    buildRoute(chain, false, mouths, anchor)
   }
 }
 buildNetwork()
@@ -213,11 +249,19 @@ export const junctions = new Map()
 
 // Keep a single elevation per connected deck. Relax the grade on short links
 // before flattening the mouths, so the step is not pushed onto the next street.
+export function junctionTable(route,i) {
+  const q = route.segments[i]
+  const prev = route.segments[i-1], next = route.segments[i+1]
+  const nearStub = (prev?.len < 3.5 && prev.a.radius) || (next?.len < 3.5 && next.b.radius)
+  return !!(q.a.radius || q.b.radius || nearStub) && q.len<=5.01
+}
+
 function settleNetwork() {
   const constrained = []
   const medians = []
+  const adjusted = decks && unpack(decks)
   // Smooth isolated profile noise before linking roads at the same elevation.
-  for (const route of network) {
+  if (!adjusted?.heights) for (const route of network) {
     for (let i = 1; i < route.segments.length; i++) {
       const left = route.segments[i - 1]
       const right = route.segments[i]
@@ -249,7 +293,7 @@ function settleNetwork() {
       }
     }
   }
-  for (const route of network) {
+  if (!adjusted?.heights) for (const route of network) {
     if (route.loop) {
       const first = route.samples[0]
       const last = route.samples.at(-1)
@@ -258,13 +302,9 @@ function settleNetwork() {
     }
     for (let i = 0; i < route.segments.length; i++) {
       const q = route.segments[i]
-      const prev = route.segments[i - 1]
-      const next = route.segments[i + 1]
-      const nearStub = (prev?.len < 3.5 && prev.a.radius) || (next?.len < 3.5 && next.b.radius)
       const a = q.a.level ?? q.a
       const b = q.b.level ?? q.b
-      const radius = Math.max(q.a.radius ?? 0, q.b.radius ?? 0)
-      const flat = (radius > 0 || nearStub) && q.len <= 5.01
+      const flat = junctionTable(route,i)
       const limit = flat ? 0 : q.len * (q.fast ? 0.072 : 0.165)
       constrained.push({ a, b, limit, maxRise: q.len * (flat ? 0.008 : q.fast ? 0.08 : 0.17) })
 
@@ -315,13 +355,23 @@ function settleNetwork() {
       }
     }
   }
+  let serial = 0, index = 0, y = 0
   for (const route of network) {
     for (const p of route.samples) {
       if (p.level) p.y = p.level.y
       p.level = undefined
+      if (adjusted?.heights) {
+        y += adjusted.heights[index++]
+        p.y = y / 1e7
+      } else if (adjusted && adjusted[index] === serial) {
+        p.y = adjusted[index+1] / 1e7
+        index += 2
+      }
+      serial++
     }
     for (const q of route.segments) q.grade = (q.b.y - q.a.y) / q.len
   }
+  if (adjusted && index !== (adjusted.heights??adjusted).length) throw Error('Rebuild Lyon deck profiles')
   for (const entries of junctions.values()) {
     for (const entry of entries) {
       entry.y = entry.point.y
@@ -461,7 +511,18 @@ export function locate(car, previous) {
     for (const node of axis(previous).nodes) {
       if (Math.abs(delta(node.s, previous)) > 18) continue
       for (const entry of junctions.get(node.key)) {
-        if (Math.abs(entry.y - prevY) < 1.65) options.add(entry.id)
+        if (Math.abs(entry.y - prevY) >= 1.65) continue
+        options.add(entry.id)
+        // A service access can be the first arm of the same junction.
+        // Include the parallel exit across a short connector, otherwise a
+        // turning car sticks to the access until it hits its outside kerb.
+        if (entry.id === axis(previous).id) continue
+        for (const branch of network[entry.id].nodes) {
+          if (branch.key === node.key || Math.abs(delta(branch.s, entry.s)) > 7) continue
+          for (const link of junctions.get(branch.key)) {
+            if (Math.abs(link.y - prevY) < 1.65) options.add(link.id)
+          }
+        }
       }
     }
     const connected = q => options.has(q.id)
@@ -500,8 +561,33 @@ export const destinations = [
   ['Confluence',-1239,2627,/Charlemagne/], ['Part-Dieu',1357,-391,/Dunoir/],
   ['Croix-Rousse',-325,-2260,/Croix-Rousse/], ['Vieux Lyon',-514,-174,/Romain Rolland|Adolphe Max|Saône/],
   ['Terreaux · Opéra',140,-1140,/Puits Gaillot|Joseph Serlin|République/],
-  ['Tunnel de Fourvière',-1600,12,/Tunnel de Fourvière/]
+  ['Tunnel de Fourvière',-1600,12,/Tunnel de Fourvière/],
+  ['Perrache · échangeur',-309,1170,/M7/],
+  ['Perrache · sous le centre',-465,946,/^M6$/],
+  ['Perrache · côté Saône',-744,793,/M6/],
+  ['Perrache · gare',-686,1014,/Verdun|Perrache|Suchet/],
+  ['Berges du Rhône',474,306,/Claude Bernard|Augagneur/],
+  ['Rue des Farges · épingle',-897,10,/Rue des Farges/]
 ].map(([label,x,z,re,reverse=false]) => {
   const point=nearest(x,z,-1,240,-1,undefined,q=>re.test(q.name)&&!q.private) ?? nearest(x,z)
   return {label,s:point.s,reverse}
 })
+
+// A reproducible start remains optional. The map audit links a particular
+// carriageway, so travelling to a report does not select the bridge above it.
+export function departureFrom(search) {
+  const query = new URLSearchParams(search)
+  const name = query.get('depart')
+  if (name==='farges') return destinations.find(d=>d.label.startsWith('Rue des Farges'))
+  if (name==='perrache') return {s:1480,reverse:false,label:'Perrache · échangeur'}
+  if (name==='perrache-tunnel') return {s:1800,reverse:false,label:'Perrache · sous le centre'}
+  const pin = Number(name)
+  if (Number.isInteger(pin) && destinations[pin-1]) return destinations[pin-1]
+  if (query.has('s')) {
+    const s = Number(query.get('s'))
+    const route = network[Math.floor(s/stride)]
+    if (Number.isFinite(s) && route && s>=route.start && s<=route.end)
+      return {s,reverse:query.get('reverse')==='1',label:zone(s)}
+  }
+  return destinations[0]
+}

@@ -1,8 +1,9 @@
 import { registerFronts } from './storefronts.js'
-import models from './map/models.js'
+import { buildings as cityModels } from './placement.js'
 import monuments from './map/monuments.js'
 import { unpack, tileId } from './lyon.js'
-import { ground } from './terrain.js'
+import { ground, landHeight, walkHeight } from './terrain.js'
+import { reserve } from './clearance.js'
 import { polygon } from './map-mesh.js'
 import { nearest } from './road.js'
 import { wallLayout, clad, trim, photographs } from './facades.js'
@@ -61,7 +62,10 @@ function namedBuilding(x,z) {
 
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
-  if (!far) tile.fronts = []
+  if (!far) {
+    tile.fronts = []
+    batch = reserve(batch,{margin:.18,bottom:-.38,top:4.15})
+  }
   for(const {id,key,coords,idx,tower} of detailed) {
     if(key!==tile.key||far&&!tower&&![16,27,45,311].includes(id))continue
     const sacred=[6,13,16,55,56,57,58,297].includes(id)
@@ -70,10 +74,6 @@ export function architecture(tile,batch,materials,far=false) {
     for(let i=0;i<idx.length;i+=3) {
       const a=coords[idx[i]],b=coords[idx[i+1]],c=coords[idx[i+2]]
       const y=(a[1]+b[1]+c[1])/3
-      if(id===61||id===68){
-        const q=nearest((a[0]+b[0]+c[0])/3,(a[2]+b[2]+c[2])/3,-1,14)
-        if(q&&q.distance<q.segment.width+.6&&y>q.y-.65)continue
-      }
       const roof=y>eave
       const color=id===16?(y>348?0xf9c761:roof?0x507578:0xfff1d3):
         id===3?(y<170.5?0x969088:0x49695d):
@@ -96,7 +96,7 @@ export function architecture(tile,batch,materials,far=false) {
   }
   // CityGML triangles: project the facade texture in metres along each wall.
   // All triangles in a plane share the same UV origin, including cut-out walls.
-  const buildings = models[tile.key] ? unpack(models[tile.key]) : []
+  const buildings = cityModels(tile)
   for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
     const photos = !far && photographs[tile.key]?.[id]
     let x=0,z=0,base=Infinity,top=-Infinity
@@ -138,9 +138,6 @@ export function architecture(tile,batch,materials,far=false) {
       if(top>220 && Math.max(a[1],b[1],c[1])>205 &&
          detailed.some(d=>d.tower && Math.hypot(d.x-a[0],d.z-a[2])<53))continue
       if (bridge) {
-        const mx=(a[0]+b[0]+c[0])/3, mz=(a[2]+b[2]+c[2])/3
-        const road=nearest(mx,mz,-1,12)
-        if(road && road.distance<road.segment.width+.6 && Math.max(a[1],b[1],c[1])>road.y-.2) continue
         batch.face(a,b,c,null,wall?0x8e8073:0xb8aa98)
       } else if(!wall || far) {
         let color=wall?facade:roof
@@ -154,15 +151,21 @@ export function architecture(tile,batch,materials,far=false) {
     }
   }
 
-  for(const [height,style,pitched,rings,name] of tile.buildings) {
+  for(const [height,style,pitched,rings,name,clearance=0,piers] of tile.buildings) {
     if(far && height<530)continue
     const outline=rings[0]
     const x=outline[0]/10,z=outline[1]/10
     const seed=hash(x,z),h=height/10
     const finish = finishFor(x, z, seed, style, materials)
-    const base=ground(x,z)
-    const top=base+h
-    const eave=top-(pitched?Math.min(2,h*.2):0)
+    const levels=[]
+    for (let i=0;i<outline.length;i+=Math.max(1,Math.floor(outline.length/16))*2) {
+      levels.push(ground(outline[i]/10,outline[i+1]/10))
+    }
+    levels.sort((a,b)=>a-b)
+    const datum=levels[levels.length>>1]
+    const base=datum+clearance/10
+    const top=datum+Math.max(h,clearance/10+.9)
+    const eave=top-(pitched?Math.min(2,(top-base)*.2):0)
     const tint = finish.tint
     const roof=style?0x889299:tiles[seed%5]
     // Preserve interior courtyards. On small gabled blocks, use a pitched cap.
@@ -172,13 +175,13 @@ export function architecture(tile,batch,materials,far=false) {
       const ax=ring[i]/10,az=ring[i+1]/10,bx=ring[j]/10,bz=ring[j+1]/10
       const len=Math.hypot(ax-bx,az-bz)
       const A=[ax,eave,az],B=[bx,eave,bz]
-      const bottom=Math.min(base,ground(ax,az),ground(bx,bz))-2
+      const bottom=clearance?base:Math.min(base,landHeight(ax,az),landHeight(bx,bz))-.55
       const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
       const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
       const v=(bottom-base)/(eave-base)*floors/4
       batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
         [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
-      if (!far && len >= 2.6) {
+      if (!far && len >= 2.6 && !clearance) {
         const dx = (bx - ax) / len
         const dz = (bz - az) / len
         const left = ax * dx + az * dz
@@ -193,6 +196,15 @@ export function architecture(tile,batch,materials,far=false) {
       }
     }
     if(!cap)polygon(rings,(a,b,c)=>batch.face([a.x,top,a.y],[b.x,top,b.y],[c.x,top,c.y],null,roof))
+    if(clearance && !far) {
+      polygon(rings,(a,b,c)=>batch.face([a.x,base,a.y],[b.x,base,b.y],[c.x,base,c.y],null,0x897c70))
+      for (const part of piers??[]) for(const ring of part)for(let i=0;i<ring.length;i+=2){
+        const j=(i+2)%ring.length
+        const ax=ring[i]/10,az=ring[i+1]/10,bx=ring[j]/10,bz=ring[j+1]/10
+        const low=Math.min(datum,landHeight(ax,az),landHeight(bx,bz))-.65
+        batch.face([ax,low,az],[bx,low,bz],[bx,base,bz],[ax,base,az],0xbcad96)
+      }
+    }
   }
 }
 
@@ -220,7 +232,7 @@ export function landmarks({prop}) {
   prop(-879,369,-678,1,19,1,0x626678)
   prop(1350,351,-615,1,30,1,0xcfdbda)
   // Louis XIV and the stone plinth on Place Bellecour.
-  const x=-126,z=15,y=ground(x,z)
+  const x=-126,z=15,y=walkHeight(x,z)
   const bronze=0x38504a
   for(let i=0;i<3;i++)prop(x,y+.22+i*.4,z,10-i,.48,6-i,0xc6b09b,.37)
   prop(x,y+3.1,z,6,4,3.8,0x96826c,.37)

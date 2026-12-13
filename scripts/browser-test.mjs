@@ -37,7 +37,8 @@ try {
   await page.waitForTimeout(170)
   await page.keyboard.up('ArrowLeft')
   await page.keyboard.press('t')
-  assert.equal(await page.locator('#departures button').count(), 21)
+  assert.equal(await page.locator('#departures button').count(), 27)
+  assert.equal(await page.getByRole('button', { name: 'Perrache · échangeur' }).count(), 1)
   // Zoom the plan, pick a street off the list and ask for guidance.
   await page.locator('#overview').hover({ position: { x: 200, y: 200 } })
   await page.mouse.wheel(0, -600)

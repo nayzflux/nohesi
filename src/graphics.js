@@ -28,6 +28,8 @@ export function box(parent, material, x, y, z, width, height, depth) {
 }
 
 export function texture(width, height, draw) {
+  // The headless city audit visits the same meshes without painting bitmaps.
+  if (typeof document === 'undefined') return new T.Texture()
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height

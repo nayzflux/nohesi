@@ -3,15 +3,20 @@ import heapq, math
 from collections import defaultdict
 from lyon_sources import *
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
+from lyon_profiles import profiles, widths
+from lyon_alignments import straight_bores,switchback
 
 def load(name):
     return pickle.loads((root/(name+'.pkl')).read_bytes())
 
 def build(ground):
     ways=[]
+    orders=[]
     graph=defaultdict(list)
-    for pts,ys,t in load('TRONCON_DE_ROUTE'):
+    traces=load('TRONCON_DE_ROUTE')
+    straight_bores(traces)
+    reviewed={}
+    for pts,ys,t in traces:
         if t['NATURE'] in ('Bac ou liaison maritime','Escalier','Sentier','Chemin') or t['ETAT']!='En service': continue
         if t['ACCES_VL']=='Physiquement impossible' or t['SENS']=='Sans objet': continue
         if t['SENS']=='Sens inverse': pts.reverse(); ys.reverse()
@@ -34,6 +39,12 @@ def build(ground):
         w=max(4.2,lanes*(3.45 if fast else 2.85),min(t['LARGEUR'] or 0,18))
         flags=(1 if one else 0)|(2 if fast else 0)|(4 if level>0 else 8 if level<0 else 0)|(16 if t['IMPORTANCE'] in '123' else 0)|(32 if t['PRIVE']=='Oui' else 0)
         i=len(ways)
+        override=switchback(pts,ys,name)
+        if override:
+            reviewed[i]=override
+            line=geo.LineString(pts)
+            lanes=1
+        orders.append(level)
         ways.append((name,round(w*5),flags,lanes,pts,ys,line))
         graph[pts[0]].append((pts[-1],i,1))
         if not one: graph[pts[-1]].append((pts[0],i,-1))
@@ -75,35 +86,9 @@ def build(ground):
     nodes=[snap(*p) for p in checkpoints]
     ring=[pair for a,b in zip(nodes,nodes[1:]+nodes[:1]) for pair in path(a,b)]
     print('lap',len(ring),len(set(i for i,d in ring)),sum(ways[i][-1].length for i,d in ring),flush=True)
-    # Share heights at graph nodes. Missing underground samples must not use the hill above.
-    levels=defaultdict(list)
-    for _,_,f,_,pts,ys,line in ways:
-        for i in [0,-1]:
-            if 140<ys[i]<450: levels[pts[i]].append(ys[i])
-    heights={pt:float(np.median(v)) for pt,v in levels.items()}
-    for _,_,f,_,pts,ys,line in ways:
-        for i in [0,-1]:
-            if pts[i] not in heights and not f&8:
-                heights[pts[i]]=max(167 if f&4 else 158,ground(*pts[i]))
-    for _ in range(5):
-        for _,_,f,_,pts,ys,line in ways:
-            if not f&8: continue
-            for i,j in [(0,-1),(-1,0)]:
-                if pts[i] not in heights and pts[j] in heights: heights[pts[i]]=heights[pts[j]]
-    records=[]
-    for name,w,f,n,pts,ys,line in ways:
-        dist=np.r_[0,np.cumsum(np.linalg.norm(np.diff(pts,axis=0),axis=1))]
-        for i in [0,-1]: ys[i]=heights.get(pts[i],171)
-        valid=np.array([140<y<450 for y in ys])
-        if f&8: valid[1:-1]=False
-        # The IGN deck can dip to the water surface. Interpolate through these artefacts.
-        if f&4: valid[1:-1] &= np.array(ys[1:-1])>=min(ys[0],ys[-1])-1
-        values=np.interp(dist,dist[valid],np.array(ys)[valid])
-        flat=[]
-        for (x,z),y in zip(pts,values):
-            a,b=round(x*10),round(z*10)
-            if flat[-3:-1]!=[a,b]: flat.extend((a,b,round(y*10)))
-        records.append([name,w,f,n,flat])
+    records=profiles(ways,ground)
+    sections=widths(ways)
+    for i,section in reviewed.items():sections[i]=section
     # Project out implausible grade spikes (e.g. returns from a roof at a portal).
     # Work on shared vertices so junctions retain a single altitude.
     ids,alts,edges={},[],[]
@@ -111,7 +96,7 @@ def build(ground):
         last=None
         for i in range(0,len(flat),3):
             x,z,y=flat[i:i+3]
-            key=(x,z) if i in (0,len(flat)-3) else (x,z,y)
+            key=(x,z,y)
             if key not in ids:
                 ids[key]=len(alts)
                 alts.append(y)
@@ -143,4 +128,7 @@ def build(ground):
             if -1510<x<260:
                 t=(x+1510)/800 if x< -710 else (260-x)/970
                 flat[i+2]-=round(139*t*t*(3-2*t))
+    for way,section,level in zip(records,sections,orders):
+        if section or abs(level)>1:way.append(section)
+        if abs(level)>1:way.append(level)
     return records, ring

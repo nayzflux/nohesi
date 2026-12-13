@@ -8,7 +8,9 @@ function Get-MapFile($url, $name) {
   Move-Item -LiteralPath ".geo/$name.part" -Destination ".geo/$name"
 }
 Get-MapFile 'https://download.bbbike.org/osm/bbbike/Lyon/Lyon.osm.pbf' 'lyon.osm.pbf'
+Get-MapFile 'https://data.grandlyon.com/geoserver/sytral/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature&typename=sytral:tcl_sytral.tclarret&outputFormat=application/json&SRSNAME=EPSG:4326' 'tcl-arrets.json'
 Get-MapFile 'https://data.grandlyon.com/geoserver/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=metropole-de-lyon:abr_arbres_alignement.abrarbre&outputFormat=application/json&srsName=EPSG:4326&bbox=4.75,45.68,4.93,45.81,CRS:84&propertyname=the_geom,hauteurtotale_m,diametrecouronne_m,genre&count=100000' 'trees.json'
+Get-MapFile 'https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?SERVICE=WFS&VERSION=2.0.0&request=GetFeature&typename=metropole-de-lyon:pvo_patrimoine_voirie.pvochausseetrottoir&outputFormat=application/json&SRSNAME=EPSG:2154&bbox=836300,6511300,850200,6525400,EPSG:2154&propertyName=the_geom,nomvoie1,nombrevoies,largeurchaussee,largeurcirculeechaussee,largeurtrottoirgauche,largeurtrottoirdroit,revetementchaussee,senscirculation,nbvoiescouloirbus,limitationvitesse,largeurcouloirbus&count=60000' 'chaussee.json'
 foreach ($edition in 'RGEALTI_2-0_5M_ASC_LAMB93-IGN69_D069_2023-08-10','BDTOPO_3-5_TOUSTHEMES_SHP_LAMB93_D069_2026-09-15') {
   $set = $edition.Split('_')[0]
   Get-MapFile "https://data.geopf.fr/telechargement/download/$set/$edition/$edition.7z" "$set.7z"

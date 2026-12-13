@@ -1,7 +1,8 @@
 import { shopLocations, storefront } from './storefronts.js'
 import * as T from 'three'
-import { nearest, road, roadTiles, width } from './road.js'
-import { ground } from './terrain.js'
+import { road, roadTiles, width } from './road.js'
+import { placement, inBuilding } from './placement.js'
+import { reserve, volume, obstructs } from './clearance.js'
 import { texture } from './graphics.js'
 
 // The glass sits between the opaque backing and the mullions. Reuse the
@@ -87,7 +88,9 @@ function lettering(labels) {
 }
 
 export function furniture(tile,batch) {
-  const {prop,face}=batch
+  const {prop,face}=reserve(batch,{margin:.055,bottom:-.13,top:3.7})
+  const {place,claimed}=placement(tile)
+  tile.claimed=claimed
   const metal=0x445462, silver=0x939fa1,white=0xf2eee3,red=0xc93530,wood=0xb47642
   const labels=[],boards=[]
   function board(text,color,x,y,z,yaw,w,h){
@@ -107,7 +110,9 @@ export function furniture(tile,batch) {
   for(const q of roadTiles.get(tile.key)||[]) {
     if(!q.fast||q.tunnel)continue
     for(let s=Math.ceil(q.s/44)*44;s<q.s+q.len;s+=44){
-      const p=road(s,q.width+.54)
+      const p=road(s,width(s)+.54)
+      if(obstructs(volume(p.x,p.y+3,p.z,.36,6,.36,q.yaw),.15,-.15,4.2)||
+         inBuilding(p.x,p.z,p.y,.3,7))continue
       lamp(p.x,p.y,p.z,q.yaw,1,9.3)
       if(s%440===0){
         const center=road(s)
@@ -117,41 +122,29 @@ export function furniture(tile,batch) {
       }
     }
   }
-  for(const [kind,X,Z,extra,d] of tile.points) {
+  for(const point of tile.points) {
+    const [kind,X,Z,extra,d]=point
     if (kind === 'shop' || kind === 'crossing') continue
-    let x=X/10,z=Z/10
-    const base=ground(x,z)
-    const p=nearest(x,z,-1,16,-1,undefined,q=>!q.tunnel && (!q.bridge||Math.abs(q.a.y-base)<3))
-    const yaw=p?.yaw||0
-    const side=p?.offset<0?-1:1
+    const anchor=place(point)
+    if(!anchor)continue
+    const {x,z,y,yaw,side}=anchor
     const across=side*Math.cos(yaw),along=side*Math.sin(yaw)
-    const edge = p ? width(p.s) : 0
-    let y=base
-    if (kind==='wood' && p && p.distance<edge+2)continue
-    if (p && p.distance < edge + 1.55 && Math.abs(y - p.y) < 1.8) y = p.y + 0.11
-    if(p && p.distance<edge+.46) {
-      if(kind==='tree'&&p.distance<edge-1.25)continue
-      const b=road(p.s,side*(edge+.52))
-      x=b.x;z=b.z;y=b.y+.1
-      const junction = nearest(x, z, p.segment.id, 12, -1, y, undefined, 0.32)
-      if (junction) continue
-    }
     const add=(o,h,l,w,v,depth,c,shape='box')=>prop(x+Math.cos(yaw)*o+Math.sin(yaw)*l,y+h,z+Math.sin(yaw)*o-Math.cos(yaw)*l,w,v,depth,c,yaw,shape)
     if(kind==='tree'||kind==='wood'){
-      const h=Number(extra)||6+(Math.abs(X)%50)/10
+      const h=Math.max(2.4,Number(extra)||6+(Math.abs(X)%50)/10)
       const diameter=Math.min(h*.78,Math.max(d||h*.56,2))
       const seed=Math.abs(X+Z)
       const tint = [0x94a84e, 0x668747, 0x83984e, 0xa2af57, 0x608555][seed % 5]
       const angle = seed * 2.4
       const bark = 0x645343
       add(0, h * 0.27 - 0.35, 0, 0.14 + h * 0.023, h * 0.55 + 0.85, 0.15 + h * 0.024, bark, 'drum')
-      prop(x, y + h * 0.73, z, diameter, h * 0.63, diameter, tint, angle, 'foliage')
+      batch.prop(x, y + h * 0.73, z, diameter, h * 0.63, diameter, tint, angle, 'foliage')
       for (const side of [-1, 1]) {
         const dx = Math.cos(angle) * diameter * side
         const dz = Math.sin(angle) * diameter * side
         prop(x + dx * 0.11, y + h * 0.47, z + dz * 0.11, 0.12 + h * 0.008,
           h * 0.29, 0.16, bark, angle, 'drum', 0, -side * 0.54)
-        prop(x + dx * 0.25, y + h * (side > 0 ? 0.59 : 0.68), z + dz * 0.25,
+        batch.prop(x + dx * 0.25, y + h * (side > 0 ? 0.59 : 0.68), z + dz * 0.25,
           diameter * 0.73, h * 0.45, diameter * 0.75, tint, angle + side, 'foliage')
       }
     } else if(kind==='street_lamp') lamp(x,y,z,yaw,side,6.6)
@@ -177,7 +170,8 @@ export function furniture(tile,batch) {
     } else if(kind==='bus_stop'||kind==='tram_stop'||kind==='subway_entrance'){
       add(0,1.35,0,.12,2.72,.12,metal)
       add(0,2.58,0,.56,.58,.15,red)
-      board(kind==='subway_entrance'?'M':kind==='tram_stop'?'T':'BUS','#c62830',x, y+2.6,z+.09,yaw,.58,.42)
+      board(kind==='subway_entrance'?'M':kind==='tram_stop'?'T':'BUS','#c62830',
+        x-Math.sin(yaw)*.09,y+2.6,z+Math.cos(yaw)*.09,yaw,.58,.42)
       if(kind!=='subway_entrance'){
         for(const t of [-1.4,1.4])add(side*.23,1.14,t,.09,2.3,.09,metal)
         add(0,2.3,0,1.35,.13,3.25,metal)

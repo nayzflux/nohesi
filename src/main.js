@@ -5,7 +5,7 @@ import { createView } from './view.js'
 import { engine } from './audio.js'
 import { updateHud } from './hud.js'
 import { flashback, duration } from './flashback.js'
-import { destinations } from './road.js'
+import { departureFrom } from './road.js'
 import { guide, follow } from './gps.js'
 import { showRoute } from './atlas.js'
 
@@ -30,7 +30,7 @@ function save() {
 }
 
 const audio = engine()
-let departure = destinations[0]
+let departure = departureFrom(location.search)
 let game = createGame(settings.best, settings, departure.s, departure.reverse)
 game.streaming = true
 // GPS: the route being followed, what to announce, and the point chosen on the plan.

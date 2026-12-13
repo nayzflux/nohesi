@@ -27,7 +27,8 @@ for(const [key,segments] of [...roadTiles].sort(([a],[b])=>a-b)){
       if(seg.tunnel && dh>5.85) {covered++;continue}
       checks++
       if(dh>-.015){
-        if(!seg.tunnel&&streets++<8) console.log(seg.name,x.toFixed(1),z.toFixed(1),dh.toFixed(2),seg.grade)
+        if(!seg.tunnel)streets++
+        if(clipped<8) console.log(seg.id,seg.name,x.toFixed(2),z.toFixed(2),y.toFixed(2),dh.toFixed(3),seg.grade)
         clipped++
       }
     }

@@ -41,7 +41,7 @@ class City(osmium.SimpleHandler):
                     'subway_entrance','tree','bollard','stop','give_way','drinking_water','bicycle_parking'):
             self.points.append((kind, *xy(n), t.get('name','')))
         elif t.get('shop') or kind in ('restaurant','cafe','bar','pharmacy','bank','fast_food'):
-            self.points.append(('shop',*xy(n),t.get('name','')[:30]))
+            self.points.append(('shop',*xy(n),t.get('name','')[:30],t.get('shop') or kind))
         elif t.get('traffic_sign'):
             self.points.append(('sign',*xy(n),t['traffic_sign']))
 
@@ -56,7 +56,13 @@ class City(osmium.SimpleHandler):
 
     def area(self,a):
         t=a.tags
-        if t.get('building','no')!='no': typ='building'
+        if t.get('building','no')!='no':
+            # A station concourse or underground garage can be wider than the
+            # entire intersection above it (notably Saxe-Gambetta).
+            if (t.get('location')=='underground' or t.get('parking')=='underground'
+                or number(t.get('layer')) < 0 or number(t.get('max_level')) < 0):
+                return
+            typ='building'
         elif t.get('natural')=='water' or t.get('waterway')=='riverbank': typ='water'
         elif t.get('natural') in ('wood','grassland','scrub') or t.get('landuse') in ('grass','forest','meadow','village_green') or t.get('leisure') in ('park','garden','pitch'): typ='green'
         elif t.get('highway') in ('pedestrian','footway') or t.get('place')=='square': typ='plaza'
@@ -71,7 +77,10 @@ class City(osmium.SimpleHandler):
         for p in geo.get_parts(shape):
             if p.area<6: continue
             if typ=='building':
-                self.buildings.append((p,number(t.get('height')),number(t.get('building:levels')),t['building'],t.get('roof:shape',''),name))
+                clearance=max(number(t.get('min_height')),number(t.get('building:min_level'))*3)
+                if number(t.get('layer'))>0 and t['building']=='transportation':
+                    clearance=max(5.2,clearance)
+                self.buildings.append((p,number(t.get('height')),number(t.get('building:levels')),t['building'],t.get('roof:shape',''),name,clearance))
             else: self.areas.append((typ,p,name))
 
 def cache(name,data):

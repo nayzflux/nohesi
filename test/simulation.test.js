@@ -313,7 +313,10 @@ test('Switching inertia off cancels angular velocity and tracks the wheel immedi
 })
 
 test('Valvert keeps vehicles on separate decks directly above each other', () => {
-  const upper=5770, lower=5986
+  // Use the physical crossing. Smoothing a bend several kilometres earlier
+  // changes both arc lengths even though the overpass has not moved.
+  const upper=nearest(-3479.2,-1588.7,-1,2,0,205).s
+  const lower=nearest(-3479.2,-1588.7,-1,2,0,195).s
   const p=road(upper), q=road(lower)
   assert.ok(Math.hypot(p.x-q.x,p.z-q.z)<.3 && p.y-q.y>9)
   const game=createGame(0,aids,upper)
