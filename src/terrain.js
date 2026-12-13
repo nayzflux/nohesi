@@ -98,32 +98,68 @@ export function ground(x,z) {
 
 // Lower terrain only inside road cuts. Leave the hillside above deep tunnels
 // and the riverbed below viaducts intact. Use identical samples at tile seams.
+// A cell the river bank runs through. Its ground is the top of the quay, not
+// a slope from the street down to the water: the wall drops from its edge.
+function shoreCell(x,z) {
+  const tile=terrain(x,z)
+  if(!tile?.shore?.length)return false
+  tile.banks??=new Set(tile.shore.map(([id])=>id))
+  const cells=size/4
+  return tile.banks.has(Math.floor((z-tile.z0)/4)*cells+Math.floor((x-tile.x0)/4))
+}
+function quay(x,z,stride) {
+  let level=-Infinity
+  for(const u of [-stride,0])for(const v of [-stride,0]){
+    const cx=x+u,cz=z+v
+    if(!shoreCell(cx+stride/2,cz+stride/2))continue
+    for(const a of [0,stride])for(const b of [0,stride])level=Math.max(level,ground(cx+a,cz+b))
+  }
+  return level
+}
+
 function cut(tile,stride,count) {
   const {x0,z0}=tile
   const side=count+1,h=new Float32Array(side*side)
   const ceiling=new Float32Array(h.length).fill(Infinity)
   const bed=new Float32Array(h.length).fill(-Infinity)
+  // Level of the nearest street and how strongly it settles the ground.
+  const street=new Float32Array(h.length),pull=new Float32Array(h.length)
   const portals=[]
+  let wet=false
+  for(let u=-1;u<=1&&!wet;u++)for(let v=-1;v<=1;v++){
+    if(terrain(x0+(u+.5)*size,z0+(v+.5)*size)?.shore?.length)wet=true
+  }
   for(let j=0;j<=count;j++) for(let i=0;i<=count;i++) {
-    h[j*side+i]=ground(x0+i*stride,z0+j*stride)-.025
+    const x=x0+i*stride,z=z0+j*stride
+    h[j*side+i]=Math.max(ground(x,z),wet?quay(x,z,stride):-Infinity)-.025
   }
   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
     for(const q of roadTiles.get(tile.key+u*1000+v)||[]){
       const {a,b,dx,dz,len,grade,width}=q
       const r = Math.max(width, a.half ?? 0, b.half ?? 0) + stride * 1.42
       if(q.tunnel)portals.push(q)
-      const xMin=Math.max(0,Math.ceil((Math.min(a.x,b.x)-r-x0)/stride))
-      const xMax=Math.min(count,Math.floor((Math.max(a.x,b.x)+r-x0)/stride))
-      const zMin=Math.max(0,Math.ceil((Math.min(a.z,b.z)-r-z0)/stride))
-      const zMax=Math.min(count,Math.floor((Math.max(a.z,b.z)+r-z0)/stride))
+      // Beyond the cut, city ground keeps to the level of its streets for a
+      // while before it returns to the lie of the land.
+      const settle = q.tunnel || q.bridge ? 0 : 11
+      const R = r + settle
+      const xMin=Math.max(0,Math.ceil((Math.min(a.x,b.x)-R-x0)/stride))
+      const xMax=Math.min(count,Math.floor((Math.max(a.x,b.x)+R-x0)/stride))
+      const zMin=Math.max(0,Math.ceil((Math.min(a.z,b.z)-R-z0)/stride))
+      const zMax=Math.min(count,Math.floor((Math.max(a.z,b.z)+R-z0)/stride))
       for(let j=zMin;j<=zMax;j++) for(let i=xMin;i<=xMax;i++){
         const x=x0+i*stride-a.x,z=z0+j*stride-a.z
         const along=x*dx+z*dz
         const d=Math.min(len,Math.max(0,along))
         const square=(x-d*dx)**2+(z-d*dz)**2
-        if(square>r*r)continue
+        if(square>R*R)continue
         const y=a.y+grade*d
         const k=j*side+i
+        if(square>r*r){
+          const apart=Math.abs(h[k]-y)
+          const w=(1-(Math.sqrt(square)-r)/settle)**2*Math.max(0,Math.min(1,(2.6-apart)/1.3))
+          if(w>pull[k]){pull[k]=w;street[k]=y-.075}
+          continue
+        }
         if(q.tunnel && h[k]>y+6.6)continue
         const cutY=y-.075-Math.abs(grade)*stride*.76
         ceiling[k]=Math.min(ceiling[k],cutY)
@@ -137,7 +173,10 @@ function cut(tile,stride,count) {
       }
     }
   }
-  for(let i=0;i<h.length;i++)h[i]=Math.min(ceiling[i],Math.max(h[i],bed[i]))
+  for(let i=0;i<h.length;i++){
+    if(ceiling[i]===Infinity && pull[i])h[i]+=(street[i]-h[i])*pull[i]
+    h[i]=Math.min(ceiling[i],Math.max(h[i],bed[i]))
+  }
   return {h,portals}
 }
 
@@ -298,7 +337,8 @@ export function surface(tile,batch) {
   batch.relief(x0,z0,stride,count,h,land,0xb9ae95,openings,hidden)
 }
 
-export function streets(tile,batch,asphalt) {
+// In small steps, so a tile can be built over several frames.
+export function* streetSteps(tile,batch,asphalt) {
   const crossings = []
   for (let i = -1; i <= 1; i++) {
     for (let j = -1; j <= 1; j++) {
@@ -307,10 +347,15 @@ export function streets(tile,batch,asphalt) {
     }
   }
   for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
+  let n=0
   for(const q of roadTiles.get(tile.key) || []) {
     batch.inspectSegment?.(q)
     streetSurface(q, batch, asphalt, crossings, landHeight)
     if(q.bridge||q.tunnel)structure(q,batch,landHeight)
+    if(++n%5===0)yield
   }
 }
-export { paths } from './paths.js'
+export function streets(tile,batch,asphalt) {
+  for(const step of streetSteps(tile,batch,asphalt));
+}
+export { paths, pathSteps } from './paths.js'

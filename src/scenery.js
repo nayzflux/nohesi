@@ -3,7 +3,7 @@ import { texture, mesh } from './graphics.js'
 import { tunnel } from './road.js'
 import { size } from './lyon.js'
 import { streetLighting } from './weather.js'
-import { water, terrain, evict, streets, surface, paths } from './terrain.js'
+import { water, terrain, evict, streetSteps, surface, pathSteps } from './terrain.js'
 import { architecture, landmarks } from './architecture.js'
 import { furniture, lightShops } from './furniture.js'
 import { batch } from './map-mesh.js'
@@ -262,17 +262,23 @@ export function buildWorld(scene) {
     scene.remove(group)
     map.delete(key)
   }
-  function load(t,detail) {
+  // A tile is built in steps, a few milliseconds of them per frame, so that
+  // new streets arrive without a hitch in the drive.
+  function* build(t,detail) {
     const b=batch()
     if(detail) {
-      paths(t,b)
+      yield* pathSteps(t,b)
+      yield
       furniture(t,b)
     } else {
       surface(t,b)
+      yield
       b.slabs = slabs
-      streets(t,b,roadMat)
+      yield* streetSteps(t,b,roadMat)
+      yield
       architecture(t,b,materials)
     }
+    yield
     const group=b.finish()
     retainPhotos(group)
     group.userData.tubes = b.tubes
@@ -299,6 +305,7 @@ export function buildWorld(scene) {
   let lastX=Infinity,lastZ=Infinity
   let queue=[]
   let first=true
+  let job=null
   return (camera, s, time, orbit, clock = 17.5, weather = 'clear', post = false) => {
     water.uniforms.surfaceTag.value = post ? 0.18 : 1
     roadMat.userData.tag.value = post
@@ -324,17 +331,24 @@ export function buildWorld(scene) {
         if(dist>625)continue
         const t=terrain(u,v)
         if(!t)continue
-        if(!loaded.has(t.key))queue.push({t,detail:false,dist})
-        if(dist<350 && !details.has(t.key))queue.push({t,detail:true,dist:dist+260})
+        const building=detail=>job && job.key===t.key && job.detail===detail
+        if(!loaded.has(t.key) && !building(false))queue.push({t,detail:false,dist})
+        if(dist<350 && !details.has(t.key) && !building(true))queue.push({t,detail:true,dist:dist+260})
       }
       queue.sort((a,b)=>b.dist-a.dist)
     }
     // Building a tile costs a few milliseconds: one per frame keeps the drive smooth.
     // The very first frame fills the whole neighbourhood before the game appears.
-    for(let budget=first?Infinity:1;budget>0&&queue.length;budget--){
-      const {t,detail}=queue.pop()
-      if(!(detail?details:loaded).has(t.key))load(t,detail)
-    }
+    const deadline=first?Infinity:performance.now()+5
+    do {
+      if(!job){
+        if(!queue.length)break
+        const {t,detail}=queue.pop()
+        if((detail?details:loaded).has(t.key))continue
+        job={key:t.key,detail,steps:build(t,detail)}
+      }
+      if(job.steps.next().done)job=null
+    } while(performance.now()<deadline)
     first=false
     for(const [k,g] of distant)g.visible=!loaded.get(k)?.visible
 
@@ -418,7 +432,7 @@ export function buildWorld(scene) {
     const haze = (orbit ? 0.00265 : 0.00235) + cover * cover * 0.0023
     scene.fog.density = T.MathUtils.lerp(haze, 0.008, shelter)
     scene.fog.color.copy(light.fog).lerp(tunnelFog, shelter)
-    light.pending = queue.length > 0 || photosPending()
+    light.pending = queue.length > 0 || !!job || photosPending()
     return light
   }
 }

@@ -143,7 +143,13 @@ function routePoint(r,d,h=0){
 }
 
 export function paths(tile,batch) {
+  for(const step of pathSteps(tile,batch));
+}
+
+export function* pathSteps(tile,batch) {
+  let done=0
   for (const [kind,w,bridge,p,levels] of tile.paths) {
+    if(done++%3===2)yield
     const rail=kind==='rail'||kind==='tram'
     const bank=kind==='bankCycle'||kind==='bankWalk'
     const cycle=kind==='cycleway'||kind==='bankCycle'
