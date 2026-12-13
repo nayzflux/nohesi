@@ -120,8 +120,8 @@ function rearMirror(scene) {
     if (car === lastCar && Math.abs(elapsed - lastTime) < 1 / 30) return
     lastTime = elapsed
     lastCar = car
-    rear.position.set(car.x - Math.sin(car.yaw) * 1.6, 1.25, car.z + Math.cos(car.yaw) * 1.6)
-    rear.rotation.set(-0.04, Math.PI - car.yaw, 0, 'YXZ')
+    rear.position.set(car.x - Math.sin(car.yaw) * 1.6, car.y + 1.25 - car.grade * 1.6, car.z + Math.cos(car.yaw) * 1.6)
+    rear.rotation.set(-0.04 - Math.atan(car.grade), Math.PI - car.yaw, 0, 'YXZ')
     renderer.setRenderTarget(target)
     renderer.render(world, rear)
     renderer.setRenderTarget(null)

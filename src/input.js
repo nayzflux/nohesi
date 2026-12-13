@@ -20,6 +20,7 @@ export function controls(settings, save, action) {
       return
     }
     if (get('menu').open) return
+    if (e.code === 'KeyB') action('explore')
     if (e.code === 'KeyV') action('cockpit')
     keys.add(e.code)
     if (e.code === 'KeyC') action('camera')
@@ -84,6 +85,10 @@ export function controls(settings, save, action) {
     const held = (...codes) => codes.some(key => keys.has(key))
     const result = {
       rewind: held('KeyF'),
+      flash: held('KeyE'),
+      horn: held('KeyH'),
+      lookBack: held('KeyX'),
+      lookX: 0, lookY: 0,
       gas: Number(held('KeyW', 'KeyZ', 'ArrowUp')),
       brake: Number(held('KeyS', 'ArrowDown', 'Space')),
       keyboardBrake: held('KeyS', 'ArrowDown'),
@@ -118,6 +123,11 @@ export function controls(settings, save, action) {
       result.gas = Math.max(result.gas, pad.buttons[7]?.value || 0)
       result.brake = Math.max(result.brake, pad.buttons[6]?.value || 0)
       result.rewind ||= Boolean(pad.buttons[4]?.pressed)
+      result.flash ||= Boolean(pad.buttons[5]?.pressed)
+      result.horn ||= Boolean(pad.buttons[0]?.pressed)
+      const dead = v => Math.abs(v || 0) > 0.14 ? v : 0
+      result.lookX = dead(pad.axes[2])
+      result.lookY = dead(pad.axes[3])
       for (const [button, name] of [[9, 'pause'], [3, 'camera'], [2, 'recover']]) {
         if (pad.buttons[button]?.pressed && !previous[button]) action(name)
       }

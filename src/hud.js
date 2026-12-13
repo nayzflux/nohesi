@@ -1,5 +1,5 @@
 import { road, zone } from './road.js'
-import { drawStreets } from './atlas.js'
+import { drawStreets, drawRoute } from './atlas.js'
 import { clamp } from './physics.js'
 
 const get = id => document.getElementById(id)
@@ -17,7 +17,7 @@ function line(ctx, color, width, ...points) {
   ctx.stroke()
 }
 
-function minimap(game) {
+function minimap(game, route) {
   const { car, location } = game
   const s = location.s
   map.save()
@@ -28,6 +28,7 @@ function minimap(game) {
   map.scale(0.82, 0.82)
   map.translate(-car.x, -car.z)
   drawStreets(map, s)
+  drawRoute(map, route, 9, Math.max(0, (route?.index ?? 0) - 2))
   map.fillStyle = '#313744'
   for (const t of game.traffic) {
     const p = road(t.s, t.offset)
@@ -128,7 +129,20 @@ function telemetry(car) {
   ctx.restore()
 }
 
-export function updateHud(game, started) {
+const arrows = [[2.2, '↶'], [1.1, '←'], [0.42, '↖'], [-0.42, '↑'], [-1.1, '↗'], [-2.2, '→'], [-9, '↷']]
+const metres = d => d >= 950 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d / 10) * 10 + ' m'
+
+// Next instruction of the GPS under the mini-map.
+function guidance(route, nav) {
+  get('guide').hidden = !route || !nav
+  if (!route || !nav) return
+  const { turn, remaining } = nav
+  const near = turn && turn.distance < 600
+  get('turn').textContent = near ? arrows.find(([limit]) => -turn.angle >= limit)[1] : '↑'
+  get('guideText').textContent = near ? metres(turn.distance) + ' · ' + turn.name : 'Arrivée dans ' + metres(remaining)
+}
+
+export function updateHud(game, started, route, nav) {
   const { score, car } = game
   get('hints').style.opacity = started ? 0 : 1
   get('score').textContent = format.format(score.total)
@@ -141,7 +155,8 @@ export function updateHud(game, started) {
   get('message').textContent = score.flash > 0 ? score.message : ''
   get('pending').textContent = score.pending ? format.format(score.pending) + '  ×' + score.multiplier : ''
   get('timer').style.transform = 'scaleX(' + clamp(score.time / 4, 0, 1) + ')'
-  minimap(game)
+  minimap(game, route)
+  guidance(route, nav)
   gauge(car.rpm)
   if (!get('telemetry').hidden) telemetry(car)
 }

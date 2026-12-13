@@ -58,16 +58,27 @@ function transmission(car, throttle, dt) {
 
 // Critically damped steering column. The exact solution preserves the angular
 // velocity when the driver reverses direction, even at low frame rates.
-function steer(car, input, enabled, dt) {
+function steer(car, input, enabled, dt, assist) {
   const limit = input.wheel ? 0.53 : 0.52 / (1 + car.speed ** 2 * 0.014) + 0.006
-  const target = input.steer * limit
+  let target = input.steer * limit
+  // Keyboard and gamepad cannot reach opposite lock in time: once the body
+  // slides, the front wheels are turned towards the direction of travel.
+  car.catching = 0
+  if (assist && !input.wheel && car.speed > 7) {
+    const slide = Math.atan2(car.lateral, car.speed)
+    car.catching = clamp((Math.abs(slide) - 0.07) / 0.13, 0, 1)
+    // Aim along the path of the front axle: the yaw rate is part of it, so the
+    // correction unwinds as the tail comes back instead of flicking the other way.
+    const path = Math.atan2(car.lateral + car.yawRate * 1.49, car.speed)
+    target = clamp(target * (1 - 0.6 * car.catching) + car.catching * path, -0.5, 0.5)
+  }
   if (!enabled) {
     car.steer = target
     car.steerVelocity = 0
     return
   }
 
-  const response = input.analog ? 46 : input.steer ? 16 : 20
+  const response = input.analog ? 46 : car.catching ? 34 : input.steer ? 16 : 20
   const error = car.steer - target
   const momentum = car.steerVelocity + response * error
   const decay = Math.exp(-response * dt)
@@ -79,7 +90,7 @@ function steer(car, input, enabled, dt) {
 export function drive(car, input, aids, dt = step, grip = 1) {
   const velocity = Math.abs(car.speed)
   const speedSign = Math.sign(car.speed)
-  steer(car, input, aids.steeringInertia !== false, dt)
+  steer(car, input, aids.steeringInertia !== false, dt, aids.catch !== false)
   car.throttle = smooth(car.throttle, input.gas, input.gas > car.throttle ? 15 : 24, dt)
   if (car.throttle < 0.001) car.throttle = 0
   const canReverse = !input.wheel || input.keyboardBrake
@@ -94,12 +105,18 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   car.brakeHeat = clamp(car.brakeHeat + (brake * velocity * 0.005 - car.brakeHeat * 0.11) * dt, 0, 1)
   car.braking = brake > 0.04
   let power = transmission(car, car.throttle, dt)
+  // Stability control: past a moderate slip angle it trims the throttle and
+  // brakes one side to pull the yaw rate back to what the steering asks for.
+  const slide = velocity > 7 ? Math.atan2(car.lateral, velocity) * speedSign : 0
+  // Without the electronics the chassis still damps its own rotation, more weakly.
+  const stability = clamp((Math.abs(slide) - 0.1) / 0.16, 0, 1) * (aids.tc ? 1 : aids.catch !== false ? 0.42 : 0)
+  if (aids.tc && power > 0) power *= 1 - 0.75 * stability
   if (reversing && car.speed > -9) power = -5800 * input.brake
   if (!reversing && car.speed > 1) {
     power -= (1 - car.throttle) * (190 + car.rpm * 0.067) * Math.min(1, car.speed / 4)
   }
 
-  let longitudinal = -0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
+  let longitudinal = -mass * gravity * (car.grade || 0) - 0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
   let lateral = 0
   let torque = 0
   car.tcActive = false
@@ -110,8 +127,13 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     const staticLoad = mass * gravity * share / 2
     const pitchLoad = (w.front ? -1 : 1) * mass * car.ax * 0.43 / (2 * wheelbase)
     const rollLoad = -Math.sign(w.x) * mass * car.ay * 0.43 * share / track
-    const suspensionForce = pitchLoad + rollLoad + downforce * share / 2
     const springRate = w.front ? 78000 : 94000
+    // Road input: crests and dips load or unload the springs, coarse asphalt
+    // and kerbs shake each corner on its own.
+    const phase = car.x * 0.83 + car.z * 1.21 + w.x * 2.3 + w.z * 1.7
+    const texture = (Math.sin(phase * 1.9) + Math.sin(phase * 0.67 + 1.3)) * (0.0016 + 0.011 * (car.rumble || 0))
+    const roadForce = mass * share / 2 * (car.heave || 0) + springRate * texture * Math.min(1, velocity / 18)
+    const suspensionForce = pitchLoad + rollLoad + downforce * share / 2 + roadForce
     const spring = w.travel * springRate + w.verticalSpeed * 8200
     w.verticalSpeed += (suspensionForce - spring) / (mass * share / 2) * dt
     w.travel = clamp(w.travel + w.verticalSpeed * dt, -0.08, 0.11)
@@ -151,7 +173,8 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     const brakeSign = Math.sign(freeOmega || along)
     const desiredOmega = freeOmega - brakeSign * brakeTorque * dt / inertia
     const demand = (desiredOmega * radius - along) * stiffness / (1 + stiffness * radius ** 2 * dt / inertia)
-    const cornering = -limit * Math.tanh(slipAngle * 10) * (1 - 0.23 * clamp((Math.abs(slipAngle) - 0.17) * 3, 0, 1))
+    // The tyre keeps most of its side force past the peak, so a slide can be caught.
+    const cornering = -limit * Math.tanh(slipAngle * 10) * (1 - 0.11 * clamp((Math.abs(slipAngle) - 0.17) * 3, 0, 1))
     const sliding = clamp((Math.abs(slip) - 0.16) / 0.7, 0, 1)
     const availableGrip = limit * (1 - 0.19 * sliding)
     const scale = Math.max(1, Math.hypot(demand, cornering) / availableGrip)
@@ -175,6 +198,10 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   car.ay = smooth(car.ay, lateral / mass, 16, dt)
   car.speed += (longitudinal / mass + car.lateral * car.yawRate) * dt
   car.lateral += (lateral / mass - car.speed * car.yawRate) * dt
+  if (stability) {
+    const wanted = clamp(car.speed * Math.tan(car.steer) / wheelbase, -11 / velocity, 11 / velocity)
+    torque -= 2050 * 3.4 * stability * (car.yawRate - wanted)
+  }
   car.yawRate += torque / 2050 * dt
   if (velocity < 0.12 && !power && Math.abs(car.lateral) < 0.1) {
     car.speed = 0

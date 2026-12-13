@@ -83,7 +83,7 @@ function tyreContact(car, index) {
   const z = index < 2 ? -1.39 : 1.34
   return new T.Vector3(
     car.x + x * Math.cos(car.yaw) - z * Math.sin(car.yaw),
-    0.026,
+    car.y + 0.046 - z * car.grade,
     car.z + x * Math.sin(car.yaw) + z * Math.cos(car.yaw)
   )
 }
@@ -94,7 +94,7 @@ export function effects(scene, player) {
     map: glow, color: 0xe7e6ea, transparent: true, depthWrite: false
   })))
   const strip = new T.PlaneGeometry(1, 1)
-  const tracks = pool(scene, 280, () => new T.Mesh(strip, new T.MeshBasicMaterial({
+  const tracks = pool(scene, 700, () => new T.Mesh(strip, new T.MeshBasicMaterial({
     color: 0x131014, transparent: true, depthWrite: false
   })))
   const sparks = pool(scene, 60, () => new T.Sprite(new T.SpriteMaterial({
@@ -107,26 +107,28 @@ export function effects(scene, player) {
   function emitTyres(car, time) {
     for (let i = 0; i < 4; i++) {
       const wheel = car.wheels[i]
-      const intensity = wheel.scrub
+      // Hard braking marks the road even when the ABS keeps the wheels turning.
+      const braking = car.brakePressure > 0.5 && Math.abs(car.speed) > 4 ? car.brakePressure * (car.absActive ? 0.36 : 0.66) : 0
+      const intensity = Math.max(wheel.scrub, braking)
       const previous = contacts[i]
       const point = tyreContact(car, i)
       contacts[i] = point
       if (intensity < 0.08 || !previous || wheel.load < 200) continue
       const distance = previous.distanceTo(point)
       if (distance > 0.01 && distance < 6) {
-        const mark = tracks.add(time, 6)
+        const mark = tracks.add(time, 24)
         mark.position.lerpVectors(previous, point, 0.5)
         mark.rotation.set(-Math.PI / 2, Math.atan2(point.x - previous.x, point.z - previous.z), 0, 'YXZ')
         mark.scale.set(0.24, distance + 0.03, 1)
         mark.userData.strength = intensity
       }
-      if (time - lastSmoke < 0.036 || intensity < 0.15) continue
+      if (time - lastSmoke < 0.036 || wheel.scrub < 0.15) continue
       const cloud = smoke.add(time, 0.66 + Math.random() * 0.6)
       const velocity = new T.Vector3(Math.random() - 0.5, 0.9, Math.random() - 0.5)
       velocity.x += Math.sin(car.yaw) * car.speed * 0.13
       velocity.z -= Math.cos(car.yaw) * car.speed * 0.13
       const origin = point.clone()
-      origin.y = 0.29
+      origin.y += 0.29
       Object.assign(cloud.userData, { origin, velocity, intensity })
       cloud.material.rotation = Math.random() * Math.PI
     }
@@ -136,7 +138,7 @@ export function effects(scene, player) {
   function emitImpact(impact) {
     const power = clamp(impact.severity / 10, 0, 1)
     if (power < 0.035) return
-    const origin = new T.Vector3(impact.x, 0.42, impact.z)
+    const origin = new T.Vector3(impact.x, impact.y + 0.42, impact.z)
     for (let i = 0; i < 8 + power * 35; i++) {
       const spark = sparks.add(impact.time, 0.18 + Math.random() * 0.48)
       const velocity = new T.Vector3(Math.random() - 0.5, Math.random() * 0.65, Math.random() - 0.5)
@@ -169,12 +171,12 @@ export function effects(scene, player) {
       cloud.material.opacity = (1 - fraction) ** 2 * intensity * 0.83
     })
     tracks.update(elapsed, (mark, age, fraction) => {
-      mark.material.opacity = mark.userData.strength * (1 - fraction) * 0.64
+      mark.material.opacity = mark.userData.strength * Math.min(1, (1 - fraction) * 4) * 0.64
     })
     sparks.update(elapsed, (spark, age, fraction) => {
       const { origin, velocity } = spark.userData
       spark.position.copy(origin).addScaledVector(velocity, age)
-      spark.position.y = Math.max(0.035, spark.position.y - age * age * 8)
+      spark.position.y = Math.max(origin.y - 0.39, spark.position.y - age * age * 8)
       spark.material.opacity = 1 - fraction ** 2
     })
   }

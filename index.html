@@ -10,6 +10,7 @@
 </head>
 <body>
   <canvas id="world" aria-label="Jeu de conduite sur les quais de Lyon"></canvas>
+  <button id="backToCar" hidden>Glisser pour tourner · Molette pour zoomer · <kbd>B</kbd> Reprendre</button>
   <div id="hud">
     <header>
       <div class="brand"><i></i><i></i><i></i>RHÔNE<span>RUSH</span></div>
@@ -39,6 +40,7 @@
         <svg viewBox="0 0 24 24"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></svg>
         <span id="zone">Quais du Rhône</span>
       </div>
+      <div id="guide" hidden><b id="turn">↑</b><span id="guideText"></span></div>
     </div>
     <div id="hints">
       <span><kbd>Z</kbd> Accélérer</span><span><kbd>Q</kbd><kbd>D</kbd> Tourner</span><span><kbd>S</kbd> Freiner</span>
@@ -59,6 +61,7 @@
       <small>RELÂCHER POUR REPRENDRE</small>
     </div>
     <div id="toast" role="status"></div>
+    <small id="liveTransit" hidden></small>
   </div>
   <dialog id="menu">
     <div class="menuHead"><h1>Pause</h1><button id="close" aria-label="Reprendre">×</button></div>
@@ -76,7 +79,13 @@
       <button id="restart">Nouvelle session</button>
     </section>
     <section id="city" hidden>
-      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position.</p>
+      <p>Choisis un départ pour lancer une nouvelle session. Le cercle vert indique ta position. <small>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" style="color:inherit">OpenStreetMap</a> · IGN · Métropole de Lyon · CRAIG</small></p>
+      <div id="mapActions">
+        <span id="picked">Molette pour zoomer, glisser pour déplacer. Clique n’importe où pour t’y téléporter ou t’y faire guider.</span>
+        <button id="teleport" disabled>S’y téléporter</button>
+        <button id="guideTo" disabled>Guider (GPS)</button>
+        <button id="unguide" hidden>Arrêter le guidage</button>
+      </div>
       <div class="cityGrid">
         <canvas id="overview" width="960" height="960" aria-label="Plan de Lyon"></canvas>
         <div id="departures"></div>
@@ -84,12 +93,17 @@
     </section>
     <section id="setup" hidden>
       <label>ABS<input type="checkbox" id="abs" checked></label>
-      <label>Antipatinage<input type="checkbox" id="tc" checked></label>
+      <label>Antipatinage et stabilité<input type="checkbox" id="tc" checked></label>
+      <label>Aide au contre-braquage<input type="checkbox" id="catch" checked></label>
       <label>Inertie du volant<input type="checkbox" id="steeringInertia" checked aria-describedby="steerHelp"></label>
       <p id="steerHelp">Active le braquage progressif et le retour amorti au centre. Décoche pour une direction immédiate.</p>
       <label>Forces et pédales<input type="checkbox" id="telemetryEnabled" checked></label>
       <label>Ombres et haute résolution<input type="checkbox" id="quality" checked></label>
+      <label>Effets de vitesse<input type="checkbox" id="speedFx" checked></label>
       <label>Volume du jeu<input type="range" min="0" max="1" step=".05" value=".5" id="volume"></label>
+      <label>Densité du trafic<input type="range" min="0" max="2" step=".1" value="1" id="density"></label>
+      <label>Cycle jour / nuit<input type="checkbox" id="dayCycle" checked></label>
+      <label>Heure <b id="hourText"></b><input type="range" min="0" max="24" step=".25" value="17.5" id="hour"></label>
       <h2>Volant et pédalier</h2>
       <select id="device" aria-label="Périphérique"></select>
       <p id="deviceHint"></p>
@@ -107,6 +121,10 @@
       <label>Freiner, puis reculer <b>S / ↓</b></label>
       <label>Tourner <b>Q / A / ← &nbsp; D / →</b></label>
       <label>Cockpit · Plan de Lyon <b>V · T</b></label>
+      <label>Vue aérienne <b>B</b></label>
+      <label>Orienter la caméra <b>Glisser la souris · stick droit</b></label>
+      <label>Regarder derrière · maintenir <b>X</b></label>
+      <label>Appel de phares · Klaxon <b>E / RB · H / A</b></label>
       <label>Caméra · Son <b>C · M</b></label>
       <label>Replacer · Pause <b>R · Échap</b></label>
       <label>Flashback · maintenir <b>F / LB</b></label>

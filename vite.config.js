@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite'
+import { liveTransit } from './scripts/tcl.mjs'
 
 // A classic script with relative assets also works when opening dist/index.html offline.
 export default defineConfig({
@@ -9,7 +10,7 @@ export default defineConfig({
       output: { format: 'iife' }
     }
   },
-  plugins: [{
+  plugins: [liveTransit(), {
     name: 'local-game',
     apply: 'build',
     transformIndexHtml(html) {

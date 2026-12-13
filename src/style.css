@@ -17,6 +17,11 @@
 }
 * { box-sizing: border-box }
 body { margin: 0; overflow: hidden }
+.exploring #hud { display: none }
+#liveTransit { position: absolute; left: var(--pad); top: 13vh; background: #101621bf; border-radius: 6px; padding: 5px 9px }
+.exploring #world { cursor: grab; touch-action: none }
+.exploring #world:active { cursor: grabbing }
+#backToCar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #101621cd; z-index: 3; white-space: nowrap; font-size: clamp(11px, 1.6vw, 15px) }
 #world, #hud, #loading {
   position: fixed;
   inset: 0;
@@ -293,6 +298,7 @@ dialog.wide {
   border-radius: 12px;
   justify-self: center;
 }
+#departures { max-height: 60vh; overflow-y: auto }
 #departures button {
   text-align: left;
   padding: clamp(4px, 0.78vh, 10px) 10px;
@@ -320,3 +326,30 @@ dialog.wide {
     font-size: 13px;
   }
 }
+
+#guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
+  margin-top: 6px;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: #101621cc;
+  font-size: clamp(12px, 1vw, 17px);
+  white-space: nowrap;
+}
+#guide[hidden] { display: none }
+#turn { color: var(--acid); font-size: 1.7em; line-height: 1 }
+#mapActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+#mapActions span { flex: 1 1 240px; font-size: 14px }
+#mapActions button { width: auto; padding: 7px 14px; margin: 0 }
+#mapActions button:disabled { opacity: .45; cursor: default }
+#overview { cursor: crosshair }
+.inside #guide { display: none }
