@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { groundAt } from './ground.js'
+import { wreckage, wreckageLimit } from './wreckage.js'
 import { sharedCanopy } from './map-mesh.js'
 
 // Width, depth, thickness when at rest, colour and release height.
@@ -12,12 +13,12 @@ const bark=[.055,.46,.046,0x96673b,.6]
 const chips=[bark,bark,bark,[.18,.25,.07,0x6d913d,1.9],[.16,.33,.06,0x91aa52,2.1]]
 const fragments={
   tree:chips,wood:chips,
-  guard:[[.17,1.9,.09,zinc,.88],[.19,1.4,.08,0x75818c,.72],[.14,.91,.16,dark,.49],leg],
+  guard:[[.14,.39,.09,zinc,.88],[.16,.52,.08,0x75818c,.72],[.14,.61,.16,dark,.49],leg],
   bench:[slat,slat,slat,[.12,.71,.05,wood,.7],leg,leg],
   waste_basket:[[.36,.51,.28,0x44633a,.31],[.41,.4,.06,dark,.89],leg],
   bicycle_parking:[leg,leg,leg,leg,[.08,1.28,.08,dark,.65]],
-  street_lamp:[[.19,3.8,.19,dark,2],[.13,1.9,.13,zinc,4.7],[.45,.85,.21,dark,5.5]],
-  traffic_signals:[post,[.34,.83,.26,dark,2.65],[.13,.14,.08,0xb72620,2.94],leg],
+  street_lamp:[[.19,.25,.13,dark,.25],[.13,.37,.09,zinc,.42],[.25,.31,.06,0xc0c9cd,5.5]],
+  traffic_signals:[[.12,.34,.08,zinc,.25],[.14,.22,.11,dark,2.65],[.13,.14,.08,0xb72620,2.94],leg],
   bollard:[[.13,.89,.13,dark,.49],[.14,.11,.14,0xf5ebca,.9]],
   subway_entrance:[post,[.56,.56,.56,0xbe1c23,2.8]],
   stop:[post,[.69,.69,.055,0xb81720,2.6]],
@@ -34,52 +35,121 @@ export function debris(scene) {
   mesh.castShadow=true
   scene.add(mesh)
   const part=new T.Object3D(), tint=new T.Color()
-  let trunks, crowns
-  function fall(hit,age,index) {
-    if(!trunks){
-      const {geometry,material}=sharedCanopy()
-      trunks=new T.InstancedMesh(new T.CylinderGeometry(.31,.5,1,9),new T.MeshLambertMaterial({color:0x645343}),16)
-      crowns=new T.InstancedMesh(geometry,material,48)
-      for(const m of [trunks,crowns]){
-        m.frustumCulled=false
-        m.castShadow=true
-        scene.add(m)
+  let trunks, crowns, metal
+  let trees, steel
+  function pool(geometry,material,count) {
+    const m=new T.InstancedMesh(geometry,material,count)
+    // Bounds are recomputed when a new part settles, not each frame on
+    // the opposite bank of the river.
+    m.castShadow=true
+    scene.add(m)
+    return m
+  }
+  function update(m,n) {
+    if(!m)return
+    m.visible=n>0
+    m.count=n
+    if(!n)return
+    m.instanceMatrix.needsUpdate=true
+    if(m.instanceColor)m.instanceColor.needsUpdate=true
+    m.computeBoundingSphere()
+  }
+
+  // Local Y runs along the shaft. Once the fall ends, the renderer and
+  // both collision tests use exactly the same inclined centreline.
+  function fall(p,age) {
+    const {hit,length}=p
+    const t=Math.min(1,age/p.duration)
+    let {ax,ay,az,dx,dz}=p, tilt=p.tilt*(.16*t+.84*t*t)
+    if(hit.kind==='guard') {
+      const u=(1-t)**2
+      dx=dx*(1-u)+Math.sin(hit.yaw)*u
+      dz=dz*(1-u)-Math.cos(hit.yaw)*u
+      const norm=Math.hypot(dx,dz)
+      dx/=norm
+      dz/=norm
+      ax+=(hit.x-Math.sin(hit.yaw)*length*.5-ax)*u
+      az+=(hit.z+Math.cos(hit.yaw)*length*.5-az)*u
+      ay+=(hit.y+.68-ay)*u + .52*4*t*(1-t)
+      tilt=p.tilt*(1-u)+Math.PI*.5*u
+    }
+    const yaw=Math.atan2(dx,dz), sin=Math.sin(tilt), cos=Math.cos(tilt)
+    function piece(m,k,along,side,w,h,d,offset=0) {
+      const reach=sin*along+cos*offset
+      part.position.set(ax+dx*reach+dz*side,ay+cos*along-sin*offset,az+dz*reach-dx*side)
+      part.rotation.set(tilt,yaw,0,'YXZ')
+      part.scale.set(w,h,d)
+      part.updateMatrix()
+      m.setMatrixAt(k,part.matrix)
+    }
+    if(hit.tree) {
+      if(!trunks) {
+        const {geometry,material}=sharedCanopy()
+        trunks=pool(new T.CylinderGeometry(.31,.5,1,9),new T.MeshLambertMaterial({color:0x645343}),wreckageLimit)
+        crowns=pool(geometry,material,wreckageLimit*3)
+      }
+      const {h,diameter,thick,tint:leaves}=hit.tree
+      piece(trunks,trees,length/2,0,thick,length,thick)
+      for(let i=-1;i<=1;i++) {
+        const k=trees*3+1+i, size=diameter*(i?.58:.79)
+        piece(crowns,k,h*(i?.59:.75),i*diameter*.22,size,h*(i?.36:.5),size)
+        crowns.setColorAt(k,tint.setHex(leaves))
+      }
+      trees++
+      return
+    }
+    metal??=pool(mesh.geometry,mesh.material,wreckageLimit*6)
+    function box(along,side,w,h,d,color,offset=0) {
+      piece(metal,steel,along,side,w,h,d,offset)
+      metal.setColorAt(steel++,tint.setHex(color))
+    }
+    if(hit.kind==='guard') {
+      box(length/2,0,.32,length,.12,0x7d888e)
+      for(const side of [-.115,.115])box(length/2,side,.084,length,.1,0xb9c3c6,-.085)
+      if(length>.48)box(length/2,0,.71,.13,.12,0x756f68,.096)
+    } else {
+      box(length/2,0,.145,length,.145,0x57616a)
+      box(.29,0,.22,.58,.22,dark)
+      if(hit.kind==='street_lamp') {
+        box(length-.11,.47,1.05,.10,.12,zinc)
+        box(length-.11,1.09,.84,.38,.20,dark)
+        box(length-.11,1.09,.70,.26,.04,0xaab4ae,-.11)
+      } else {
+        box(length-.49,0,.38,1.04,.32,0x1e2529)
+        for(let i=0;i<3;i++)box(length-.17-i*.32,0,.2,.2,.06,[0x441d1c,0x42351f,0x1c342d][i],-.18)
       }
     }
-    const {h,diameter,thick,tint:leaves}=hit.tree
-    const yaw=Math.atan2(hit.vx,hit.vz), dx=Math.sin(yaw), dz=Math.cos(yaw)
-    const t=Math.min(1,age/(.56+Math.sqrt(h)*.135))
-    const end=h*.73
-    const ground=groundAt(hit.x+dx*end,hit.z+dz*end,hit.y,1.8,2).y
-    const stop=Math.acos(Math.min(.75,Math.max(-.17,(ground-hit.y+diameter*.27)/end)))
-    const tilt=stop*(.16*t+.84*t*t)
-    const fade=Math.min(1,7-age)
-    function piece(mesh,k,length,offset,w,height,d){
-      const along=Math.sin(tilt)*length
-      part.position.set(hit.x+dx*along+dz*offset,hit.y+.18+Math.cos(tilt)*length,hit.z+dz*along-dx*offset)
-      part.rotation.set(tilt,yaw,0,'YXZ')
-      part.scale.set(w*fade,height*fade,d*fade)
-      part.updateMatrix()
-      mesh.setMatrixAt(k,part.matrix)
-    }
-    piece(trunks,index,h*.325,0,thick,h*.65,thick)
-    for(let i=-1;i<=1;i++){
-      const k=index*3+1+i, size=diameter*(i?.58:.79)
-      piece(crowns,k,h*(i?.59:.75),i*diameter*.22,size,h*(i?.36:.5),size)
-      crowns.setColorAt(k,tint.setHex(leaves))
-    }
   }
-  let latest, hits=[]
+
+  let latest, hits=[], parts=[], resting=false, settled=false, lastTime=0
   return (broken,time)=>{
     if(broken!==latest) {
       latest=broken
       hits=broken ? [...broken.values()].slice(-16) : []
+      parts=wreckage(broken)
+      resting=settled=false
     }
-    let n=0, trees=0
+    if(resting && time>=lastTime)return
+    if(!settled || time<lastTime) {
+      settled=true
+      trees=steel=0
+      for(const p of parts) {
+        const age=time-p.hit.time
+        if(age<p.duration)settled=false
+        if(age>=0)fall(p,age)
+      }
+      update(trunks,trees)
+      update(crowns,trees*3)
+      update(metal,steel)
+    }
+    resting=settled
+    lastTime=time
+    let n=0
     for (const hit of hits) {
       const age=time-hit.time
-      if(age<0 || age>7)continue
-      if(hit.tree)fall(hit,age,trees++)
+      if(age>=7)continue
+      resting=false
+      if(age<0)continue
       const speed=Math.hypot(hit.vx,hit.vz)||1
       const energy=Math.min(1,speed/24)
       const parts=fragments[hit.kind]??fragments.sign
@@ -104,15 +174,6 @@ export function debris(scene) {
         part.updateMatrix()
         mesh.setMatrixAt(n,part.matrix)
         mesh.setColorAt(n++,tint.setHex(color))
-      }
-    }
-    if(trunks){
-      trunks.count=trees
-      crowns.count=trees*3
-      trunks.visible=crowns.visible=trees>0
-      if(trees){
-        trunks.instanceMatrix.needsUpdate=crowns.instanceMatrix.needsUpdate=true
-        crowns.instanceColor.needsUpdate=true
       }
     }
     mesh.visible=n>0

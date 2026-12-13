@@ -4,7 +4,6 @@ import { bake, box, mesh, texture } from './graphics.js'
 import { createDisplays } from './instruments.js'
 import { windscreen } from './windscreen.js'
 import { createDriver } from './driver.js'
-import { vehicleScale } from './physics.js'
 
 const black = 0x0b0c11
 const leather = 0x292934
@@ -88,7 +87,7 @@ function cabin(displays) {
     box(dash, trim, x - side * 0.062, -0.279, -0.2, 0.005, 0.012, 1.25)
     rounded(dash, yellow, 0.34 + side * 0.785, -0.385, -1.392, 0.31, 0.21, 1.03, 0.103)
   }
-  rounded(dash, leather, 0.34, 0.238, -0.15, 1.85, 0.108, 0.444, 0.035)
+  completeCabin(dash, carbon)
   rounded(dash, yellow, 0.34, -0.466, -1.556, 1.56, 0.192, 1.29, 0.064)
   for (const x of [0.085, 0.595]) {
     rounded(dash, black, x, -0.368, -1.706, 0.394, 0.027, 0.382, 0.013)
@@ -99,39 +98,110 @@ function cabin(displays) {
 
 const suedeColor = 0x323340
 
+// Side and rear views reveal the parts of the shell outside the normal field
+// of view. All trim stays in the same static material batches as the dashboard.
+function completeCabin(dash, carbon) {
+  rounded(dash, leather, 0.34, 0.238, 0.164, 1.85, 0.108, 1.072, 0.035)
+  box(dash, black, 0.34, -0.96, 0.05, 1.79, 0.11, 2.45)
+  rounded(dash, leather, 0.34, -0.59, 0.91, 1.77, 0.72, 0.99, 0.055)
+  rounded(dash, carbon, 0.34, -0.76, -0.079, 0.24, 0.365, 1.04, 0.052)
+  rounded(dash, leather, 0.34, -0.56, 0.147, 0.224, 0.064, 0.53, 0.031)
+  for (const sign of [-1, 1]) {
+    const x = 0.34 + sign * 0.819
+    // Door cap, release strap, armrest and the rear quarter window surround.
+    box(dash, black, x, -0.63, -0.02, 0.16, 0.62, 1.42)
+    box(dash, black, x, -0.216, -0.16, 0.135, 0.025, 1.31)
+    rounded(dash, leather, x - sign * 0.093, -0.427, 0.01, 0.087, 0.077, 0.54, 0.027)
+    box(dash, yellow, x - sign * 0.081, -0.341, -0.221, 0.019, 0.104, 0.023).rotation.x = -0.54
+    box(dash, black, x, 0.173, 0.135, 0.11, 0.063, 0.91)
+    box(dash, suedeColor, x, -0.021, 0.417, 0.13, 0.565, 0.107).rotation.x = -0.21
+    rounded(dash, leather, x, -0.021, 0.8, 0.21, 0.49, 0.83, 0.053).rotation.x = -0.22
+    box(dash, leather, x - sign * 0.029, -0.28, 1.125, 0.19, 0.311, 0.62).rotation.x = 0.3
+    // Racing bucket, stitched bolsters and belt. Keep a clear sight line over
+    // the driver's shoulders when looking through the back window.
+    const seatX = 0.34 + sign * 0.34
+    rounded(dash, black, seatX, -0.434, 0.255, 0.467, 0.628, 0.125, 0.05).rotation.x = 0.13
+    rounded(dash, suedeColor, seatX, -0.701, -0.029, 0.464, 0.15, 0.518, 0.065)
+    for (const side of [-1, 1]) {
+      const edge = seatX + side * 0.206
+      rounded(dash, leather, edge, -0.42, 0.145, 0.095, 0.54, 0.197, 0.04).rotation.x = 0.172
+      box(dash, yellow, edge, -0.42, 0.044, 0.004, 0.437, 0.005).rotation.x = 0.172
+    }
+    box(dash, black, x - sign * 0.094, -0.108, 0.384, 0.024, 0.535, 0.043).rotation.x = -0.22
+    // The dynamic forearms in driver.js end at these fixed elbow pivots.
+    const elbow = new T.Vector3(sign * 0.325, -0.427, -0.045)
+    const shoulder = new T.Vector3(sign * 0.185, -0.204, 0.118)
+    const sleeve = mesh(dash, new T.CylinderGeometry(0.078, 0.059, elbow.distanceTo(shoulder), 16), suedeColor)
+    sleeve.position.lerpVectors(elbow, shoulder, 0.5)
+    sleeve.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), shoulder.sub(elbow).normalize())
+    mesh(dash, new T.SphereGeometry(0.061, 16, 10), suedeColor).position.copy(elbow)
+    rounded(dash, suedeColor, sign * 0.119, -0.602, -0.193, 0.162, 0.167, 0.492, 0.08).rotation.x = 0.23
+    // Rear wing uprights beyond the sloping rear screen.
+    box(dash, black, 0.34 + sign * 0.451, -0.164, 1.844, 0.031, 0.29, 0.081).rotation.x = 0.31
+  }
+  rounded(dash, suedeColor, 0.68, -0.355, 0.175, 0.291, 0.542, 0.08, 0.031).rotation.x = 0.13
+  rounded(dash, black, 0.68, -0.05, 0.267, 0.326, 0.292, 0.162, 0.06)
+  rounded(dash, leather, 0.68, -0.05, 0.204, 0.245, 0.216, 0.064, 0.03)
+  box(dash, leather, 0.34, 0.13, 0.706, 1.72, 0.125, 0.235).rotation.x = 0.33
+  box(dash, black, 0.34, -0.022, 1.843, 1.85, 0.029, 0.187)
+}
+
 function rearMirror(scene) {
   const target = new T.WebGLRenderTarget(512, 128)
-  const rear = new T.PerspectiveCamera(18, 4, 0.12, 800)
+  // Include the 2050 m sky dome in the reflection, including at the frame edges.
+  const rear = new T.PerspectiveCamera(18, 4, 0.12, 2400)
   const material = new T.MeshBasicMaterial({ map: target.texture, color: 0xdde8fa })
   const frame = new T.Group()
   frame.position.set(0.255, 0.155, -0.602)
   frame.rotation.y = -0.23
   rounded(frame, black, 0, 0, -0.015, 0.253, 0.076, 0.026, 0.012)
   rounded(frame, leather, 0, 0.067, -0.033, 0.044, 0.124, 0.048, 0.009)
-  const glass = new T.PlaneGeometry(0.234, 0.0585)
-  const uv = glass.attributes.uv
-  for (let i = 0; i < uv.count; i++) uv.setX(i, 1 - uv.getX(i))
-  mesh(frame, glass, material)
-  scene.add(frame)
+  rounded(frame, leather, 0, 0.108, 0.135, 0.055, 0.042, 0.346, 0.012).rotation.x = 0.1
+  // Share the single rear render across the centre mirror and door mirrors.
+  // The door glass crops the corresponding outer portion of the wide image.
+  function glass(group, width, height, start, span) {
+    const pane = new T.PlaneGeometry(width, height)
+    const uv = pane.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setX(i, start + span * (1 - uv.getX(i)))
+    mesh(group, pane, material)
+    scene.add(group)
+  }
+  glass(frame, 0.234, 0.0585, 0, 1)
+  for (const sign of [-1, 1]) {
+    const wing = new T.Group()
+    wing.position.set(0.34 + sign * 0.996, -0.084, -0.466)
+    wing.rotation.y = sign < 0 ? 0.61 : -1.02
+    rounded(wing, yellow, 0, 0, -0.041, 0.201, 0.104, 0.079, 0.037)
+    rounded(wing, black, 0, 0, -0.009, 0.183, 0.092, 0.016, 0.008)
+    box(scene, black, 0.34 + sign * 0.915, -0.193, -0.507, 0.188, 0.039, 0.053).rotation.z = sign * 0.54
+    glass(wing, 0.165, 0.076, sign < 0 ? 0.46 : 0, 0.54)
+  }
 
   let lastTime = -1
   let lastCar
-  return (renderer, world, game) => {
+  return (renderer, world, game, body) => {
     const { car, elapsed } = game
     if (car === lastCar && Math.abs(elapsed - lastTime) < 1 / 30) return
     lastTime = elapsed
     lastCar = car
-    const rearDistance = 1.6 * vehicleScale
-    rear.position.set(
-      car.x - Math.sin(car.yaw) * rearDistance,
-      car.y + 1.25 * vehicleScale - car.grade * rearDistance,
-      car.z + Math.cos(car.yaw) * rearDistance
-    )
-    rear.rotation.set(-0.04 - Math.atan(car.grade), Math.PI - car.yaw, 0, 'YXZ')
+    rear.position.set(0, 1.25, 1.6).multiply(body.scale).applyQuaternion(body.quaternion).add(body.position)
+    rear.rotation.set(-0.04, Math.PI, 0, 'YXZ')
+    rear.quaternion.premultiply(body.quaternion)
     renderer.setRenderTarget(target)
     renderer.render(world, rear)
     renderer.setRenderTarget(null)
   }
+}
+
+// The interior is built around the neutral driver's eye. Apply the chassis pose
+// only to the exterior pass. In particular, head yaw never orbits the driver's
+// offset around the centre of the car, even on a steep or banked street.
+const seat = new T.Vector3(-0.35, 1.15, 0)
+export function placeCockpit(camera, body, eye, look, nod, roll) {
+  eye.rotation.set(nod - look.pitch, -look.yaw, roll, 'YXZ')
+  camera.position.copy(seat).add(eye.position).multiply(body.scale)
+    .applyQuaternion(body.quaternion).add(body.position)
+  camera.quaternion.multiplyQuaternions(body.quaternion, eye.quaternion)
 }
 
 // A second perspective pass keeps sub-millimetre trim stable kilometres from
@@ -154,25 +224,24 @@ export function createCockpit(environment) {
     part.receiveShadow = false
   })
 
-  const vertical = new T.Vector3(0, 1, 0)
-  return (renderer, world, worldCamera, game, eye, sky) => {
-    const yaw = game.car.yaw
+  const inverse = new T.Quaternion()
+  return (renderer, world, worldCamera, game, eye, sky, body) => {
     ambient.intensity = T.MathUtils.lerp(0.47 + 0.98 * (1 - sky.night), 0.69, sky.shelter)
     sunlight.intensity = T.MathUtils.lerp(2.15 * sky.day * (1 - sky.cover * 0.88), 0.24, sky.shelter)
     sunlight.color.copy(sky.light)
-    sunlight.position.copy(sky.sun).applyAxisAngle(vertical, yaw)
+    sunlight.position.copy(sky.sun).applyQuaternion(inverse.copy(body.quaternion).invert())
     scene.environmentIntensity = world.environmentIntensity
     camera.aspect = worldCamera.aspect
     camera.fov = worldCamera.fov
     camera.updateProjectionMatrix()
-    camera.position.copy(eye)
-    camera.rotation.set(worldCamera.rotation.x, 0, worldCamera.rotation.z, 'YXZ')
+    camera.position.copy(eye.position)
+    camera.quaternion.copy(eye.quaternion)
     wipe(game.elapsed, sky)
     displays.update(game)
     animateDriver(game.car)
     const shadows = renderer.shadowMap.autoUpdate
     renderer.shadowMap.autoUpdate = false
-    renderMirror(renderer, world, game)
+    renderMirror(renderer, world, game, body)
     renderer.autoClear = false
     renderer.clearDepth()
     renderer.render(scene, camera)

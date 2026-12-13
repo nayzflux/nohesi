@@ -29,13 +29,14 @@ export function plunge(game,y) {
   const vx=s*car.speed+c*car.lateral, vz=-c*car.speed+s*car.lateral
   const energy=clamp(.19+Math.hypot(vx,vz)/80-Math.min(0,car.vy)/18,.2,1)
   game.splash={x:car.x,y,z:car.z,vx,vz,energy,yaw:car.yaw,time:game.elapsed,
-    roll:car.bank??0,pitch:car.grade??0,spin:clamp(car.yawRate,-1,1)}
+    bodyY:car.y,vy:car.vy,grade:car.grade??0,bank:car.bank??0,
+    roll:car.roll??0,pitch:car.pitch??0,spin:clamp(car.yawRate,-1,1)}
   game.impact=null
   game.horn=false
   game.lastPass=null
   game.score.flash=immersionTime
   game.score.message='À l’eau !'
-  Object.assign(car,{air:false,contact:0,braking:false,brakePressure:0,throttle:0,rumble:0,ax:0,ay:0})
+  Object.assign(car,{air:false,grounded:0,contact:0,braking:false,brakePressure:0,throttle:0,rumble:0,ax:0,ay:0})
   for(const w of car.wheels)w.load=w.scrub=0
 }
 
@@ -59,11 +60,19 @@ export function sink(game,dt) {
   car.yaw=p.yaw+p.spin*travel
   // Initial dip, a damped rebound, then the nose slowly disappears.
   const dip=(.28+.18*p.energy)*(1-Math.exp(-4.2*age)*Math.cos(8*age))
-  const y=p.y+.04-dip-.39*age-.19*age*age
+  const surface=p.y+.04-dip-.39*age-.19*age*age
+  // The first tyre to touch can be well below the chassis. Enter with the
+  // actual vertical speed, blending into buoyancy faster for harder impacts.
+  const t=clamp(1-age/(.1-.055*p.energy),0,1)
+  const y=surface+(p.bodyY+p.vy*age-surface)*t*t*(3-2*t)
   car.vy=(y-car.y)/dt
   car.y=y
-  car.grade=p.pitch*decay-.19*(1-decay)+.09*Math.sin(8*age)*Math.exp(-2*age)
-  car.bank=p.roll*decay+.12*Math.sin(4*age)*Math.exp(-age)
+  const pitch=-.19*(1-decay)+.09*Math.sin(8*age)*Math.exp(-2*age)
+  const roll=.12*Math.sin(4*age)*Math.exp(-age)
+  car.grade=p.grade*decay+pitch
+  car.bank=p.bank*decay+roll
+  car.pitch=p.pitch*decay+pitch
+  car.roll=p.roll*decay+roll
   car.rpm*=Math.exp(-dt*5)
   for(const w of car.wheels){
     w.omega*=Math.exp(-dt*8)

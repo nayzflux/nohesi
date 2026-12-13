@@ -156,6 +156,7 @@ function action(name) {
     menu.close()
   } else if (name === 'restart') {
     game = createGame(settings.best, settings, departure.s, departure.reverse)
+    if(races.connected)races.restore()
     game.streaming = true
     navigate(route)
     timeline.reset(game)
@@ -171,7 +172,7 @@ const races=competition({
   reset(start,path){
     const spawn=start??departure
     game=createGame(settings.best,settings,spawn.s,spawn.reverse)
-    if(path||races.racing){
+    if(path||races.racing||races.connected){
       game.density=0
       game.traffic.length=0
     }
@@ -385,7 +386,7 @@ function frame(now) {
     dirty = view.render(opening??game, orbit || welcoming || opening ? 0 : settings.camera, dt, rewinding, orbit, { race, look: gaze, route, clock, weather: settings.weather, fx: settings.speedFx, input })
     if (view.render.ready) {
       get('loading').style.display = 'none'
-      if(homePending){homePending=false;home()}
+      if(homePending){homePending=false;if(races.invited){opening=null;view.reset();openRaces(true)}else home()}
     }
   }
   requestAnimationFrame(frame)

@@ -1,5 +1,5 @@
 import { raw, size, tileId } from './lyon.js'
-import { nearest, crossing, road, axis, wrap } from './road.js'
+import { nearest, crossing, road, axis, wrap, delta } from './road.js'
 
 // Traffic lights, stop and give-way signs from the map tiles, attached to the
 // routes they control. Lights of one junction share a controller with two
@@ -11,11 +11,15 @@ const controllers = new Map()
 export const controls = new Map()   // route id -> rules along the route
 export const heads = new Map()      // "X,Z" of the map point -> rule, for the lamps
 
-function controller(x, z, heading) {
-  const key = Math.round(x / 46) * 4096 + Math.round(z / 46)
+function controller(x, z) {
+  const i = Math.round(x / 46), j = Math.round(z / 46)
+  const key = i * 4096 + j
   let unit = controllers.get(key)
   if (!unit) {
-    unit = { heading, offset: Math.abs(key * 7.31) % cycle }
+    // The first player to load a tile must not choose the green approach.
+    // The road closest to the fixed cell centre is the same on every host.
+    const reference = nearest(i*46, j*46, -1, 50, -1, undefined, q => !q.tunnel && !q.private)
+    unit = { heading:reference?.yaw ?? 0, offset: Math.abs(key * 7.31) % cycle }
     controllers.set(key, unit)
   }
   return unit
@@ -27,7 +31,26 @@ export function state(rule, time) {
   return t < green ? 0 : t < green + amber ? 1 : 2
 }
 
-function attach(kind, x, z, name) {
+// Where OSM supplies a B1 but the centreline is still bidirectional,
+// infer the prohibited entry only on a single block with a clear mouth.
+// Do not extrapolate a roadside plate across intervening junctions.
+const prohibited = new Map()
+export function entryDirection(p) {
+  if (!p || p.distance > p.segment.width + 1.5) return 0
+  if (p.segment.one) return -1
+  const route=axis(p.s)
+  if (route.loop || route.size<20 || route.size>100 ||
+      route.nodes.some(n => n.s>route.start+1 && n.s<route.end-1)) return 0
+  if (p.s-route.start<9) return 1
+  if (route.end-p.s<9) return -1
+  return 0
+}
+
+export function forbiddenEntry(s, direction) {
+  return prohibited.get(axis(s).id)?.has(direction) ?? false
+}
+
+function attach(kind, x, z, name, source=kind) {
   const p = nearest(x, z, -1, 16, -1, undefined, q => !q.tunnel && !q.private)
   if (!p || p.distance > p.segment.width + 3.5) return
   const q = p.segment
@@ -46,10 +69,10 @@ function attach(kind, x, z, name) {
     }
     if (gap === Infinity) continue
     const heading = q.yaw + (dir < 0 ? Math.PI : 0)
-    const rule = { kind, s: p.s, dir, x, z, y: p.y, hold: gap < 6 ? 8.5 : 1.5, name }
+    const rule = { kind, source, s: p.s, dir, x, z, y: p.y, hold: gap < 6 ? 8.5 : 1.5, name }
     if (kind === 'traffic_signals') {
       const centre = road(wrap(p.s + dir * gap))
-      rule.unit = controller(centre.x, centre.z, heading)
+      rule.unit = controller(centre.x, centre.z)
       rule.group = Math.abs(Math.sin(heading - rule.unit.heading)) < 0.707 ? 0 : 1
     }
     if (!controls.has(route.id)) controls.set(route.id, [])
@@ -68,24 +91,53 @@ export function scan(x, z, radius = 460) {
       loaded.add(key)
       const tile = raw(key)
       if (!tile) continue
-      for (const [kind, X, Z] of tile[5]) {
+      for (const [kind, X, Z, extra] of tile[5]) {
+        if (kind === 'stop' && extra) continue // named railway or subway station
         if (kind === 'traffic_signals' || kind === 'stop' || kind === 'give_way') attach(kind, X / 10, Z / 10, X + ',' + Z)
+        if (kind !== 'sign') continue
+        const code = extra?.split(/[,;(]/)[0].toLowerCase().replace(/^fr:/,'')
+        if (code==='ab3a'||code==='ab4') attach(code==='ab4'?'stop':'give_way', X/10,Z/10,X+','+Z,'sign')
+        if (code==='b1'||code==='no_entry') {
+          const p=nearest(X/10,Z/10,-1,12,-1,undefined,q=>!q.tunnel&&!q.private)
+          const dir=entryDirection(p)
+          if (!dir || p.segment.one) continue
+          const id=axis(p.s).id
+          if (!prohibited.has(id)) prohibited.set(id,new Set())
+          prohibited.get(id).add(dir)
+        }
       }
     }
   }
 }
 
-// Next rule ahead of a vehicle on its route, within a distance.
-export function ahead(s, direction, reach) {
+// The attachment and its OSM source point keep the same ID even when
+// placement offsets the post to the kerb. Never mutate the shared rules
+// (the driver can rewind and two sessions can have different damage).
+function missing(broken, rule) {
+  return !!broken?.size && broken.has((rule.source ?? rule.kind) + ':' + rule.name)
+}
+
+export function signalBroken(game, rule) {
+  return missing(game.broken, rule)
+}
+
+// Next surviving rule ahead of a vehicle on its route, within a distance.
+export function ahead(s, direction, reach, broken) {
   const list = controls.get(axis(s).id)
   if (!list) return null
   let best = null
   for (const rule of list) {
     if (rule.dir !== direction) continue
-    const gap = (rule.s - s) * direction - rule.hold
-    if (gap > -3 && gap < reach && (!best || gap < best.gap)) best = { rule, gap }
+    // On the ring, the next control can be just past the zero coordinate.
+    const gap = delta(rule.s, s) * direction - rule.hold
+    if (gap > -3 && gap < reach && (!best || gap < best.gap) && !missing(broken,rule)) best = { rule, gap }
   }
   return best
+}
+
+// The physical head is built top down (red, amber, green).
+export function lampIndex(rule, time) {
+  return rule ? 2 - state(rule, time) : time % 1.2 < .6 ? 1 : -1
 }
 
 export { tileId }

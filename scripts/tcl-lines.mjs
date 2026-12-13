@@ -55,7 +55,7 @@ function candidates(points,p,max){
 // GPS reports and their order along the trace, even on a self-crossing loop.
 export function matchLine(index,v,prev){
   const separation=prev?Math.hypot(v.x-prev.x,v.z-prev.z):0
-  const moving=prev&&prev.line===v.line&&separation>3&&separation<800
+  const moving=prev&&prev.line===v.line&&separation>3&&separation<(v.tram?1250:800)
   let best=Infinity,match
   for(const route of index.get(v.line)??[]){
     const now=candidates(route.points,v,v.tram?25:32)
@@ -76,7 +76,7 @@ export function matchLine(index,v,prev){
         let distanceCost=700
         for(const q of prior){
           const ds=sign*(p.s-q.s)
-          if(ds<.5||ds>Math.min(900,2*separation+48))continue
+          if(ds<.5||ds>Math.min(v.tram?1350:900,2*separation+48))continue
           distanceCost=Math.min(distanceCost,q.d*q.d*.8+.015*(ds-separation)**2)
         }
         cost+=distanceCost
@@ -92,7 +92,7 @@ export function matchLine(index,v,prev){
   const first=sign>0?0:route.points.length-1
   for(let i=first;i>=0&&i<route.points.length;i+=sign){
     const p=route.points[i]
-    if(sign*(route.points[i+sign]?.s-s)<-940)continue
+    if(sign*(route.points[i+sign]?.s-s)<(v.tram?-1390:-940))continue
     if(sign*(route.points[i-sign]?.s-s)>30)break
     path.push(Math.round(10*sign*(p.s-s)),Math.round(10*p.x),Math.round(10*p.z))
   }

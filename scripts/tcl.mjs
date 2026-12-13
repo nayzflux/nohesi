@@ -27,7 +27,7 @@ export function positions(payload) {
       const time=Date.parse(entry.RecordedAtTime??service.ResponseTimestamp)
       if(!id || !Number.isFinite(time) || Date.now()-time>180000)continue
       if(latest.get(id)?.time >= time)continue
-      const vehicle={x,z,id,recorded:time,line:line.slice(0,8),bearing:Number(journey.Bearing)||0,tram:/^T\d/.test(line)}
+      const vehicle={x,z,id,recorded:time,line:line.slice(0,8),bearing:Number(journey.Bearing)||0,tram:/^T\d/.test(line)||line==='RX'}
       const direction=ref(journey.DirectionRef)
       if(direction==='inbound'||direction==='outbound')vehicle.dir=direction==='outbound'?1:-1
       latest.set(id,{time,vehicle})

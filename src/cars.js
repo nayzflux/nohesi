@@ -88,7 +88,9 @@ function tire(side) {
 }
 
 function shadow(group) {
-  mesh(group, new T.PlaneGeometry(3.45, 6.7), shade, 0, 0.024, 0).rotation.x = -Math.PI / 2
+  const patch = mesh(group, new T.PlaneGeometry(3.45, 6.7), shade, 0, 0.024, 0)
+  patch.rotation.x = -Math.PI / 2
+  return patch
 }
 
 export function porsche() {
@@ -207,12 +209,24 @@ export function porsche() {
   const wheels=[]
   for(const z of coupe.axles)for(const side of [-1,1]) {
     const wheel=tire(side)
-    wheel.position.set(side*(z<0 ? .831 : .878),.35,z)
+    wheel.position.set(side*(z<0 ? .831 : .878),coupe.radius,z)
     root.add(wheel)
     wheels.push(wheel)
   }
-  shadow(root)
-  return { root,shell,wheels,brake }
+  const contactShadow = shadow(root)
+  return { root,shell,wheels,brake,contactShadow }
+}
+
+// Pitch, roll and heave already describe the sprung body. Only the unsprung
+// wheels move relative to it. Suspension travel is measured in world metres.
+export function posePlayer({ root, wheels }, car, gradePitch) {
+  root.position.set(car.x, car.y, car.z)
+  root.rotation.set(car.pitch ?? gradePitch, -car.yaw, car.roll ?? Math.atan(car.bank ?? 0), 'YXZ')
+  for (let i = 0; i < wheels.length; i++) {
+    const wheel = wheels[i], tyre = car.wheels[i]
+    wheel.position.y = coupe.radius + tyre.travel / root.scale.y
+    wheel.rotation.set(-tyre.angle / root.scale.y, i < 2 ? -(tyre.steer ?? car.steer) : 0, 0, 'YXZ')
+  }
 }
 
 // Traffic. Each body is one skin stretched over cross-sections taken along the car, the

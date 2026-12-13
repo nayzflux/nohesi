@@ -5,6 +5,7 @@ import { size, unpack } from './lyon.js'
 import models from './map/models.js'
 import bearings from './map/benches.js'
 import { blockedByFence } from './enclosures.js'
+import { entryDirection } from './signals.js'
 import { signage } from './signs.js'
 import { stationTracks, crossesTrack, onPlatform, tramPlatform, tramMarker,
   coveredPlatform, platformSurvey, stopAxis } from './stations.js'
@@ -268,7 +269,8 @@ export function placement(tile) {
         if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
       }
       if(tree && landHeight(x,z)<y-1.6 && !p)return
-      if(sign && side<0 && !p?.segment.one){yaw+=Math.PI;side=1}
+      const noEntry=kind==='sign' && /^(?:fr:)?(?:b1|no_entry)(?:[,;(]|$)/i.test(extra) && entryDirection(p)
+      if(noEntry ? noEntry<0 : sign && side<0 && !p?.segment.one){yaw+=Math.PI;side=-side}
       const anchor={x,z,radius,y,kind,compact,yaw,side,point,id,key:tile.key}
       claimed.push(anchor)
       return anchor

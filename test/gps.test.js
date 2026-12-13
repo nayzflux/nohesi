@@ -1,10 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { axis, destinations, length, road, segmentAt, zone } from '../src/road.js'
+import { axis, departureFrom, destinations, length, road, segmentAt, zone } from '../src/road.js'
 import { guide, itinerary, follow } from '../src/gps.js'
 
 test('All 27 map pins are reachable from the default departure without reversing on a one-way street', () => {
-  const {s,reverse}=destinations[0]
+  const {s,reverse}=departureFrom('')
   const car=road(s)
   const game={location:{s,yaw:car.yaw},car:{...car,yaw:car.yaw+(reverse?Math.PI:0)}}
   for (const target of destinations) {

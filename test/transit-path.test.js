@@ -46,6 +46,22 @@ test('Successive fixes recover the order of a reversed return geometry despite s
   assert.ok(Math.abs(a.yaw)<.01)
 })
 
+test('A fast tram keeps moving over a 51 second report gap and a kilometre of rail',()=>{
+  const routes=lineIndex([feature('long','Retour',[[850,-255],[1960,-255]])])
+  const first={...start,tram:true,recorded:1000}
+  const last={...first,x:1850,recorded:52000}
+  const trace=matchLine(routes,last,first)
+  try{
+    updateTransit([first],0)
+    updateTransit([{...last,trace}],51000)
+    const pos={x:1650,z:-255}
+    const [head]=transitNear(pos,0,180,91000)
+    assert.ok(head.x>1625&&head.x<1645)
+    assert.ok(Math.sin(head.yaw)>.98)
+    assert.ok(head.speed>19&&head.speed<20)
+  }finally{updateTransit([])}
+})
+
 for(const tram of [false,true])test((tram?'Tram':'Bus')+' follows the official bend and repeated reports do not reset motion',()=>{
   const trace=matchLine(index,end,start)
   const v={...end,tram,trace,recorded:31000}

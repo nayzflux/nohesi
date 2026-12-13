@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { porsche } from './cars.js'
 import { texture } from './graphics.js'
-import { clamp, vehicleScale } from './physics.js'
+import { clamp, vehicleScale, playerHalfLength, playerHalfWidth } from './physics.js'
 import { axis, road, segmentAt, wrap } from './road.js'
 import { frame, surfaceY } from './surface.js'
 
@@ -10,24 +10,28 @@ const palette=[0x54ddff,0xfb73ac,0x88f8b9,0xc0a1ff,0xffac5b,0x79aaff]
 const finite=p=>p&&[p.x,p.y,p.z,p.yaw].every(Number.isFinite)
 const fade=t=>clamp(t,0,1)
 
-// Build a paint, trim and running-light mask on the actual player model once.
-// Opponents share a single geometry and each car takes just one draw call.
-function ghostBody(){
-  const {root}=porsche()
+// Share the player's meshes, decals and tyre assemblies across the room.
+// The static silhouette doubles as a single-draw ghost and distant trim.
+function carTemplate(){
+  const {root,wheels,brake}=porsche()
   root.scale.setScalar(vehicleScale)
   root.updateMatrixWorld(true)
-  const pos=[],norm=[],skin=[]
+  const pos=[],norm=[],skin=[],colors=[],trim=[]
+  let paint
   root.traverse(part=>{
     if(!part.isMesh || part.material.map)return
     const geo=part.geometry.index?part.geometry.toNonIndexed():part.geometry.clone()
     geo.applyMatrix4(part.matrixWorld)
     const c=part.material.color
-    const panel=c.getHex()===0xffb400?1:part.material.isMeshBasicMaterial?2:
+    if(c.getHex()===0xffb400)paint=part
+    const panel=part===paint?1:part.material.isMeshBasicMaterial?2:
       .08+Math.min(.5,(c.r+c.g+c.b)*.6)
     const {position,normal}=geo.attributes
     for(let i=0;i<position.count;i++){
       pos.push(position.getX(i),position.getY(i),position.getZ(i))
       norm.push(normal.getX(i),normal.getY(i),normal.getZ(i))
+      if(part!==paint)trim.push(skin.length)
+      colors.push(c.r,c.g,c.b)
       skin.push(panel)
     }
     geo.dispose()
@@ -36,7 +40,52 @@ function ghostBody(){
   body.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   body.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
   body.setAttribute('skin',new T.Float32BufferAttribute(skin,1))
-  return body
+  const far=new T.BufferGeometry()
+  far.setAttribute('position',body.attributes.position)
+  far.setAttribute('normal',body.attributes.normal)
+  far.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  far.setIndex(trim)
+  const details=new T.Mesh(far,new T.MeshStandardMaterial({vertexColors:true,metalness:.25,roughness:.43}))
+  return {root,body,paint,details,brake,axles:wheels.map(w=>root.children.indexOf(w))}
+}
+
+function solidCar(template,color,number){
+  const close=template.root.clone()
+  const paint=template.paint.material.clone()
+  paint.color.setHex(color)
+  paint.emissive.copy(paint.color).multiplyScalar(.02)
+  const brake=template.brake.clone()
+  let plate
+  close.traverse(part=>{
+    if(part.material===template.paint.material)part.material=paint
+    if(part.material===template.brake)part.material=brake
+    // Both plates are baked together. Preserve the F and Rhône side bands.
+    const source=part.material?.map?.image
+    if(source?.width===384&&source.height===80){
+      plate=part.material.clone()
+      plate.map=texture(384,80,ctx=>{
+        ctx.drawImage(source,0,0)
+        ctx.fillStyle='#f3f3ec'
+        ctx.fillRect(36,0,312,80)
+        ctx.fillStyle='#13141b'
+        ctx.font='bold 62px Arial'
+        ctx.textAlign='center'
+        ctx.textBaseline='middle'
+        ctx.fillText('LY-'+number+'-RS',192,44,296)
+      })
+      part.material=plate
+    }
+  })
+  const far=new T.Group()
+  const shell=new T.Mesh(template.paint.geometry,paint)
+  shell.scale.setScalar(vehicleScale)
+  far.add(template.details.clone(),shell)
+  const model=new T.LOD()
+  // Keep the lens free when another car gets between the boom and the player.
+  model.addLevel(new T.Group(),0)
+  model.addLevel(close,1.95,.08)
+  model.addLevel(far,75,.12)
+  return {model,paint,brake,plate,wheels:template.axles.map(i=>close.children[i])}
 }
 
 function hologram(color){
@@ -183,13 +232,78 @@ function checkpoint(gate,finish){
   return geometry
 }
 
+const angle=a=>Math.atan2(Math.sin(a),Math.cos(a))
+const horizon=.16
+
+// Predict the same point on the road throughout a network tick. Move by the
+// predicted displacement first, then ease only the residual packet error.
+// Smoothing the whole motion would put a fast car metres behind its collider.
+function moveRival(r,p,dt){
+  const prev=r.last
+  const speed=clamp(Number(p.speed)||0,-35,105)
+  const lateral=clamp(Number(p.lateral)||0,-50,50)
+  const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw)
+  const vx=speed*sin+lateral*cos,vz=-speed*cos+lateral*sin
+  const jumped=!prev||Math.hypot(p.x-prev.x,p.z-prev.z)>22||Math.abs(p.y-prev.y)>4
+  const step=Math.min(dt,Math.max(0,horizon-r.age))
+  r.age+=dt
+  if(jumped||p.x!==prev.x||p.z!==prev.z||p.y!==prev.y||p.yaw!==prev.yaw||
+      speed!==prev.speed||lateral!==prev.lateral){
+    const age=clamp((Number(p.age)||0)*.001,0,10)
+    const interval=clamp(r.age-age,.025,.5)
+    if(jumped){
+      r.pitch=r.turn=r.braking=r.spin=0
+      r.yaw=p.yaw
+    }else{
+      const along=(p.x-prev.x)*sin-(p.z-prev.z)*cos
+      if(Math.abs(along)>.15)r.pitch=clamp(Math.atan((p.y-prev.y)/along),-.22,.22)
+      r.turn=clamp(angle(p.yaw-prev.yaw)/interval,-1.7,1.7)
+      if(Math.abs(prev.speed)-Math.abs(speed)>2.6*interval)r.braking=.19
+    }
+    r.age=age
+    r.last={x:p.x,y:p.y,z:p.z,yaw:p.yaw,speed,lateral}
+  }
+  const t=Math.min(horizon,r.age),gain=jumped?1:1-Math.exp(-dt*24)
+  const pos=r.model.position,vy=clamp(p.vy??Math.tan(r.pitch)*speed,-24,24)
+  pos.x+=vx*step
+  pos.z+=vz*step
+  pos.y+=vy*step
+  pos.x+=(p.x+vx*t-pos.x)*gain
+  pos.z+=(p.z+vz*t-pos.z)*gain
+  pos.y+=(p.y+.018+vy*t-pos.y)*gain
+  r.yaw+=r.turn*step
+  r.yaw+=angle(p.yaw+r.turn*t-r.yaw)*gain
+  const pitch=r.model.rotation.x+((p.pitch??r.pitch)-r.model.rotation.x)*gain
+  const roll=r.model.rotation.z+((p.roll??0)-r.model.rotation.z)*gain
+  r.model.rotation.set(pitch,-r.yaw,roll,'YXZ')
+  if(r.solid){
+    r.spin=(r.spin-speed*step/(.35*vehicleScale))%(2*Math.PI)
+    const steer=p.steer??(Math.abs(speed)>1?clamp(Math.atan(2.73*r.turn/speed),-.53,.53):0)
+    r.wheels.forEach((wheel,i)=>wheel.rotation.set(r.spin,i<2?-steer:0,0,'YXZ'))
+    r.braking=p.brake ? .19 : Math.max(0,r.braking-dt)
+    r.brake.color.setHex(r.braking?0xff3d21:0xee1328).multiplyScalar(r.braking?3:1)
+  }
+}
+
+function removeRival(scene,r){
+  scene.remove(r.model,r.label)
+  r.label.material.map?.dispose()
+  r.label.material.dispose()
+  if(r.solid){
+    r.paint.dispose()
+    r.brake.dispose()
+    r.plate?.map.dispose()
+    r.plate?.dispose()
+  }else r.model.material.dispose()
+}
+
 export function createRaceView(scene){
   const rivals=new Map()
   const gateMaterial=new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,
     depthWrite:false,fog:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-8})
-  let gateMesh,gateKey,body,time=0
+  let gateMesh,gateKey,template,time=0
   return (state,dt=0)=>{
-    const gate=state?.gate,car=state?.car
+    const gate=state?.gate,car=state?.car,solid=!!state?.collisions
     time+=dt
     const key=finite(gate)?[gate.s,gate.x,gate.y,gate.z,gate.yaw,gate.width,gate.reverse,state.last].join('/'):''
     if(key!==gateKey){
@@ -210,17 +324,23 @@ export function createRaceView(scene){
     for(const {id,name,pose:p} of state?.players??[]){
       if(!finite(p))continue
       let r=rivals.get(id)
-      if(!r){
+      if(!r||r.solid!==solid){
+        if(r)removeRival(scene,r)
+        template??=carTemplate()
         let hash=0
         for(const c of String(id))hash=(hash*31+c.charCodeAt(0))>>>0
-        const color=palette[hash%palette.length]
-        const model=new T.Mesh(body??=ghostBody(),hologram(color))
+        let color=r?.color??palette[hash%palette.length]
+        // Avoid assigning the same livery twice when two IDs hash alike.
+        const used=new Set(Array.from(rivals.values(),v=>v.color))
+        if(!r&&used.has(color))color=palette.find(c=>!used.has(c))??color
+        const vehicle=solid?solidCar(template,color,100+hash%892):{model:new T.Mesh(template.body,hologram(color))}
+        const {model}=vehicle
         const label=new T.Sprite(new T.SpriteMaterial({transparent:true,depthWrite:false,fog:false}))
         // Keep the road paint below translucent opponents, even at the finish.
-        model.renderOrder=6
+        if(!solid)model.renderOrder=6
         label.renderOrder=7
         scene.add(model,label)
-        r={color,model,label,age:0,yaw:p.yaw,pitch:0}
+        r={...vehicle,solid,color,label,age:0}
         label.onBeforeRender=(_renderer,_scene,camera)=>{
           label.material.opacity=r.nameOpacity*fade((camera.position.distanceTo(label.position)-2)/2)
         }
@@ -235,32 +355,24 @@ export function createRaceView(scene){
         label.material.needsUpdate=true
         r.name=text
       }
-      const jumped=!r.last || Math.hypot(p.x-r.last.x,p.z-r.last.z)>22 || Math.abs(p.y-r.last.y)>4
-      if(jumped||p.x!==r.last.x||p.z!==r.last.z||p.y!==r.last.y||p.yaw!==r.last.yaw){
-        if(jumped){
-          r.yaw=p.yaw
-          r.pitch=0
-        }else{
-          const along=(p.x-r.last.x)*Math.sin(p.yaw)-(p.z-r.last.z)*Math.cos(p.yaw)
-          if(Math.abs(along)>.15)r.pitch=clamp((p.y-r.last.y)/along,-.22,.22)
-        }
-        r.age=0
-        r.last={x:p.x,y:p.y,z:p.z,yaw:p.yaw}
-      }else r.age+=dt
-      const gain=jumped?1:1-Math.exp(-dt*15)
-      const drift=Math.min(.095,r.age)*clamp(Number(p.speed)||0,-35,105)
+      moveRival(r,p,dt)
       const pos=model.position
-      pos.x+=(p.x+drift*Math.sin(p.yaw)-pos.x)*gain
-      pos.z+=(p.z-drift*Math.cos(p.yaw)-pos.z)*gain
-      pos.y+=(p.y+.02-pos.y)*gain
-      r.yaw+=Math.atan2(Math.sin(p.yaw-r.yaw),Math.cos(p.yaw-r.yaw))*gain
-      const pitch=model.rotation.x+(r.pitch-model.rotation.x)*gain
-      model.rotation.set(pitch,-r.yaw,0,'YXZ')
       const distance=car?Math.hypot(car.x-pos.x,car.z-pos.z,car.y-pos.y):20
-      const opacity=fade((distance-3.1)/3.2)*fade((480-distance)/140)
+      let opacity=fade((480-distance)/140)
+      if(solid){
+        // Hide coincident spawns, but keep a door-to-door opponent visible.
+        if(car&&distance<4){
+          const dx=pos.x-car.x,dz=pos.z-car.z
+          const sin=Math.sin(car.yaw??p.yaw),cos=Math.cos(car.yaw??p.yaw)
+          if(Math.abs(dx*cos+dz*sin)<1.55*playerHalfWidth&&
+             Math.abs(dx*sin-dz*cos)<1.55*playerHalfLength&&Math.abs(pos.y-car.y)<1.2)opacity=0
+        }
+      }else{
+        opacity*=fade((distance-3.1)/3.2)
+        model.material.uniforms.opacity.value=opacity
+        model.material.uniforms.time.value=time
+      }
       model.visible=opacity>0
-      model.material.uniforms.opacity.value=opacity
-      model.material.uniforms.time.value=time
       label.visible=model.visible&&distance<125
       r.nameOpacity=opacity*fade((125-distance)/35)
       const scale=clamp(distance*.021,.43,2)
@@ -268,10 +380,7 @@ export function createRaceView(scene){
       label.position.set(pos.x,pos.y+1.66+scale*.67,pos.z)
     }
     for(const [id,r] of rivals)if(!r.present){
-      scene.remove(r.model,r.label)
-      r.label.material.map?.dispose()
-      r.label.material.dispose()
-      r.model.material.dispose()
+      removeRival(scene,r)
       rivals.delete(id)
     }
   }

@@ -84,7 +84,7 @@ function tyreContact(car, index) {
   const z = (index < 2 ? -1.39 : 1.34) * vehicleScale
   return new T.Vector3(
     car.x + x * Math.cos(car.yaw) - z * Math.sin(car.yaw),
-    car.y + 0.046 - z * car.grade,
+    (car.wheels[index].patchY ?? car.y - z * car.grade) + 0.046,
     car.z + x * Math.sin(car.yaw) + z * Math.cos(car.yaw)
   )
 }
@@ -113,13 +113,14 @@ export function effects(scene, player) {
       const intensity = Math.max(wheel.scrub, braking)
       const previous = contacts[i]
       const point = tyreContact(car, i)
-      contacts[i] = point
+      contacts[i] = wheel.load < 200 ? null : point
       if (intensity < 0.08 || !previous || wheel.load < 200) continue
       const distance = previous.distanceTo(point)
       if (distance > 0.01 && distance < 6) {
         const mark = tracks.add(time, 24)
         mark.position.lerpVectors(previous, point, 0.5)
-        mark.rotation.set(-Math.PI / 2, Math.atan2(point.x - previous.x, point.z - previous.z), 0, 'YXZ')
+        const incline = Math.asin(clamp((point.y - previous.y) / distance, -1, 1))
+        mark.rotation.set(-Math.PI / 2 - incline, Math.atan2(point.x - previous.x, point.z - previous.z), 0, 'YXZ')
         mark.scale.set(0.24 * vehicleScale, distance + 0.03, 1)
         mark.userData.strength = intensity
       }

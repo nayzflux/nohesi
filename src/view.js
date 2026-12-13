@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { porsche, civilian, pool } from './cars.js'
+import { porsche, posePlayer, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
 import { optics } from './optics.js'
 import { createRaceView } from './race-view.js'
@@ -8,7 +8,7 @@ import { road, trafficPose, segmentAt } from './road.js'
 import { surfaceY } from './surface.js'
 import { smooth, clamp, vehicleScale } from './physics.js'
 import { texture } from './graphics.js'
-import { createCockpit } from './cockpit.js'
+import { createCockpit, placeCockpit } from './cockpit.js'
 import { effects, halo } from './effects.js'
 import { spray, waterHeight } from './splash.js'
 import { guidance } from './guide.js'
@@ -18,6 +18,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
 import { ground, landHeight } from './terrain.js'
+import { tunnelReach } from './collisions.js'
 import { blockAt } from './placement.js'
 
 function reflections() {
@@ -52,7 +53,10 @@ export function createView(canvas, settle = false) {
   player.root.scale.setScalar(vehicleScale)
   const fx = effects(scene, player)
   const updateSpray = spray(scene)
-  scene.add(player.root)
+  // The contact patch follows the road, not the sprung body during a jump.
+  const patch = player.contactShadow
+  patch.scale.copy(player.root.scale)
+  scene.add(player.root, patch)
   const colors = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
   const prototypes = colors.map((color, i) => {
     const model = civilian(color, i % 4)
@@ -60,7 +64,7 @@ export function createView(canvas, settle = false) {
     return model
   })
   const traffic = new Map()
-  const eye = new T.Vector3()
+  const eye = new T.Object3D()
   const updateGuide = guidance(scene)
   const raceView = createRaceView(scene)
   // Headlights of the player's car: a real light for the road, lenses and a pool for the look.
@@ -124,21 +128,16 @@ export function createView(canvas, settle = false) {
     if(splash && mode>=2)mode=0
     const speed = clamp(Math.abs(car.speed) / 78, 0, 1)
     const base = road(location.s)
-    // The eased slope kept by the simulation avoids a nod at every joint of the road profile.
+    // Keep an eased slope for the chase camera and the road contact shadow.
+    // The cockpit, mirror and lamps inherit the simulated chassis orientation.
     const pitch = Math.atan(car.grade ?? base.grade * Math.cos(car.yaw - base.yaw))
-    player.root.position.set(car.x, car.y + 0.018, car.z)
-    player.root.rotation.set(pitch, -car.yaw, Math.atan(car.bank ?? 0), 'YXZ')
+    posePlayer(player, car, pitch)
     player.root.visible = mode < 2
+    patch.visible = player.root.visible && !splash
+    patch.position.set(car.x, (car.groundY ?? car.y) + 0.024, car.z)
+    patch.rotation.set(pitch, -car.yaw, Math.atan(car.bank ?? 0), 'YXZ')
+    patch.rotateX(-Math.PI / 2)
     fx.update(game, rewinding || !!splash)
-    const [fl, fr, rl, rr] = car.wheels
-    player.shell.rotation.x = (rl.travel + rr.travel - fl.travel - fr.travel) / 3.9
-    player.shell.rotation.z = (fl.travel + rl.travel - fr.travel - rr.travel) / 2.6
-    player.shell.position.y = -(fl.travel + fr.travel + rl.travel + rr.travel) / 4
-    player.wheels.forEach((w, i) => {
-      w.rotation.order = 'YXZ'
-      w.rotation.x = -car.wheels[i].angle / vehicleScale
-      w.rotation.y = i < 2 ? -(car.wheels[i].steer ?? car.steer) : 0
-    })
     for (const object of traffic.values()) object.model.visible = false
     for (let i = 0; i < game.traffic.length; i++) {
       const t = game.traffic[i]
@@ -185,26 +184,31 @@ export function createView(canvas, settle = false) {
     const far = mode === 1
     const afloat = splash ? 1-Math.exp(-4*(game.elapsed-splash.time)) : 0
     const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push) + afloat*1.35
-    const height = vehicleScale * (cockpit ? 1.15 - push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
+    const height = vehicleScale * (cockpit ? -push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
     const yaw = (first ? car.yaw : heading) + look.yaw
     const age = game.impact ? game.elapsed - game.impact.time : 1
     const kick = game.impact && !rewinding ? Math.min(1, game.impact.severity / 9) * Math.exp(-8 * age) : 0
     const displacement = kick * Math.sin(age * 56) * (cockpit ? 0.15 : 1)
-    const offset = (cockpit ? -0.35 * vehicleScale - sway * 0.022 : first ? 0 : -0.26 * sway) - displacement * 0.23 * (game.impact?.side || 1)
+    const offset = (cockpit ? -sway * 0.022 : first ? 0 : -0.26 * sway) - displacement * 0.23 * (game.impact?.side || 1)
     const vibration = (car.absActive ? 0.012 : 0.004 * speed) * Math.sin(game.elapsed * 79)
-    camera.position.set(
-      car.x - Math.sin(yaw) * back + Math.cos(yaw) * offset,
-      car.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
-      car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
-    )
+    if (cockpit) {
+      // Local movement is measured from the seat, independent of where the driver looks.
+      eye.position.set(offset, height + displacement * 0.19 + vibration * 0.22, back).divideScalar(vehicleScale)
+    } else {
+      camera.position.set(
+        car.x - Math.sin(yaw) * back + Math.cos(yaw) * offset,
+        car.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
+        car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
+      )
+    }
     if(splash)camera.position.y=splash.y+height+1.6*afloat
     // Trace the boom from the roof. Retract immediately against a wall at a
     // hairpin, then ease out. A hillside above a bore isn't a camera blocker.
-    let reach = 1
-    if (!first && !orbit && !segmentAt(location.s).tunnel) {
+    if (!first && !orbit) {
+      let reach = tunnelReach(car,camera.position)
       const p = camera.position, roof = (splash?.y??car.y) + 1.52
-      const steps = Math.ceil(back / .43)
-      for (let i = 1; i <= steps; i++) {
+      const steps = segmentAt(location.s).tunnel ? 0 : Math.ceil(back / .43)
+      for (let i = 1; i <= steps*reach; i++) {
         const t = i / steps
         const x = car.x + (p.x-car.x)*t, z = car.z + (p.z-car.z)*t
         const y = roof + (p.y-roof)*t
@@ -217,8 +221,13 @@ export function createView(canvas, settle = false) {
       p.set(car.x+(p.x-car.x)*arm, roof+(p.y-roof)*arm, car.z+(p.z-car.z)*arm)
     } else arm = 1
     const tilt = cockpit ? -0.122 : first ? -0.035 : (far ? -0.213 : -0.158) - .13*(1-arm)
-    const cameraPitch = splash ? -.11-.15*afloat : pitch*Math.cos(look.yaw)
-    camera.rotation.set(tilt + cameraPitch - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
+    const nod = tilt + push * 0.015 - kick * 0.031
+    const roll = -lean * 0.034 + displacement * 0.036
+    if (cockpit) placeCockpit(camera, player.root, eye, look, nod, roll)
+    else {
+      const cameraPitch = splash ? -.11-.15*afloat : pitch*Math.cos(look.yaw)
+      camera.rotation.set(nod + cameraPitch - look.pitch, -yaw, roll, 'YXZ')
+    }
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
     const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
@@ -242,7 +251,7 @@ export function createView(canvas, settle = false) {
     if (!render.ready) return true
     rain(game, daylight, orbit)
     updateSpray(game,daylight)
-    updateGuide(orbit || splash ? null : extra.route, game.elapsed)
+    updateGuide(orbit || splash ? null : extra.route, game.elapsed, car)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
     const night = daylight.night + daylight.dusk * 0.5
     const lightsOn = night > 0.25 || daylight.rain || daylight.inside
@@ -300,8 +309,7 @@ export function createView(canvas, settle = false) {
     } else renderer.render(scene, camera)
     if (cockpit) {
       renderCabin ??= createCockpit(scene.environment)
-      eye.set(offset / vehicleScale + 0.35, (camera.position.y - car.y) / vehicleScale - 1.15, back / vehicleScale)
-      renderCabin(renderer, scene, camera, game, eye, daylight)
+      renderCabin(renderer, scene, camera, game, eye, daylight, player.root)
     }
     // More frames are needed while map tiles are still being built.
     return daylight.pending

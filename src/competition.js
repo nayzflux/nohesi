@@ -1,4 +1,7 @@
 import './competition.css'
+import { departureFrom } from './road.js'
+import { roomWorld } from './room-world.js'
+import { roomTransit } from './transit.js'
 import { course, tracks } from './tracks.js'
 import { metres } from './gps.js'
 import { drawStreets } from './atlas.js'
@@ -64,8 +67,15 @@ const layout=`
     <div id="raceHeadline"><h2 id="trackTitle"></h2><strong id="personal"></strong></div>
     <p id="trackDescription"></p>
     <button id="timeTrial" class="primary">Lancer le chrono</button>
+    <div id="rules" hidden>
+      <label><input id="contactMode" type="checkbox"> Collisions entre pilotes</label>
+      <label>Trafic <select id="roomDensity" aria-label="Trafic du salon">
+        <option value="0">Aucun</option><option value="0.5">Léger</option>
+        <option value="1" selected>Normal</option><option value="1.5">Dense</option>
+      </select></label>
+    </div>
     <div id="online" hidden>
-      <p>Jusqu’à 6 pilotes sur le même serveur local, sans contact entre voitures.</p>
+      <p>Jusqu’à 6 pilotes. Crée un salon ou rejoins tes amis avec leur code.</p>
       <div class="racePair">
         <input id="pilot" aria-label="Pseudo" maxlength="20" placeholder="Ton pseudo" autocomplete="nickname">
         <button id="hostRoom" class="primary">Créer un salon</button>
@@ -80,6 +90,7 @@ const layout=`
         <button id="copyKey" title="Copier le code du salon"></button>
         <button id="startRace" class="primary">Donner le départ</button>
       </div>
+      <button id="invite">Copier le lien d’invitation</button>
       <ol id="entrants"></ol>
       <button id="exitRoom">Quitter le salon</button>
     </div>
@@ -98,13 +109,17 @@ export function competition({game, reset, open, toast, unguide}) {
   panel.hidden=true
   let selected=tracks[0], multi=false, room=null, run=null, busy=false, awaiting=false
   let stamp=0, previousList='', failures=0, generation=0
+  let shared=null, paused=false
   const localRecords={}
+  const invite=new URLSearchParams(location.hash.slice(1)).get('salon')
+  if(invite&&/^[a-z0-9]{10}$/i.test(invite))get('roomKey').value=invite.toUpperCase()
   try {
     Object.assign(localRecords,JSON.parse(localStorage.getItem('rhone-times-v1')))
     get('pilot').value=localStorage.getItem('rhone-pilot') || ''
   } catch { /* Optional storage */ }
   const mine=()=>room && room.host===room.id
   function select(track) {
+    if(!room && !!selected!==!!track)get('roomDensity').value=track?'0':'1'
     selected=track
     for(const button of get('courseList').children) {
       button.setAttribute('aria-pressed',String((track?.id??'free')===button.dataset.course))
@@ -146,6 +161,14 @@ export function competition({game, reset, open, toast, unguide}) {
     show('timeTrial',!multi)
     label('timeTrial',run?'Relancer le chrono':'Lancer le chrono')
     show('online',multi&&!room)
+    show('rules',multi)
+    show('invite',!!room && (!room.track||room.startAt===null))
+    const locked=busy||!!room&&(!mine()||room.startAt!==null)
+    get('contactMode').disabled=get('roomDensity').disabled=locked
+    if(room && !busy){
+      get('contactMode').checked=room.collisions
+      get('roomDensity').value=String(room.density)
+    }
     show('meeting',!!room||!!run)
     show('copyKey',!!room)
     show('entrants',!!room)
@@ -168,6 +191,8 @@ export function competition({game, reset, open, toast, unguide}) {
     }
     refresh()
   }
+  get('roomDensity').value='0'
+  get('contactMode').onchange=get('roomDensity').onchange=()=>{if(room&&mine())send('options')}
   get('soloMode').onclick=()=>chooseMode(false)
   get('multiMode').onclick=()=>chooseMode(true)
   for(const id of ['pilot','roomKey']) get(id).onkeydown=e=>{
@@ -179,6 +204,7 @@ export function competition({game, reset, open, toast, unguide}) {
     const {route,gates}=course(selected)
     run={route,gates,at,elapsed:0,gate:0,finish:null}
     reset(selected.start,route)
+    shared?.attach(game())
     document.body.classList.add('racing')
     panel.hidden=false
     get('menu').close()
@@ -186,7 +212,9 @@ export function competition({game, reset, open, toast, unguide}) {
   get('timeTrial').onclick=()=>begin(null)
   function leave() {
     const last=room
-    room=run=null
+    room=run=shared=null
+    roomTransit(false)
+    if(invite && location.hash.includes('salon='))history.replaceState(null,'',location.pathname+location.search)
     generation++
     busy=awaiting=false
     previousList=''
@@ -238,17 +266,24 @@ export function competition({game, reset, open, toast, unguide}) {
       label('raceIssue','')
       refresh()
     }
-    const {x,y,z,yaw,speed}=game().car
+    const car=game().car
     const body={action,room:room?.room,token:room?.token}
     if(action==='create'||action==='join'){
       body.name=get('pilot').value.trim()||'Pilote'
       if(action==='create')body.track=selected?.id??null
       else body.room=get('roomKey').value.trim().toUpperCase()
     }
-    if(sync)body.pose={x,y,z,yaw,speed,gate:run?.gate??0,finished:run?.finish!=null}
+    if(action==='create'||action==='options'){
+      body.collisions=get('contactMode').checked
+      body.density=Number(get('roomDensity').value)
+    }
+    if(sync){
+      Object.assign(body,shared.report(game(),room,paused))
+      Object.assign(body.pose,{gate:run?.gate??0,finished:run?.finish!=null})
+    }
     const sent=performance.now()
     const controller=new AbortController()
-    const timeout=setTimeout(()=>controller.abort(),4500)
+    const timeout=setTimeout(()=>controller.abort(),sync?4500:20000)
     try{
       const response=await fetch('/api/race',{method:'POST',headers:{'Content-Type':'application/json'},
         body:JSON.stringify(body),signal:controller.signal})
@@ -260,8 +295,8 @@ export function competition({game, reset, open, toast, unguide}) {
       if(sync && (busy || sent<stamp))return
       if(!response.ok)throw Object.assign(new Error(data.error),{code:data.code})
       const first=!room
-      const changed=data.host!==room?.host
-      const resetRace=!!room?.startAt && !data.startAt
+      const changed=data.host!==room?.host||data.density!==room?.density||data.collisions!==room?.collisions
+      const resetRace=room && room.round!==data.round && !data.startAt
       const started=!!data.startAt && data.startAt!==room?.startAt
       stamp=sent
       room=data
@@ -271,7 +306,9 @@ export function competition({game, reset, open, toast, unguide}) {
         try{localStorage.setItem('rhone-pilot',body.name)}catch{}
         selected=tracks.find(t=>t.id===room.track)??null
         if(room.track&&!selected){leave();throw Object.assign(new Error('Parcours inconnu. Actualise le jeu.'),{code:'track'})}
-        reset(selected?.start??{s:0},null)
+        shared=roomWorld()
+        roomTransit(true)
+        reset(selected?.start??departureFrom(''),null)
         panel.hidden=false
       }
       if(started)begin((sent+performance.now())/2+room.startAt-room.now)
@@ -281,12 +318,13 @@ export function competition({game, reset, open, toast, unguide}) {
         reset(selected.start,null)
         open()
       }
+      shared.receive(game(),data,body,(performance.now()-sent)*.5,car)
       if(sync&&(changed||started))refresh()
       names()
     }catch(error){
       if(seq!==generation)return
       if(sync && ++failures<3 && !['missing','session'].includes(error.code))return
-      const message=error.code&&typeof error.code==='string'?error.message:'Serveur de jeu inaccessible. Utilise le même serveur local pour tous les pilotes.'
+      const message=error.code&&typeof error.code==='string'?error.message:'Serveur de jeu inaccessible. Vérifie ta connexion et l’adresse du salon.'
       if(sync&&['missing','session'].includes(error.code)){
         leave()
         reset(null)
@@ -302,7 +340,7 @@ export function competition({game, reset, open, toast, unguide}) {
       }
     }
   }
-  setInterval(()=>{if(room)send('sync')},100)
+  setInterval(()=>{if(room)send('sync')},65)
   get('joinRoom').onclick=()=>send('join')
   get('hostRoom').onclick=()=>send('create')
   get('startRace').onclick=()=>{
@@ -315,13 +353,24 @@ export function competition({game, reset, open, toast, unguide}) {
       label('raceIssue','Code copié')
     } catch { label('raceIssue','Code à partager sur le même serveur · '+room.room) }
   }
+  get('invite').onclick=async()=>{
+    const url=new URL(location.pathname,location.origin)
+    url.hash='salon='+room.room
+    const hint=['localhost','127.0.0.1','[::1]'].includes(url.hostname)?' · Lien limité à ce PC':''
+    try {
+      await navigator.clipboard.writeText(url.href)
+      label('raceIssue','Lien copié'+hint)
+    } catch { label('raceIssue',url.href+hint) }
+  }
   function recover() {
     if (!run||run.finish!=null) return
     const last=run.gates[run.gate-1]
     run.route.index=last?Math.max(0,run.route.points.findIndex(p=>p.at>=last.distance)):0
     reset(last??selected.start,run.route)
+    shared?.attach(game())
   }
-  function tick(now,dt,paused,ready) {
+  function tick(now,dt,blocked,ready) {
+    paused=!!blocked
     if(!room&&!run)return
     const car=game().car
     let time=0, message=''
@@ -363,9 +412,10 @@ export function competition({game, reset, open, toast, unguide}) {
     }
     label('raceMessage',message)
     show('positionBoard',!!room)
-    return {car,gate:run?.gates[run.gate],last:run?.gate===run?.gates.length-1,
+    return {car,collisions:room?.collisions??false,gate:run?.gates[run.gate],last:run?.gate===run?.gates.length-1,
       players:room?.players.filter(p=>p.id!==room.id&&p.pose)??[],
       frozen:run?time<0:!!room.track}
   }
-  return {chooseMode,leave,tick,recover,get pending(){return busy},get racing(){return !!run||!!room?.track},get connected(){return !!room}}
+  return {chooseMode,leave,tick,recover,invited:!!get('roomKey').value,
+    restore:()=>shared?.attach(game()),get pending(){return busy},get racing(){return !!run||!!room?.track},get connected(){return !!room}}
 }

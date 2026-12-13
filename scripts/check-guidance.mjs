@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { course, tracks } from '../src/tracks.js'
 import { guidePath } from '../src/guide-path.js'
 import { roadAt } from '../src/surface.js'
-import { destinations, road, nearbySegments } from '../src/road.js'
+import { departureFrom, destinations, road, nearbySegments } from '../src/road.js'
 import { itinerary } from '../src/gps.js'
 
 // The fast analytic probe can miss a mitre or reject a slip lane whose
@@ -53,7 +53,7 @@ function inspect(route){
 
 const races=tracks.map(t=>({name:t.label,...inspect(course(t).route)}))
 console.table(races)
-const {s,reverse}=destinations[0],car=road(s)
+const {s,reverse}=departureFrom(''),car=road(s)
 const game={location:{s,yaw:car.yaw},car:{...car,yaw:car.yaw+(reverse?Math.PI:0)}}
 const pins=destinations.map(p=>({name:p.label,...inspect(itinerary(game,p))}))
 console.table(pins)

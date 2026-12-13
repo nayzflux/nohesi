@@ -22,7 +22,7 @@ function previousFix(path,v,distance){
     const dx=path[i+1]/10-x,dz=path[i+2]/10-z
     const t=clamp(((v.fromX-x)*dx+(v.fromZ-z)*dz)/(dx*dx+dz*dz||1),0,1)
     const s=(path[i-3]+t*(path[i]-path[i-3]))/10
-    if(s>0 || s < -Math.min(900,2*distance+48))continue
+    if(s>0 || s < -Math.min(v.tram?1350:900,2*distance+48))continue
     const cost=(x+dx*t-v.fromX)**2+(z+dz*t-v.fromZ)**2+.015*(s+distance)**2
     if(cost<best){best=cost;start=s}
   }

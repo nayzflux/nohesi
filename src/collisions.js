@@ -1,6 +1,8 @@
+import { recordHit } from './synced-traffic.js'
 import { clamp, playerHalfWidth, playerHalfLength, trafficHalfWidth, trafficHalfLength } from './physics.js'
 import { axis, bounds, crossing, locate, road, wrap, trafficPose, segmentAt, nearbySegments } from './road.js'
 import { guardPanels } from './guards.js'
+import { structure } from './structures.js'
 import { transitNear } from './transit.js'
 
 // Work in the road's local frame: x across the lanes, z along the road.
@@ -83,26 +85,99 @@ function resolve(a, b, point, wall) {
 
 // Only a rail, a parapet or a tunnel wall holds a car on the carriageway.
 // Elsewhere the kerb is just a kerb, and the pavement can be driven on.
-const walled = q => q.fast || q.bridge || q.tunnel
+const walled = q => !q.tunnel && (q.fast || q.bridge)
 
-function tunnelWall(b, s) {
-  if (!segmentAt(s).tunnel) return null
-  const corrected = bounds(s, b.x, extent(b, 1, 0))
-  const nx = Math.sign(b.x - corrected)
-  if (!nx) return null
-  // A car that came across country is outside the rail, not inside it.
-  if (Math.abs(b.x - corrected) > 1.3) return null
-  const edge = road(s, b.x + nx * extent(b, 1, 0))
-  if (crossing(edge.x, edge.z, s, 2)) return null
-  const nose = clamp(b.forward.x * 12, -1, 1)
-  const point = {
-    x: b.x + nx * extent(b, 1, 0),
-    z: b.z + nx * nose * b.forward.z * b.halfLength,
-    nx, nz: 0, depth: Math.abs(b.x - corrected)
+// Collect the very same clipped faces used by the street bake. A bore can
+// change width, share a median or open onto a branch. Its centreline bounds
+// alone describe none of those cases. Cache only upright faces and piers.
+const linings = new WeakMap()
+function lining(q) {
+  if (linings.has(q)) return linings.get(q)
+  const faces=[], piers=[]
+  structure(q, {
+    face(a,b,c,d) {
+      const points=d ? [a,b,c,d] : [a,b,c]
+      const low=Math.min(...points.map(p=>p[1])),high=Math.max(...points.map(p=>p[1]))
+      if (high-low < .001) return
+      // Vertical polygons have a line for their footprint. This skips
+      // the vaulted roof, sloping haunches, light fittings and kerb tops.
+      const area=(p,r)=>(p[0]-a[0])*(r[2]-a[2])-(p[2]-a[2])*(r[0]-a[0])
+      if (Math.abs(area(b,c))>.00001 || (d && Math.abs(area(c,d))>.00001)) return
+      faces.push({points,low,high})
+    },
+    prop(x,y,z,w,h,d,tint,yaw) {
+      if (h>2 && w>.5 && d>.5) piers.push({x,y,z,w,h,d,yaw})
+    }
+  })
+  const result={faces,piers}
+  linings.set(q,result)
+  return result
+}
+
+function tunnelWalls(q,car,location,c,s,result,range=3) {
+  const height=car.y+.58
+  if (height < Math.min(q.a.y,q.b.y)-.45 || height > Math.max(q.a.y,q.b.y)+6.1) return
+  const {faces,piers}=lining(q)
+  function add(x,z,yaw,halfWidth,halfLength) {
+    const u=x-car.x,v=z-car.z
+    if (u*u+v*v>(halfLength+halfWidth+range)**2) return
+    const b=body(location.offset+u*c+v*s,u*s-v*c,yaw-location.yaw,
+      Infinity,halfWidth,halfLength,0,0,0)
+    b.tunnel=true
+    result.push(b)
   }
-  const fixed = body(point.x, point.z, 0, Infinity, 1, 1, 0, 0, 0)
-  const severity = resolve(b, fixed, point, true)
-  return { point, severity, wall: true }
+  // Intersect at bumper height *after* clipping. Projecting the whole
+  // polygon onto the ground would close the lanes under an arch.
+  for (const {points,low,high} of faces) {
+    if (height < low || height >= high) continue
+    let x,z
+    for (let i=0,j=points.length-1;i<points.length;j=i++) {
+      const p=points[j],r=points[i]
+      if ((p[1]>height)===(r[1]>height)) continue
+      const t=(height-p[1])/(r[1]-p[1])
+      const u=p[0]+t*(r[0]-p[0]),v=p[2]+t*(r[2]-p[2])
+      if (x===undefined) { x=u; z=v; continue }
+      const len=Math.hypot(u-x,v-z)
+      // Triangle clipping can leave isolated slivers between adjacent
+      // road prisms at a junction. Never turn these into invisible posts.
+      if (len>.07) add((x+u)/2,(z+v)/2,Math.atan2(u-x,z-v),0,len/2)
+      break
+    }
+  }
+  for (const p of piers) {
+    if (Math.abs(height-p.y)<p.h/2) add(p.x,p.z,p.yaw,p.w/2,p.d/2)
+  }
+}
+
+// Sweep the chase camera from the roof to its requested position. The
+// lining at window height stays valid under a sloping vault, including
+// when the boom crosses a portal while the player is still outside.
+export function tunnelReach(car, camera) {
+  const dx=camera.x-car.x, dz=car.z-camera.z
+  const walls=[]
+  const origin={yaw:0,offset:0}
+  const roof={x:car.x,y:car.y+.94,z:car.z}
+  const length=Math.hypot(dx,dz)
+  for(const q of nearbySegments(car.x,car.z,length+15)){
+    if(q.tunnel && !q.bridge) tunnelWalls(q,roof,origin,1,0,walls,length+.4)
+  }
+  let reach=1
+  for(const b of walls){
+    let enter=0, exit=reach
+    for(const axis of [b.right,b.forward]){
+      const r=(axis===b.right?b.halfWidth:b.halfLength)+.37
+      const d=axis.x*dx+axis.z*dz, c=axis.x*b.x+axis.z*b.z
+      if(Math.abs(d)<1e-8){
+        if(Math.abs(c)>r)exit=-1
+        continue
+      }
+      const a=(c-r)/d, end=(c+r)/d
+      enter=Math.max(enter,Math.min(a,end))
+      exit=Math.min(exit,Math.max(a,end))
+    }
+    if(enter<=exit)reach=Math.max(.08,enter)
+  }
+  return reach
 }
 
 // Use the rail's own frame, even when the nearest road changes mid-impact.
@@ -110,16 +185,22 @@ function tunnelWall(b, s) {
 function nearbyGuards({car,location},range=4) {
   const c=Math.cos(location.yaw), s=Math.sin(location.yaw)
   const result=[]
-  for(const q of nearbySegments(car.x,car.z,range+19))for(const panel of guardPanels(q)){
-    const {p,r,dx,dz,len,yaw}=panel
-    const t=clamp((car.x-p[0])*dx+(car.z-p[2])*dz,0,len)
-    if((p[0]+t*dx-car.x)**2+(p[2]+t*dz-car.z)**2>range*range)continue
-    const y=p[1]+(r[1]-p[1])*t/len
-    if(car.y+1.12<y || car.y+.05>y+(panel.fast?.89:panel.walk?1.18:1.04))continue
-    const x=(p[0]+r[0])/2-car.x,z=(p[2]+r[2])/2-car.z
-    const b=body(location.offset+x*c+z*s,x*s-z*c,yaw-location.yaw,Infinity,0,len/2,0,0,0)
-    b.panel=panel
-    result.push(b)
+  for(const q of nearbySegments(car.x,car.z,range+19)){
+    if(q.tunnel && !q.bridge) {
+      if(range===4) tunnelWalls(q,car,location,c,s,result)
+      continue
+    }
+    for(const panel of guardPanels(q)){
+      const {p,r,dx,dz,len,yaw}=panel
+      const t=clamp((car.x-p[0])*dx+(car.z-p[2])*dz,0,len)
+      if((p[0]+t*dx-car.x)**2+(p[2]+t*dz-car.z)**2>range*range)continue
+      const y=p[1]+(r[1]-p[1])*t/len
+      if(car.y+1.12<y || car.y+.05>y+(panel.fast?.89:panel.walk?1.18:1.04))continue
+      const x=(p[0]+r[0])/2-car.x,z=(p[2]+r[2])/2-car.z
+      const b=body(location.offset+x*c+z*s,x*s-z*c,yaw-location.yaw,Infinity,0,len/2,0,0,0)
+      b.panel=panel
+      result.push(b)
+    }
   }
   return result
 }
@@ -127,7 +208,7 @@ function nearbyGuards({car,location},range=4) {
 function guardImpact(game,player,guards) {
   let wall, point
   for(const b of guards) {
-    if(game.broken?.has(b.panel.id))continue
+    if(!b.tunnel && game.broken?.has(b.panel.id))continue
     const hit=overlap(player,b)
     if(hit && (!point || hit.depth>point.depth)){wall=b;point=hit}
   }
@@ -144,7 +225,8 @@ function guardImpact(game,player,guards) {
   const closing=player.vx*point.nx+player.vz*point.nz
   // Use total speed for breakage, including oblique and end-on blows.
   // Only a shallow scrape lacks enough closing speed to tear the posts.
-  if(Math.hypot(player.vx,player.vz)<27 || closing<7) return {point,severity:resolve(player,wall,point,true),wall:true}
+  if(wall.tunnel || Math.hypot(player.vx,player.vz)<27 || closing<7)
+    return {point,severity:resolve(player,wall,point,true),wall:true,tunnel:wall.tunnel}
 
   const {location}=game
   const c=Math.cos(location.yaw),s=Math.sin(location.yaw)
@@ -164,6 +246,7 @@ function guardImpact(game,player,guards) {
   candidates.sort((a,b)=>Math.abs(alongRail(a))-Math.abs(alongRail(b)))
   let left=-wall.halfLength-along,rightEnd=wall.halfLength-along
   for(const b of candidates) {
+    if(b.tunnel)continue
     const {id,key,p,r,yaw}=b.panel
     if(damage.has(id))continue
     const x=b.x-centreX,z=b.z-centreZ
@@ -173,7 +256,7 @@ function guardImpact(game,player,guards) {
        d+b.halfLength<left-.3 || d-b.halfLength>rightEnd+.3)continue
     left=Math.min(left,d-b.halfLength)
     rightEnd=Math.max(rightEnd,d+b.halfLength)
-    damage.set(id,{id,key,kind:'guard',x:(p[0]+r[0])/2,z:(p[2]+r[2])/2,y:(p[1]+r[1])/2,
+    damage.set(id,{id,key,kind:'guard',len:b.panel.len,x:(p[0]+r[0])/2,z:(p[2]+r[2])/2,y:(p[1]+r[1])/2,
       yaw,vx,vz,time:game.elapsed})
   }
   game.broken=damage
@@ -184,12 +267,11 @@ function guardImpact(game,player,guards) {
 }
 
 // Project cars from both streets into one frame at a junction.
-function trafficBody(t, origin) {
-  const pose = trafficPose(t)
-  if (Math.abs(pose.y - origin.y) > 1.65) return null
+function trafficBody(t, origin, pose = trafficPose(t), local = true) {
+  if (local && Math.abs(pose.y - origin.y) > 1.65) return null
   const dx = pose.x - origin.x
   const dz = pose.z - origin.z
-  if (dx * dx + dz * dz > 65 ** 2) return null
+  if (local && dx * dx + dz * dz > 65 ** 2) return null
   const x = dx * Math.cos(origin.yaw) + dz * Math.sin(origin.yaw)
   const z = dx * Math.sin(origin.yaw) - dz * Math.cos(origin.yaw)
   const turn = pose.yaw - origin.yaw
@@ -208,7 +290,7 @@ function trafficBody(t, origin) {
 function transitBodies(game) {
   const { car, location } = game
   const result = []
-  for (const p of transitNear(car, game.elapsed, 10)) {
+  for (const p of transitNear(car, game.elapsed, 10, undefined, false)) {
     const dx = p.x - car.x, dz = p.z - car.z
     if (dx * dx + dz * dz > 100) continue
     const along = clamp(dz * Math.cos(p.yaw) - dx * Math.sin(p.yaw), -p.halfLength, p.halfLength)
@@ -237,6 +319,94 @@ function terminal(player, car, s, origin) {
   return { point, severity: resolve(player, fixed, point, true), wall: true }
 }
 
+function vehicleContact(a, b, point) {
+  const severity = resolve(a, b, point, false)
+  for (const participant of [a, b]) {
+    if (!participant.vehicle) continue
+    participant.vehicle.cross = null
+    if (severity > 0.3) participant.vehicle.stun = Math.min(2.2, 0.4 + severity * 0.08)
+  }
+  return severity
+}
+
+function updateVehicle(b) {
+  const t = b.vehicle
+  const dx = b.x - b.initialX
+  const dz = b.z - b.initialZ
+  t.s = wrap(t.s + dz * b.cos + dx * b.sin)
+  t.offset = bounds(t.s, t.offset + dx * b.cos - dz * b.sin, trafficHalfWidth + 0.05)
+  t.sideSpeed = b.vx * b.cos - b.vz * b.sin
+  t.speed = (b.vz * b.cos + b.vx * b.sin) * t.direction
+  t.spin = clamp(b.spin, -5, 5)
+}
+
+// The planner normally stops short. Resolve late fixes, skids and pile-ups
+// against the same individual tram sections and buses that the player hits.
+export function collideTransitFleet(game) {
+  if (!game.transitTraffic?.length) return
+  const origin = {x:0,z:0,yaw:0}
+  const dt = clamp(game.elapsed-game.transitAt,0,.1)
+  const units = game.transitTraffic.map(p => {
+    const vx=p.speed*Math.sin(p.yaw), vz=p.speed*Math.cos(p.yaw)
+    const b=body(p.x+dt*vx,-p.z+dt*vz,p.yaw,Infinity,p.halfWidth,p.halfLength*Math.cos(p.pitch),vx,vz,0)
+    b.grade=Math.tan(p.pitch)
+    b.y=p.y+dt*p.speed*b.grade
+    return b
+  })
+  for (const t of game.traffic) {
+    const pose=trafficPose(t)
+    let a
+    for (const b of units) {
+      const dx=pose.x-b.x, dz=-pose.z-b.z
+      if (dx*dx+dz*dz > (b.halfLength+3.5)**2) continue
+      const along=clamp(dx*b.forward.x+dz*b.forward.z,-b.halfLength,b.halfLength)
+      const height=b.y+along*b.grade
+      if (pose.y+1.1<height+.14 || pose.y+.11>height+3.1) continue
+      a ??= trafficBody(t,origin,pose,false)
+      const contact=overlap(a,b)
+      if (!contact) continue
+      vehicleContact(a,b,contact)
+      a.changed=true
+    }
+    if (!a?.changed) continue
+    updateVehicle(a)
+    if (t.blend>0) {
+      t.bx+=a.x-a.initialX
+      t.bz-=a.z-a.initialZ
+    }
+  }
+}
+
+// A single world frame for the whole room. Only build bodies where the
+// broad phase finds a neighbour. Multiple passes propagate pile-ups.
+export function collideFleet(traffic) {
+  const sorted = traffic.map(t => ({t, p:trafficPose(t)})).sort((a,b) => a.p.x - b.p.x)
+  const origin = {x:0, z:0, yaw:0}
+  const pairs = []
+  for (let i=0; i<sorted.length; i++) {
+    const a=sorted[i]
+    for (let j=i+1; j<sorted.length; j++) {
+      const b=sorted[j]
+      if (b.p.x-a.p.x > 5.5) break
+      if (Math.abs(b.p.z-a.p.z)>5.5 || Math.abs(b.p.y-a.p.y)>1.65) continue
+      a.body ??= trafficBody(a.t, origin, a.p, false)
+      b.body ??= trafficBody(b.t, origin, b.p, false)
+      pairs.push([a.body,b.body])
+    }
+  }
+  for (let pass=0; pass<3; pass++) {
+    let hit=false
+    for (const [a,b] of pairs) {
+      const point=overlap(a,b)
+      if (!point) continue
+      vehicleContact(a,b,point)
+      a.changed=b.changed=hit=true
+    }
+    if (!hit) break
+  }
+  for (const {body} of sorted) if (body?.changed) updateVehicle(body)
+}
+
 export function collide(game) {
   const { car, location, traffic } = game
   const angle = car.yaw - location.yaw
@@ -260,17 +430,14 @@ export function collide(game) {
   for (let pass = 0; pass < 3; pass++) {
     for (let i = 0; i < bodies.length; i++) {
       const a = bodies[i]
+      if (game.sharedTraffic && i) break // civilian pairs are resolved once on the server
       for (let j = i + 1; j < bodies.length; j++) {
         const b = bodies[j]
         if (Math.abs(a.z - b.z) > 5 || Math.abs(a.x - b.x) > 5) continue
         const point = overlap(a, b)
         if (!point) continue
-        const severity = resolve(a, b, point, false)
-        for (const participant of [a, b]) {
-          if (!participant.vehicle) continue
-          participant.vehicle.cross = null
-          if (severity > 0.3) participant.vehicle.stun = Math.min(2.2, 0.4 + severity * 0.08)
-        }
+        const severity = vehicleContact(a, b, point)
+        if (!i && severity > 0.3) b.struck = true
         if (i === 0 && (!impact || severity > impact.severity)) {
           impact = { severity, point, wall: false }
         }
@@ -282,26 +449,21 @@ export function collide(game) {
         const severity = resolve(a, b, point, false)
         if (!impact || severity > impact.severity) impact = { severity, point, wall: false, transit: b.transit }
       }
-      const hit = tunnelWall(a, wrap(location.s + a.z)) ?? guardImpact(game,a,guards)
+      const hit = guardImpact(game,a,guards)
       if (i === 0 && hit && (!impact || hit.severity > impact.severity)) impact = hit
     }
   }
 
   for (const b of bodies.slice(1)) {
-    const t = b.vehicle
-    const dx = b.x - b.initialX
-    const dz = b.z - b.initialZ
-    t.s = wrap(t.s + dz * b.cos + dx * b.sin)
-    t.offset = bounds(t.s, t.offset + dx * b.cos - dz * b.sin, trafficHalfWidth + 0.05)
-    t.sideSpeed = b.vx * b.cos - b.vz * b.sin
-    t.speed = (b.vz * b.cos + b.vx * b.sin) * t.direction
-    t.spin = clamp(b.spin, -5, 5)
+    if (game.sharedTraffic && b.x === b.initialX && b.z === b.initialZ && !b.struck) continue
+    updateVehicle(b)
+    if (game.sharedTraffic && b.struck) recordHit(game, b.vehicle)
   }
   if (!impact) return null
-  const contact = impact.transit ? {
+  const contact = impact.transit || impact.tunnel ? {
     x: car.x + (impact.point.x - location.offset) * Math.cos(location.yaw) + impact.point.z * Math.sin(location.yaw),
     z: car.z + (impact.point.x - location.offset) * Math.sin(location.yaw) - impact.point.z * Math.cos(location.yaw),
-    y: car.y, yaw: location.yaw, grade: 0, transit: impact.transit.kind
+    y: car.y, yaw: location.yaw, grade: 0, transit: impact.transit?.kind
   } : road(location.s + impact.point.z, impact.point.x)
   const side = Math.sign(impact.point.x - location.offset)
   car.speed = player.vz * cos + player.vx * sin

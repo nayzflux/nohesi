@@ -66,3 +66,12 @@ body:has(#racePanel:not([hidden])) #scorePanel{display:none}
   #gateCount{font-size:11px}
   #positionBoard{top:16%;font-size:10px}
 }
+#rules{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:9px 0 15px;padding:10px 12px;border:1px solid #ffffff22;border-radius:8px;background:#ffffff06}
+#rules label{padding:0;gap:7px;display:flex;align-items:center;margin:0;font-size:14px}
+#rules select{font-size:14px;padding:6px 9px;width:auto}
+#rules input{width:17px;height:17px;accent-color:var(--acid);margin:0}
+#rules :disabled{opacity:.9}
+#rules label:has(input:checked){color:var(--acid)}
+#competition #invite{background:none;color:var(--acid);font-size:14px;padding:10px 0}
+#competition #raceIssue{user-select:text;overflow-wrap:anywhere}
+#entrants{max-height:24vh;overflow-y:auto}

@@ -10,16 +10,27 @@ import './urban.test.js'
 import './tracks.test.js'
 import './race.test.js'
 import './rooms.test.js'
+import './duel.test.js'
+import './synced-traffic.test.js'
+import './cockpit.test.js'
+import './online.test.js'
+import './guide-path.test.js'
+import './wreckage.test.js'
 import './storefronts.test.js'
 import { drawGuards, guardPanels } from '../src/guards.js'
 import './transit.test.js'
+import './traffic-transit.test.js'
+import './traffic-rules.test.js'
+import './tunnel-contact.test.js'
+import './navigation-water.test.js'
+import './transit-path.test.js'
 import './stations.test.js'
 import './architecture.test.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { drive, step, createCar, clamp, playerHalfWidth, playerHalfLength, trafficHalfLength } from '../src/physics.js'
 import { createGame, advance, award, endCombo, recover } from '../src/game.js'
-import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt, trafficPose } from '../src/road.js'
+import { departureFrom, length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt, trafficPose } from '../src/road.js'
 import { guide, follow } from '../src/gps.js'
 import { scan, controls, state, cycle } from '../src/signals.js'
 import { positions } from '../scripts/tcl.mjs'
@@ -576,8 +587,22 @@ test('Traffic density follows the setting and civilians keep clear of each other
   assert.ok(close / samples < 2e-5, close + ' overlaps in ' + samples + ' pairs')
 })
 
-test('The default departure is the car park of the Jardin des Curiosités, facing the city', () => {
-  const spot = destinations[0]
+test('Free drive starts on the Rhône as before, while named and numbered departures still work', () => {
+  for(const query of ['', '?tcl=1', '?depart=invalid']){
+    const {s,reverse}=departureFrom(query)
+    assert.equal(s,500)
+    assert.equal(zone(s),'M7')
+    assert.equal(reverse,false)
+    const game=createGame(0,aids,s,reverse)
+    assert.equal(collide(game),null)
+    assert.ok(Math.cos(game.car.yaw-road(s).yaw)>.99)
+  }
+  assert.equal(departureFrom('?s=115').s,115)
+  assert.equal(departureFrom('?depart=farges').label,'Rue des Farges · épingle')
+})
+
+test('The Jardin des Curiosités pin still faces the city', () => {
+  const spot = departureFrom('?depart=1')
   assert.equal(spot.label, 'Jardin des Curiosités')
   assert.equal(zone(spot.s), 'Place Abbé Larue')
   const game = createGame(0, aids, spot.s, spot.reverse)
@@ -724,6 +749,20 @@ test('Past the edge of a drop the car leaves the ground, then lands and drives o
   }
   assert.ok(air > 60, 'Fell for ' + air + ' steps')
   assert.ok(landed)
+  // The right tyres meet the kerb before the middle of the car reaches
+  // the carriageway. Check the first contacts against their own surface,
+  // then the centre height as soon as the suspension arrests the fall.
+  const touching = game.car.wheels.filter(w => w.load > 0)
+  assert.ok(touching.length > 0)
+  for (const w of touching) {
+    const u = w.front ? 1.03 : -1.03, v = Math.sign(w.x)*.69
+    const mount = game.car.y + u*Math.tan(game.car.pitch) + v*Math.tan(game.car.roll)
+    assert.ok(Math.abs(mount - w.groundY) < .12)
+  }
+  for (let i=0; i<12 && game.car.vy < -1; i++) {
+    advance(game, { gas: 0, steer: 0, brake: 0 }, 1 / 120)
+  }
+  assert.ok(Math.abs(game.car.vy) < 1)
   assert.ok(Math.abs(game.car.y - groundAt(game.car.x, game.car.z, game.car.y).y) < 0.12)
   assert.ok(car.wheels.length === 4)
 })

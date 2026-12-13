@@ -9,7 +9,7 @@ import { architecture, landmarks } from './architecture.js'
 import { furniture, lightShops } from './furniture.js'
 import { batch } from './map-mesh.js'
 import { facade, walls, photosPending, retainPhotos, releasePhotos } from './facades.js'
-import { heads, state } from './signals.js'
+import { heads, lampIndex, scan } from './signals.js'
 import { trams } from './tram.js'
 import { unpackStreets } from './street-pack.js'
 import { enclosureSteps } from './enclosures.js'
@@ -385,6 +385,8 @@ export function buildWorld(scene, settle = false) {
     }
     fragments(broken,time)
     if (moved > 12 || changed) {
+      // Guests receive traffic snapshots and never run the local planner.
+      scan(x,z)
       // After a teleport the whole neighbourhood is built at once, like on the first frame.
       if (moved > 300) first = true
       lastX=x
@@ -491,7 +493,7 @@ export function buildWorld(scene, settle = false) {
       const colour = lamps.geometry.attributes.color
       lamps.userData.keys.forEach((key, n) => {
         const rule = heads.get(key)
-        const on = rule ? state(rule, time) : time % 1.2 < 0.6 ? 1 : -1
+        const on = lampIndex(rule, time)
         for (let i = 0; i < 3; i++) {
           const k = i === on ? 1 : 0.02
           colour.setXYZ(n * 3 + i, lampColours[i][0] * k, lampColours[i][1] * k, lampColours[i][2] * k)

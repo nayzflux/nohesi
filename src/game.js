@@ -1,12 +1,15 @@
-import { collide } from './collisions.js'
+import { advanceTurn, predictTraffic, requestYield, steerAcrossSeam } from './synced-traffic.js'
+import { collide, collideTransitFleet } from './collisions.js'
+import { hitWreckage, obstacleGap } from './wreckage.js'
 import { hitFurniture } from './impacts.js'
 import { hitRetaining } from './retaining.js'
 import { hitEnclosures } from './enclosures.js'
-import { createCar, drive, step, clamp, smooth, trafficHalfWidth, playerHalfWidth } from './physics.js'
+import { createCar, drive, step, clamp, smooth, trafficHalfWidth, trafficHalfLength, playerHalfWidth } from './physics.js'
 import { groundAt, blockAt } from './ground.js'
 import { waterHeight, plunge, sink } from './splash.js'
 import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, trafficPose } from './road.js'
-import { scan, ahead, state } from './signals.js'
+import { transitNear } from './transit.js'
+import { scan, ahead, state, forbiddenEntry } from './signals.js'
 
 export function newScore(record = 0) {
   return { total: 0, record, pending: 0, multiplier: 1, time: 0, message: '', flash: 0 }
@@ -55,6 +58,13 @@ function place(t) {
 
 const turnOf = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
 
+// The continuous ring joins one-way motorway sections via short two-way
+// connectors. Starting a reverse trip there would inevitably enter a
+// one-way section backwards. Only the forward itinerary is continuous.
+function legalDirection(s, direction) {
+  return (direction > 0 || (!segmentAt(s).one && !axis(s).loop)) && !forbiddenEntry(s,direction)
+}
+
 // At the end of its route a civilian continues on a street that leaves the
 // junction, preferring to go straight on and to stay on main roads.
 function exits(game, t) {
@@ -74,7 +84,7 @@ function exits(game, t) {
     for (const dir of e.end < 0 ? [1] : e.end > 0 ? [-1] : [1, -1]) {
       if (e.id === route.id && Math.abs(e.s - end) < 0.01) continue
       const q = segmentAt(wrap(e.s + dir * 0.6))
-      if (q.private || (dir < 0 && q.one) || other.size < 25) continue
+      if (q.private || !legalDirection(q.s,dir) || other.size < 25) continue
       const turn = turnOf(q.yaw + (dir < 0 ? Math.PI : 0), heading)
       if (Math.abs(turn) > 2) continue
       const weight = (Math.cos(turn) + 1.08) ** 2 * (q.major ? 1.7 : 1)
@@ -98,28 +108,37 @@ function honk(game, t, long) {
 }
 
 // Keep the full city's traffic cost independent of the number of streets.
-function populate(game, initial) {
+export function populate(game, initial, drivers) {
   const { car, traffic } = game
   const density = game.density ?? 1
+  if (density>0) scan(car.x,car.z,650)
   const spacing = 87 / Math.max(0.5, density)
+  // A shared fleet covers several distant parts of town. Count only the
+  // neighbourhood being populated, but check for duplicates across the fleet.
+  let local = drivers ? traffic.filter(t => {
+    const p = trafficPose(t)
+    return Math.hypot(p.x - car.x, p.z - car.z) < 585
+  }).length : traffic.length
   for (const chunk of chunks) {
-    if (traffic.length >= Math.round(64 * density)) break
+    if (local >= Math.round(64 * density)) break
     const distance = Math.hypot(chunk.x - car.x, chunk.z - car.z)
     if (distance > 525 || (!initial && distance < 360)) continue
     for (const direction of [-1, 1]) {
       const s = chunk.start + (chunk.end - chunk.start) * (0.25 + 0.5 * random(game))
       if (traffic.some(t => t.direction === direction && Math.abs(delta(t.s, s)) < spacing)) continue
-      if (direction < 0 && segmentAt(s).one) continue
+      if (!legalDirection(s,direction) || segmentAt(s).private) continue
       if (random(game) > (segmentAt(s).major ? density : 0.34 * density)) continue
       const lane = Math.floor(random(game) * laneCount(s))
       const p = road(s, laneOffset(s,lane,direction))
       if (Math.hypot(p.x - car.x, p.z - car.z) < 70 || crossing(p.x, p.z, s, 1)) continue
+      if (drivers?.some(d => Math.hypot(p.x-d.car.x, p.z-d.car.z) < (d.initial ? 70 : 345))) continue
       // Short streets meet everywhere: never drop a car onto one that is already there.
       if (traffic.some(o => {
         const at = road(o.s, o.offset)
         return Math.abs(at.x - p.x) < 15 && Math.abs(at.z - p.z) < 15 && Math.abs(at.y - p.y) < 3
       })) continue
       traffic.push(vehicle(s, lane, direction, random(game)))
+      local++
     }
   }
 }
@@ -136,9 +155,10 @@ export function createGame(record, aids, start = 0, reverse = false) {
     cooldown: 0, impact: null, seed: 78213, planning: 0, elapsed: 0, distance: 0, aids,
     lastPass: null, streaming: false, refresh: 0, density: aids.density ?? 1, honks: [], flashTime: -9
   }
+  scan(pose.x,pose.z,100)
   for (const [gap, lane, direction, paint] of heading < 0 || game.density < 0.2 ? [] : [[24, 0, 1, 0.16], [68, 1, 1, 0.08], [39, 0, -1, 0.78]]) {
     const s = wrap(start + gap)
-    if ((direction < 0 && segmentAt(s).one) || lane >= laneCount(s) || delta(s, start) < gap - 1) continue
+    if (!legalDirection(s,direction) || lane >= laneCount(s) || delta(s, start) < gap - 1) continue
     const t = vehicle(s, lane, direction, paint)
     if (gap === 68) t.wait = 1.8
     game.traffic.push(t)
@@ -176,9 +196,109 @@ function random(game) {
   return game.seed / 2147483647
 }
 
-function planTraffic(game) {
-  const { traffic, car } = game
-  scan(car.x, car.z)
+// Sample the road ahead in metres, not in segment counts (survey points
+// can be centimetres or tens of metres apart). A short chord filters noisy
+// headings. v² = a*r limits cornering force; v² + 2*a*d starts braking
+// before the bend, including on the approach to a motorway slip road.
+function bendSpeed(t, q, desired) {
+  const speed = Math.max(0, t.speed)
+  const stride = q.fast ? 11 : 6
+  const reach = Math.min(195, 16 + speed * .55 + speed * speed / 5.2)
+  let a = road(t.s), heading = q.yaw
+  for (let d=0; d<reach; d+=stride) {
+    const b = road(t.s + (d + stride) * t.direction)
+    const dx = (b.x-a.x) * t.direction, dz = (b.z-a.z) * t.direction
+    const length = Math.hypot(dx,dz)
+    if (length < .5) break
+    const yaw = Math.atan2(dx,-dz)
+    const turn = Math.abs(turnOf(yaw,heading))
+    if (turn > .02) {
+      const curve = Math.max(3.6 ** 2, 2.6 * length / turn)
+      desired = Math.min(desired, Math.sqrt(curve + 5.2 * Math.max(0,d-speed*.55)))
+    }
+    if (length < stride*.65) break
+    heading = yaw
+    a = b
+  }
+  return desired
+}
+
+// Sample at planning cadence, once for each active neighbourhood. The
+// solver reuses these exact bodies between ticks, including tram gangways.
+function nearbyTransit(drivers, elapsed) {
+  const bodies = [], seen = new Set(), centres = []
+  const now = performance.now()
+  for (const {car} of drivers) {
+    if (centres.some(p => Math.hypot(car.x-p.x,car.z-p.z)<100)) continue
+    centres.push(car)
+    for (const p of transitNear(car, elapsed, 920, now, false)) {
+      if (p.kind === 'boat') continue
+      const key = p.kind + '/' + p.x + '/' + p.y + '/' + p.z
+      if (seen.has(key)) continue
+      seen.add(key)
+      bodies.push(p)
+    }
+  }
+  return bodies
+}
+
+// Compare arrival windows at the intersection of two oriented paths. A
+// tram has priority until its tail clears the lane. A bus in our lane is
+// a moving leader with its full length, including when stopped at a stop.
+function yieldToTransit(t, self, bodies, desired, laneShift) {
+  let clear = true
+  const speed = Math.max(0,t.speed)
+  const reach = Math.min(205, 24 + speed * 1.4 + speed ** 2 / 4.8)
+  for (const p of bodies) {
+    const dx = p.x-self.x, dz = p.z-self.z
+    if (Math.abs(dx)>reach+100 || Math.abs(dz)>reach+100) continue
+    const along = dx*self.hx + dz*self.hz
+    const side = dz*self.hx - dx*self.hz
+    const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw)
+    const forward = sin*self.hx - cos*self.hz
+    const cross = -cos*self.hx - sin*self.hz
+    const width = p.halfWidth, length = p.halfLength * Math.cos(p.pitch)
+    let room, lead = 0
+    if (Math.abs(cross) < .24) {
+      const span = trafficHalfWidth + width + Math.abs(cross)*length + .18
+      const surface = road(t.s + along*t.direction).y
+      if (Math.abs(surface-p.y)>2.1) continue
+      if (Math.abs(side-laneShift)<span && along > -length-10-Math.max(0,p.speed-speed)*2 &&
+          along < length+12+Math.max(0,speed-p.speed)*2) clear = false
+      if (along <= 0 || along>reach || Math.abs(side)>span) continue
+      lead = Math.max(0,p.speed*forward)
+      room = along - trafficHalfLength - length
+    } else {
+      const theirs = -side/cross, ours = along + theirs*forward
+      if (ours<0 || ours>reach) continue
+      // Extend each vehicle's occupied interval by the other's projected
+      // width. At an oblique crossing the conflict zone is longer.
+      const theirSpan = length + (trafficHalfWidth+width*Math.abs(forward)+.25)/Math.abs(cross)
+      const ourSpan = trafficHalfLength + (width+trafficHalfWidth*Math.abs(forward)+.25)/Math.abs(cross)
+      if (theirs < -theirSpan || theirs > theirSpan+p.speed*6) continue
+      const surface = road(t.s + ours*t.direction).y
+      if (Math.abs(surface-(p.y+theirs*Math.tan(p.pitch)))>2.1) continue
+      room = ours - ourSpan
+      const arriving = (theirs-theirSpan)/Math.max(p.speed,.01)
+      const leaving = (theirs+theirSpan)/Math.max(p.speed,.01)
+      const margin = p.kind==='bus' ? .75 : 1.25
+      if (arriving > (ours+ourSpan)/Math.max(speed,2.5)+margin ||
+          leaving+margin < room/Math.max(speed,4)) continue
+      // Once committed, clear the tracks instead of stopping on them.
+      if (room<-.2 && speed>1 && arriving>0) continue
+      clear = false
+    }
+    const limit = Math.sqrt(lead ** 2 + 5 * Math.max(0,room-2.2-.55*speed))
+    desired = Math.min(desired,limit)
+    if (room < 1.1 + (speed ** 2-lead ** 2)/9) t.emergency = true
+  }
+  return { desired, clear }
+}
+
+export function planTraffic(game, drivers = [game], transit = nearbyTransit(drivers,game.elapsed)) {
+  const { traffic } = game
+  game.transitTraffic = transit
+  game.transitAt = game.elapsed
   // Every vehicle looks at what is really in front of its bonnet, whatever
   // street the other one follows: this is what keeps junctions and merges clean.
   const poses = traffic.map(t => {
@@ -186,15 +306,34 @@ function planTraffic(game) {
     const yaw = p.yaw + (t.direction < 0 ? Math.PI : 0)
     return { x: p.x, z: p.z, y: p.y, hx: Math.sin(yaw), hz: -Math.cos(yaw), speed: t.speed }
   })
-  const moving = Math.hypot(car.speed, car.lateral)
-  const course = car.yaw + (car.speed < 0 ? Math.PI : 0) + Math.atan2(car.lateral, Math.abs(car.speed) + 0.5)
-  poses.push({ x: car.x, z: car.z, y: road(game.location.s).y, hx: Math.sin(course), hz: -Math.cos(course), speed: moving })
+  for (const { car, location } of drivers) {
+    scan(car.x, car.z)
+    const moving = Math.hypot(car.speed, car.lateral ?? 0)
+    const course = car.yaw + (car.speed < 0 ? Math.PI : 0) + Math.atan2(car.lateral ?? 0, Math.abs(car.speed) + 0.5)
+    poses.push({ x: car.x, z: car.z, y: car.y ?? road(location.s).y, hx: Math.sin(course), hz: -Math.cos(course), speed: moving })
+  }
+  // Large fleets span multiple districts. All following, merge and
+  // junction checks look less than 160 m ahead, even after an impact.
+  const cells = new Map()
+  const key = p => Math.floor(p.x / 160) * 10000 + Math.floor(p.z / 160)
+  const all = poses.map((_,i) => i)
+  if (traffic.length > 80) {
+    for (const i of all) {
+      const centre = key(poses[i])
+      for (let dx=-1; dx<=1; dx++) for (let dz=-1; dz<=1; dz++) {
+        const cell = centre + dx * 10000 + dz
+        if (!cells.has(cell)) cells.set(cell, [])
+        cells.get(cell).push(i)
+      }
+    }
+  }
   for (let index = 0; index < traffic.length; index++) {
+    const nearby = cells.size ? cells.get(key(poses[index])) : all
     const t = traffic[index]
     const q = segmentAt(t.s)
-    let desired = (q.fast ? 28 : q.major ? 13.5 : 10.5) * t.factor
-    const playerGap = delta(game.location.s, t.s) * t.direction
-    let clear = t.wait <= 0 && !t.signal && !t.stun && Math.abs(playerGap) > 27
+    let desired = bendSpeed(t, q, (q.fast ? 28 : q.major ? 13.5 : 10.5) * t.factor)
+    t.emergency = false
+    let clear = t.wait <= 0 && !t.signal && !t.stun
     const count = Math.min(laneCount(t.s), laneCount(t.s+t.direction*55))
     if (t.lane >= count) {
       t.lane = count - 1
@@ -205,38 +344,97 @@ function planTraffic(game) {
     if (count < 2) clear = false
     // Flashed from behind: move over to the right when there is a lane, else hug the kerb.
     const giving = t.yield > 0 && count > 1 && !t.signal && !t.stun
-    let nextLane = t.lane === 0 ? Math.min(1,count-1) :
-      t.lane+1 < count && random(game)<0.5 ? t.lane+1 : t.lane-1
+    // Keep right unless catching a slower car. Don't weave between lanes
+    // just because the previous manoeuvre's cooldown has elapsed.
+    let nextLane = t.lane + 1
+    if (clear && t.lane > 0) {
+      for (const j of nearby) {
+        if (j >= traffic.length) break
+        const other = traffic[j]
+        if (other === t || other.direction !== t.direction || other.lane !== t.lane || other.speed + 2 >= desired) continue
+        const d = delta(other.s,t.s) * t.direction
+        if (d > 0 && d < 14 + 2.3 * t.speed) {
+          nextLane = t.lane - 1
+          break
+        }
+      }
+    }
+    if (nextLane >= count) clear = false
     if (giving) {
       nextLane = t.lane + 1 < count ? t.lane + 1 : t.lane - 1
       clear = true
     }
+    // Fallen trees and rails are shared with collision and rendering.
+    // Brake first, then consider a free adjacent lane through the same
+    // blind-spot checks as an overtake (including the human drivers).
+    let debris = Infinity
+    if (game.broken?.size) {
+      const range = 12 + t.speed * 1.5 + t.speed ** 2 / 6
+      debris = obstacleGap(game, trafficPose(t), t.direction, range)
+      if (debris < Infinity) {
+        desired = Math.min(desired, Math.sqrt(5 * Math.max(0, debris-2.5)))
+        if (debris < 2 + t.speed ** 2 / 9) t.emergency = true
+        clear = false
+        if (!t.signal && !t.stun && count > 1) {
+          for (const lane of [t.lane+1,t.lane-1]) {
+            if (lane < 0 || lane >= count) continue
+            const alternative = road(t.s, laneOffset(t.s,lane,t.direction))
+            if (obstacleGap(game,alternative,t.direction,range) !== Infinity) continue
+            nextLane = lane
+            clear = true
+            break
+          }
+        }
+      }
+      if (clear && debris === Infinity) {
+        const alternative = road(t.s, laneOffset(t.s,nextLane,t.direction))
+        if (obstacleGap(game,alternative,t.direction,range) !== Infinity) clear = false
+      }
+    }
     let gap = Infinity
     let leader = 0
-    for (const other of traffic) {
+    for (const j of nearby) {
+      if (j >= traffic.length) break
+      const other = traffic[j]
       if (other === t) continue
       if (t.direction !== other.direction) continue
       const d = delta(other.s, t.s) * t.direction
-      if (Math.abs(d) < (giving ? 13 : 32) && (other.lane === nextLane || Math.abs(other.offset - laneOffset(t.s,nextLane,t.direction)) < 3)) {
-        clear = false
+      if (clear && (other.lane === nextLane || Math.abs(other.offset - laneOffset(t.s,nextLane,t.direction)) < 2)) {
+        const closing = d > 0 ? t.speed-other.speed : other.speed-t.speed
+        if (Math.abs(d) < (giving ? 13 : 24) + 2.4 * Math.max(0,closing)) clear = false
       }
       if (d > 0 && d < gap && (other.lane === t.lane || Math.abs(other.offset - t.offset) < 2)) {
         gap = d
         leader = other.speed
       }
     }
-    if (playerGap > 0 && playerGap < gap && Math.abs(game.location.offset - t.offset) < 2.1) {
-      gap = playerGap
-      leader = Math.max(0, game.car.speed * t.direction * Math.cos(game.car.yaw - game.location.yaw))
+    for (const { car, location } of drivers) {
+      if (!location) continue
+      const playerGap = delta(location.s, t.s) * t.direction
+      const speed = car.speed * t.direction * Math.cos(car.yaw - location.yaw)
+      if (!giving && Math.abs(playerGap) <= 27) clear = false
+      if (clear && Math.abs(location.offset-laneOffset(t.s,nextLane,t.direction)) < 2.1 &&
+          Math.abs(playerGap) < 14 + 2.4 * Math.max(0,(t.speed-speed)*Math.sign(playerGap))) clear = false
+      if (playerGap > 0 && playerGap < gap && Math.abs(location.offset - t.offset) < 2.1) {
+        gap = playerGap
+        leader = Math.max(0,speed)
+      }
+    }
+    if (transit.length) {
+      const shift = clear ? (laneOffset(t.s,nextLane,t.direction)-t.offset)*t.direction : 0
+      const priority = yieldToTransit(t, poses[index], transit, desired, shift)
+      desired = priority.desired
+      if (!priority.clear) clear = false
     }
     if (clear) {
       t.signal = nextLane - t.lane
-      t.signalTime = 0
+      t.signalTime = debris < Infinity ? .7 : 0
       t.lane = nextLane
       if (giving) t.yield = 0
     }
     if (t.yield > 0 && count < 2) desired *= 0.72
     if (t.wait <= 0) t.wait = 7 + random(game) * 13
+    if (gap < 6 + Math.max(0, t.speed ** 2 - leader ** 2) / 9) t.emergency = true
     if (gap < 7 + t.speed * 1.7) {
       desired = Math.min(desired, Math.max(0, leader + (gap - 7 - t.speed) * 0.72))
     }
@@ -244,7 +442,7 @@ function planTraffic(game) {
     const self = poses[index]
     const reach = 9 + t.speed * 2
     let blocked = false
-    for (let j = 0; j < poses.length; j++) {
+    for (const j of nearby) {
       if (j === index) continue
       const other = poses[j]
       const dx = other.x - self.x, dz = other.z - self.z
@@ -253,7 +451,7 @@ function planTraffic(game) {
       if (along < 1.2 || along > reach) continue
       const side = Math.abs(dz * self.hx - dx * self.hz)
       const facing = other.hx * self.hx + other.hz * self.hz
-      const player = j === traffic.length
+      const player = j >= traffic.length
       // A car crossing the path is as wide as it is long; oncoming cars in their own lane are not in the way.
       if (side > 1.2 + (1 - Math.abs(facing)) * 1.7 || (facing < -0.6 && side > 0.85)) continue
       const room = along - 4.9
@@ -262,55 +460,71 @@ function planTraffic(game) {
       if (allowed < desired) {
         // Two cars waiting on each other: the older one in the list goes first.
         if (!player && t.patience > 2.5 && index < j) continue
+        if (room < 1 + Math.max(0,t.speed ** 2 - lead ** 2) / 9) t.emergency = true
         desired = allowed
         blocked = allowed < 0.6
       }
       if (player && !t.stun) {
-        const wrongWay = facing < -0.6 && moving > 5 && along < 45
+        const wrongWay = facing < -0.6 && other.speed > 5 && along < 45
         if (wrongWay) t.flash = 0.7
-        if (wrongWay || (room < 5.5 && t.speed - lead > 3.5) || (t.patience > 3.2 && moving < 1)) honk(game, t, true)
+        if (wrongWay || (room < 5.5 && t.speed - lead > 3.5) || (t.patience > 3.2 && other.speed < 1)) honk(game, t, true)
       }
     }
     const waited = t.patience
     t.patience = blocked && t.speed < 0.4 ? t.patience + 0.1 : 0
 
     // Lights, stop and give-way signs on the way.
-    const rule = ahead(t.s, t.direction, 16 + t.speed * 3.2)
+    const rule = ahead(t.s, t.direction, Math.max(16 + t.speed * 3.2, 12 + t.speed * t.speed / 4.8), game.broken)
+    if (rule?.rule.name !== t.approach) {
+      t.approach = rule?.rule.name
+      t.halt = 0
+      t.served = undefined
+    }
+    t.stopLine = undefined
     if (rule) {
       const { kind, name } = rule.rule
       const distance = rule.gap
       let stop = false
       if (kind === 'traffic_signals') {
         const colour = state(rule.rule, game.elapsed)
-        stop = colour === 2 || (colour === 1 && distance > t.speed * 0.8)
+        // Commit to clearing the crossing when the light turns amber
+        // inside our braking distance. Never stop beyond the line.
+        const canStop = distance > .35*t.speed + t.speed**2/9
+        stop = distance >= 0 && (colour === 2 || (colour === 1 && canStop))
       } else if (kind === 'stop') {
         stop = t.served !== name
-        if (stop && distance < 2.6 && t.speed < 0.5) {
-          t.halt = (t.halt || 0) + 0.1
-          if (t.halt > 0.9) {
-            t.served = name
-            t.halt = 0
-          }
-        }
+        // Count only consecutive stationary ticks at this particular sign.
+        if (stop && distance < 2.6 && Math.abs(t.speed) < .05) {
+          t.halt = (t.halt ?? 0) + 1
+          if (t.halt >= 10) t.served = name
+        } else t.halt = 0
       } else desired = Math.min(desired, 4.5 + Math.max(0, distance) * 0.45)
-      if (stop) desired = Math.min(desired, distance < 0.7 ? 0 : Math.sqrt(6.4 * (distance - 0.5)))
+      if (stop) {
+        if (distance >= 0) t.stopLine = wrap(rule.rule.s - t.direction * rule.rule.hold)
+        if (distance < 1 + t.speed ** 2 / 10) t.emergency = true
+        desired = Math.min(desired, Math.sqrt(4.8 * Math.max(0,distance-1.6)))
+      }
     }
 
     // Choose the next street before the end of this one, indicate and slow for the turn.
     const route = axis(t.s)
     if (!route.loop) {
       const left = t.direction > 0 ? route.end - t.s : t.s - route.start
-      if (left < 60 && t.next === undefined) {
+      if (left < Math.max(60, 16 + t.speed ** 2 / 5) && t.next === undefined) {
         t.next = exits(game, t)
-        t.turn = t.next && Math.abs(t.next.turn) > 0.45 ? Math.sign(t.next.turn) : 0
       }
-      if (t.next && Math.abs(t.next.turn) > 0.5 && left < 32) desired = Math.min(desired, 5 + left * 0.22)
+      if (t.next && Math.abs(t.next.turn) > .45) {
+        if (left < Math.max(14, t.speed*3)) t.turn = Math.sign(t.next.turn)
+        const corner = clamp(6.5 / Math.abs(t.next.turn), 4, 10)
+        desired = Math.min(desired, Math.sqrt(corner ** 2 + 5 * Math.max(0,left-t.speed*.55-3)))
+      }
       if (t.next === null && left < 26) desired = Math.min(desired, 3 + left * 0.3)
       // Merging: measure along the street about to be joined, and fall in behind
       // whoever is already there or will reach the entry first.
       if (t.next && left < 45) {
         const into = axis(t.next.s).id
-        for (let j = 0; j < traffic.length; j++) {
+        for (const j of nearby) {
+          if (j >= traffic.length) break
           const other = traffic[j]
           if (other === t) continue
           let theirs
@@ -333,22 +547,30 @@ function planTraffic(game) {
       const d = (n.s - t.s) * t.direction
       if (d > 4 && d < 36 && (!node || d < node.d)) node = { d, at: junctions.get(n.key)[0] }
     }
-    if (node && !(rule && rule.rule.kind === 'traffic_signals')) {
-      const eta = node.d / Math.max(t.speed, 2.5)
-      for (let j = 0; j < traffic.length; j++) {
+    // A control on the far side of the next junction must not cancel
+    // priority here. A STOP also implies yielding after the full stop.
+    const control = node && rule && rule.gap <= node.d + 1 && node.d - rule.gap < 26 ? rule : null
+    if (node && control?.rule.kind !== 'traffic_signals') {
+      const eta = node.d / Math.max(t.speed, 4)
+      for (const j of nearby) {
         if (j === index) continue
         const other = poses[j]
         const ox = node.at.x - other.x, oz = node.at.z - other.z
         const reach = Math.hypot(ox, oz)
-        if (reach > 32 || reach < 0.5 || Math.abs(other.y - node.at.y) > 2.5) continue
+        if (reach > Math.max(32,other.speed*3.4) || reach < 0.5 || Math.abs(other.y - node.at.y) > 2.5) continue
         if ((ox * other.hx + oz * other.hz) / reach < 0.55) continue
         if (Math.abs(other.hx * self.hx + other.hz * self.hz) > 0.8) continue
-        if (Math.abs(reach / Math.max(other.speed, 2.5) - eta) > 2.7) continue
-        const theirs = segmentAt(traffic[j].s).major
+        const arrival = reach / Math.max(other.speed, 2.5)
+        if (Math.abs(arrival - eta) > 2.7 && !(control && arrival < 3.2)) continue
+        const otherStreet = traffic[j] ?? drivers[j - traffic.length].location
+        if (!otherStreet) continue
+        const theirs = segmentAt(otherStreet.s).major
         const right = (other.x - self.x) * -self.hz + (other.z - self.z) * self.hx > 0
-        const giveWay = theirs !== q.major ? theirs : right
-        if (!giveWay || (t.patience > 2.5 && index < j)) continue
-        desired = Math.min(desired, Math.sqrt(7 * Math.max(0, node.d - 8)))
+        const giveWay = control || (theirs !== q.major ? theirs : right)
+        if (!giveWay || (t.patience > 2.5 && index < j && other.speed < .6)) continue
+        const room = control ? Math.min(node.d - 6,control.gap - 1.6) : node.d - 8
+        if (room < t.speed**2/9) t.emergency = true
+        desired = Math.min(desired, Math.sqrt(5 * Math.max(0, room)))
         if (t.speed < 0.4) blocked = true
       }
       if (blocked && t.speed < 0.4 && !t.patience) t.patience = waited + 0.1
@@ -357,7 +579,7 @@ function planTraffic(game) {
   }
 }
 
-function moveTraffic(game, dt) {
+export function moveTraffic(game, dt) {
   for (const t of game.traffic) {
     t.wait -= dt
     t.stun = Math.max(0, t.stun - dt)
@@ -365,23 +587,51 @@ function moveTraffic(game, dt) {
     const waiting = t.signal && t.signalTime < 1.25
     t.yield = Math.max(0, t.yield - dt)
     t.flash = Math.max(0, t.flash - dt)
-    t.blend = Math.max(0, t.blend - dt / 0.75)
+    advanceTurn(t, dt)
+    const previous = segmentAt(t.s)
     const remaining = place(t) - t.offset
     if (!waiting && Math.abs(remaining) < 0.08) t.signal = 0
-    const target = waiting || t.stun ? 0 : clamp(remaining * 2.1, -1.72, 1.72)
-    const correction = (target - t.sideSpeed) * (t.stun ? 1.7 : 5)
-    t.sideSpeed += clamp(correction, -7, 7) * dt
+    const lateral = Math.min(1.7, Math.abs(t.speed) * .3)
+    const target = waiting || t.stun ? 0 : clamp(remaining * 1.65, -lateral, lateral)
+    const correction = (target - t.sideSpeed) * (t.stun ? 1.7 : 4.5)
+    const limit = t.stun ? 7 : 2.25
+    t.sideSpeed += clamp(correction, -limit, limit) * dt
     t.spin *= Math.exp(-1.9 * dt)
-    const yaw = Math.atan2(t.sideSpeed * t.direction, Math.max(t.speed, 9))
-    const error = yaw - t.angle
-    const turn = Math.atan2(Math.sin(error), Math.cos(error))
-    t.angle += (t.spin + turn * (t.stun ? 0.35 : 3.2)) * dt
+    // Look through the next few metres of road. Carry this steering
+    // through the segment seam rather than snapping to its new tangent.
+    const peek = segmentAt(t.s + t.direction * clamp(t.speed * .24, .5, 6))
+    const aim = .55 * turnOf(peek.yaw,previous.yaw)
+    const yaw = aim + Math.atan2(t.sideSpeed * t.direction, Math.max(t.speed, 6))
+    const turn = turnOf(yaw,t.angle)
+    t.angle += (t.spin + clamp(turn * (t.stun ? .35 : 7), -1.7, 1.7)) * dt
+    // Limit jerk during normal driving. Emergency braking and direct
+    // impulses must remain immediate, even between planning ticks.
     const desired = t.stun ? 0 : t.desired
-    t.brake = desired < t.speed - 1
-    t.speed += clamp(desired - t.speed, -9 * dt, 2.6 * dt)
+    const demand = clamp((desired - t.speed) * 2.4, -5, 2.5)
+    const accel = t.accel ?? 0
+    t.accel = t.stun || t.emergency && desired < t.speed ?
+      clamp((desired - t.speed) * 4, -9, 2.6) :
+      accel + clamp(demand - accel, -6 * dt, 5 * dt)
+    t.brake = t.accel < -.55 || (desired < .1 && t.speed < .4)
+    t.speed += t.accel * dt
+    if ((!t.stun && t.speed < 0) || (desired < .05 && Math.abs(t.speed) < .035)) {
+      t.speed = 0
+      t.accel = 0
+    }
     t.offset += t.sideSpeed * dt
-    const next = t.s + t.direction * t.speed * dt
+    let next = t.s + t.direction * t.speed * dt
+    // Final guard for a newly spawned vehicle too near a red light or
+    // STOP to brake in time. A crash can still push it across the line.
+    if (!t.stun && t.stopLine !== undefined) {
+      const remaining = delta(t.stopLine,t.s) * t.direction
+      if (remaining >= -1e-6 && remaining < t.speed*dt) {
+        next = t.stopLine
+        t.speed = t.accel = 0
+        t.brake = true
+      }
+    }
     t.s = wrap(next)
+    steerAcrossSeam(t, previous)
     t.offset = bounds(t.s, t.offset, trafficHalfWidth + 0.1)
     if (!axis(t.s).loop && Math.abs(next - t.s) > 0.001) {
       if (!t.next) {
@@ -443,6 +693,7 @@ const reach = 1.03, half = 0.69
 function underWheels(car) {
   const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
   let front = 0, rear = 0, left = 0, right = 0, paved = 0, soft = 0
+  let lowTyre = Infinity
   for (let i = 0; i < 4; i++) {
     const u = i < 2 ? reach : -reach, v = i % 2 ? half : -half
     const x=car.x + sin * u + cos * v, z=car.z - cos * u + sin * v
@@ -451,6 +702,17 @@ function underWheels(car) {
     // interpolated ground under the river must not support airborne tyres.
     const water=g.land ? waterHeight(x,z) : undefined
     const y=water===undefined ? g.y : water-.45
+    // At an oblique drop the low wheel can touch the river well before
+    // the centre of the body. Project only wheels over the water, using
+    // the same pitch, roll and droop as the rendered suspension.
+    if (water!==undefined) {
+      const pitch = car.pitch ?? 0, roll = car.roll ?? 0
+      const height = car.y + u*Math.sin(pitch) +
+        Math.cos(pitch)*(v*Math.sin(roll) + car.wheels[i].travel*Math.cos(roll))
+      lowTyre = Math.min(lowTyre, height)
+    }
+    car.wheels[i].groundY = y
+    car.wheels[i].soft = g.land ? 1 : 0
     if (i < 2) front += y / 2
     else rear += y / 2
     if (i % 2) right += y / 2
@@ -461,31 +723,9 @@ function underWheels(car) {
   if(soft===1){
     const level=waterHeight(car.x,car.z)
     if(level!==undefined && groundAt(car.x,car.z,car.y).land)
-      return {y:level-.45,slope:0,bank:0,paved,soft,level}
+      return {y:level-.45,slope:0,bank:0,paved,soft,level,lowTyre}
   }
   return { y: (front + rear) / 2, slope: (front - rear) / (2 * reach), bank: (right - left) / (2 * half), paved, soft }
-}
-
-// The body rides on its springs: it follows the ground, takes a kerb in its
-// stride, and leaves the road over a crest or the edge of a wall.
-function settle(car, ground, dt) {
-  if (car.vy === undefined) {
-    car.vy = 0
-    car.y ??= ground
-  }
-  const rate = clamp((ground - (car.groundY ?? ground)) / dt, -6, 6)
-  car.groundY = ground
-  const spring = Math.max(0, 9.81 + 420 * (ground - car.y))
-  let lift = -9.81
-  if (spring > 0) lift += spring - 34 * (car.vy - rate)
-  car.vy += lift * dt
-  car.y += car.vy * dt
-  if (car.y < ground - 0.085) {
-    car.y = ground - 0.085
-    car.vy = Math.max(car.vy, rate)
-  }
-  car.air = spring === 0
-  car.contact = smooth(car.contact ?? 1, clamp(spring / 9.81, 0, 1.4), 40, dt)
 }
 
 const limits = [-5750, 7190, -5750, 7670]
@@ -516,6 +756,7 @@ function obstacles(game, px, pz) {
   // right at the kerb, and nothing at all between rails or in a tunnel.
   const here = groundAt(car.x, car.z, car.y)
   const lane = here.q && !here.walk ? here.q : null
+  hitWreckage(game, vx, vz, strike)
   if (!lane?.tunnel) {
     const hit = hitFurniture(game, vx, vz, strike)
     if (hit.worst > worst) {
@@ -561,24 +802,46 @@ function obstacles(game, px, pz) {
   return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, grade: 0, side, forward: car.speed, wall: true, severity: worst * 1.1, time: game.elapsed }
 }
 
+export function askToPass(traffic, car, level = car.y) {
+  let best = 85
+  let chosen = null
+  for (const t of traffic) {
+    const p = road(t.s, t.offset)
+    const dx = p.x - car.x, dz = p.z - car.z
+    const along = dx * Math.sin(car.yaw) - dz * Math.cos(car.yaw)
+    const side = Math.abs(dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw))
+    const same = Math.cos(p.yaw + (t.direction < 0 ? Math.PI : 0) - car.yaw) > 0.6
+    if (same && along > 3 && along < best && side < 2.6 + along * 0.03 && Math.abs(p.y - level) < 3) {
+      best = along
+      chosen = t
+    }
+  }
+  if (chosen) chosen.yield = 7
+}
+
 function simulate(game, input, dt) {
   game.elapsed += dt
-  game.refresh -= dt
-  if (game.streaming && game.refresh <= 0) {
-    game.traffic = game.traffic.filter(t => {
-      const p = road(t.s)
-      return !t.leaving && Math.hypot(p.x - game.car.x, p.z - game.car.z) < 650
-    })
-    populate(game, false)
-    game.refresh = 0.4
-    game.planning = 0
+  if (game.sharedTraffic) {
+    predictTraffic(game, dt)
+  } else {
+    game.refresh -= dt
+    if (game.streaming && game.refresh <= 0) {
+      game.traffic = game.traffic.filter(t => {
+        const p = road(t.s)
+        return !t.leaving && Math.hypot(p.x - game.car.x, p.z - game.car.z) < 650
+      })
+      populate(game, false)
+      game.refresh = 0.4
+      game.planning = 0
+    }
+    game.planning -= dt
+    if (game.planning <= 0) {
+      planTraffic(game)
+      game.planning += 0.1
+    }
+    moveTraffic(game, dt)
+    collideTransitFleet(game)
   }
-  game.planning -= dt
-  if (game.planning <= 0) {
-    planTraffic(game)
-    game.planning += 0.1
-  }
-  moveTraffic(game, dt)
   if(game.splash){
     if(sink(game,dt))recover(game)
     return
@@ -588,28 +851,15 @@ function simulate(game, input, dt) {
   const asking = input.flash || input.horn
   if (asking && !game.asking) {
     if (input.flash) game.flashTime = game.elapsed
-    let best = 85
-    let chosen = null
-    for (const t of game.traffic) {
-      const p = road(t.s, t.offset)
-      const dx = p.x - car.x, dz = p.z - car.z
-      const along = dx * Math.sin(car.yaw) - dz * Math.cos(car.yaw)
-      const side = Math.abs(dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw))
-      const same = Math.cos(p.yaw + (t.direction < 0 ? Math.PI : 0) - car.yaw) > 0.6
-      if (same && along > 3 && along < best && side < 2.6 + along * 0.03 && Math.abs(p.y - road(game.location.s).y) < 3) {
-        best = along
-        chosen = t
-      }
-    }
-    if (chosen) chosen.yield = 7
+    if (game.sharedTraffic) requestYield(game)
+    else askToPass(game.traffic, car, road(game.location.s).y)
   }
   game.asking = Boolean(asking)
   game.horn = Boolean(input.horn)
   // Slope under the car, eased over the joints of the profile; its change is
   // the vertical acceleration felt by the suspension over crests and dips.
   const under = underWheels(car)
-  settle(car, under.y, dt)
-  if(under.level!==undefined && car.y<=under.level+.07) {
+  if(under.level!==undefined && Math.min(car.y,under.lowTyre)<=under.level+.07) {
     if(game.score.pending)endCombo(game.score,true)
     plunge(game,under.level)
     return

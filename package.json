@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "start": "node scripts/server.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build && node scripts/bake-streets.mjs --publish",
     "build:offline": "vite build --mode offline",

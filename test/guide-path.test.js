@@ -5,8 +5,10 @@ import { guidePath } from '../src/guide-path.js'
 import { guidance } from '../src/guide.js'
 import { course, tracks } from '../src/tracks.js'
 import { roadAt } from '../src/surface.js'
-import { destinations } from '../src/road.js'
-import { guide } from '../src/gps.js'
+import { destinations, road, segmentAt } from '../src/road.js'
+import { guide, itinerary } from '../src/gps.js'
+import { streetSurface } from '../src/pavement.js'
+import { vergeHeight } from '../src/verge.js'
 
 function continuous(rows) {
   for(let i=1;i<rows.length;i++){
@@ -43,6 +45,37 @@ test('Fourvière uses the asphalt height, with identical sections across streami
     assert.ok(ground&&!ground.walk)
     assert.ok(y-ground.y>.015 && y-ground.y<.09)
   }
+})
+
+function fromM7(label) {
+  const car=road(500)
+  return itinerary({car,location:{s:500,yaw:car.yaw}},destinations.find(d=>d.label===label))
+}
+
+test('Both edges of the GPS ribbon stay inside the Rue des Farges hairpin',()=>{
+  const route=fromM7('Fourvière')
+  const rows=guidePath(route.points,3245,3252)
+  continuous(rows)
+  assert.ok(rows.length>10)
+  for(const row of rows)for(const edge of [row.left,row.right]){
+    const [x,y,z]=edge
+    const lane=roadAt(x,z,y,1,1)
+    assert.ok(lane&&!lane.walk && y>lane.y && y<lane.y+.1)
+    assert.ok(Math.hypot(x-row.middle[0],z-row.middle[2])>.25)
+  }
+})
+
+test('Eastern ring GPS clears the actual ramp facet at the merge',()=>{
+  const route=fromM7('Périphérique Est')
+  const rows=guidePath(route.points,7569,7572)
+  continuous(rows)
+  const [x,y,z]=rows.find(row=>row.at===7570.5).left
+  const triangles=[],asphalt={}
+  streetSurface(segmentAt(834000477),{prop(){},face(a,b,c,d,ink,material){
+    if(material===asphalt)triangles.push(a,b,c)
+  }},asphalt)
+  const level=vergeHeight(triangles,x,z)
+  assert.ok(y>level+.01 && y<level+.09)
 })
 
 test('Moving by a fraction of a segment advances the fade without touching the map cursor or mesh',()=>{

@@ -641,5 +641,6 @@ export function departureFrom(search) {
     if (Number.isFinite(s) && route && s>=route.start && s<=route.end)
       return {s,reverse:query.get('reverse')==='1',label:zone(s)}
   }
-  return destinations[0]
+  // Original M7 start on the Rhône, facing Perrache. Leave numbered pins intact.
+  return {s:500,reverse:false,label:zone(500)}
 }

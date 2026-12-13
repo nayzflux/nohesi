@@ -79,7 +79,7 @@ test('Invalid names, tracks, NaNs, out-of-bounds poses and nonnumeric gates are 
   const create = { action:'create', name:'Sam' }
   for (const name of ['', ' ', '<b>', 'a'.repeat(21), {}, 42]) assert.throws(() => race({ ...create,name }))
   assert.throws(() => race({ ...create, track:'../../url' }))
-  for (const bad of [{x:Infinity},{speed:'0'},{gate:'10'},{gate:-1},{finished:1},{yaw:NaN},{z:50000}]) {
+  for (const bad of [{x:Infinity},{speed:'0'},{roll:NaN},{brake:3},{vy:999},{gate:'10'},{gate:-1},{finished:1},{yaw:NaN},{z:50000}]) {
     assert.throws(() => race({ ...create, pose:{...pose,...bad} }))
   }
 })
@@ -101,6 +101,6 @@ test('HTTP accepts local same-origin JSON only and does not cache or echo privat
   assert.equal((await post(body,{origin:'https://example.org'})).status,403)
   assert.equal((await post(body,{'content-type':'text/plain'})).status,415)
   assert.equal((await post('bad json')).status,400)
-  assert.equal((await post('a'.repeat(2050))).status,413)
+  assert.equal((await post('a'.repeat(8193))).status,413)
   assert.equal((await fetch(origin+'/api/race')).status,405)
 })

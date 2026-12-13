@@ -14,6 +14,7 @@ export function flashback() {
     history.push({
       ...game,
       car: { ...car, wheels: car.wheels.map(w => ({ ...w })) },
+      honks: [...game.honks],
       traffic: traffic.map(t => ({ ...t })),
       location: { ...location },
       score: { ...score }

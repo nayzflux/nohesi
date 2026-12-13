@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { batch } from './map-mesh.js'
 import { texture } from './graphics.js'
+import { navigone } from './navigone.js'
 import { busLength, tramLength, transitNear, updateTransit } from './transit.js'
 
 export { liveVehicles } from './transit.js'
@@ -145,6 +146,7 @@ function collector({ prop }) {
 }
 
 function vehicle(kind) {
+  if (kind === 'boat') return navigone()
   const kit = batch(), { prop } = kit
   const bus = kind === 'bus', middle = kind === 'middle'
   const start = bus ? -5.33 : middle ? -4.25 : -3.49
@@ -219,6 +221,13 @@ export function trams(scene) {
       const obj = entry.models[i]
       obj.visible = true
       obj.position.set(p.x, p.y, p.z)
+      if (p.kind === 'boat') {
+        obj.rotation.set(p.pitch ?? 0, -p.yaw, 0, 'YXZ')
+        const wake = obj.getObjectByName('wake')
+        wake.visible = p.speed > .35
+        if (wake.visible) wake.scale.z = Math.min(1, p.speed / 4) * (.98 + .02 * Math.sin(time * 4))
+        continue
+      }
       const back = p.kind === 'tail'
       obj.rotation.set(back ? -p.pitch : p.pitch, -p.yaw + (back ? Math.PI : 0), 0, 'YXZ')
       const sign = obj.getObjectByName('display')

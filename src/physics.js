@@ -1,3 +1,7 @@
+import {
+  beginSuspension, finishSuspension, mass, gravity, wheelbase, track, radius, frontArm, rearArm
+} from './chassis.js'
+
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 export const smooth = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt)
 export const step = 1 / 240
@@ -10,11 +14,6 @@ export const playerHalfLength = 2.32 * vehicleScale
 export const trafficHalfWidth = 0.9 * vehicleScale
 export const trafficHalfLength = 2.15 * vehicleScale
 
-const mass = 1450
-const gravity = 9.81
-const wheelbase = 2.46
-const track = 1.64
-const radius = 0.34
 const inertia = 1.75
 const gearLimits = [75, 120, 166, 207, 246, 282, 300]
 const engineForce = [15100, 12600, 8450, 6760, 5840, 5280, 4720]
@@ -23,7 +22,8 @@ function wheel(front, side) {
   return {
     front,
     x: side * track / 2,
-    z: front ? 1.49 : -0.97,
+    z: front ? frontArm : rearArm,
+    preload: mass * gravity * (front ? -rearArm : frontArm) / (2 * wheelbase),
     omega: 0,
     slip: 0,
     scrub: 0,
@@ -37,6 +37,7 @@ function wheel(front, side) {
 export function createCar() {
   return {
     x: 0, z: 0, yaw: 0,
+    vy: 0, pitchRate: 0, rollRate: 0,
     speed: 0, lateral: 0, yawRate: 0,
     ax: 0, ay: 0, steer: 0, steerVelocity: 0, rpm: 950,
     gear: 1, shiftTime: 0, reverseTime: 0,
@@ -82,7 +83,7 @@ function steer(car, input, enabled, dt, assist) {
     car.catching = clamp((Math.abs(slide) - 0.07) / 0.13, 0, 1)
     // Aim along the path of the front axle: the yaw rate is part of it, so the
     // correction unwinds as the tail comes back instead of flicking the other way.
-    const path = Math.atan2(car.lateral + car.yawRate * 1.49, car.speed)
+    const path = Math.atan2(car.lateral + car.yawRate * frontArm, car.speed)
     const stop = Math.max(0.5, Math.abs(target))
     target = clamp(target * (1 - 0.6 * car.catching) + car.catching * path, -stop, stop)
   }
@@ -133,37 +134,35 @@ export function drive(car, input, aids, dt = step, grip = 1) {
   }
 
   // In the air the tyres push on nothing; on earth they grip less and drag.
-  const contact = car.contact ?? 1
+  const frame = beginSuspension(car, dt, vehicleScale)
+  const contact = car.air ? 0 : Math.min(1, car.contact ?? 1)
   const soft = car.soft || 0
-  let longitudinal = -mass * gravity * (car.grade || 0) * Math.min(1, contact) - 0.59 * car.speed * velocity -
-    (192 + 640 * soft) * Math.tanh(car.speed)
+  const drag = -0.59 * car.speed * velocity -
+    (mass * gravity * (car.grade || 0) + (192 + 640 * soft) * Math.tanh(car.speed)) * contact
+  let longitudinal = drag
   let lateral = 0
   let torque = 0
   car.tcActive = false
   car.absActive = false
-  const downforce = 1.32 * velocity ** 2
   const steerTangent = Math.tan(car.steer)
   for (const w of car.wheels) {
-    const share = w.front ? 0.395 : 0.605
-    const staticLoad = mass * gravity * share / 2
-    const pitchLoad = (w.front ? -1 : 1) * mass * car.ax * 0.43 / (2 * wheelbase)
-    const rollLoad = -Math.sign(w.x) * mass * car.ay * 0.43 * share / track
-    const springRate = w.front ? 78000 : 94000
-    // Road input: crests and dips load or unload the springs, coarse asphalt
-    // and kerbs shake each corner on its own.
-    const phase = car.x * 0.83 + car.z * 1.21 + w.x * 2.3 + w.z * 1.7
-    const texture = (Math.sin(phase * 1.9) + Math.sin(phase * 0.67 + 1.3)) * (0.0016 + 0.011 * (car.rumble || 0))
-    const roadForce = mass * share / 2 * (car.heave || 0) + springRate * texture * Math.min(1, velocity / 18)
-    const suspensionForce = pitchLoad + rollLoad + downforce * share / 2 + roadForce
-    const spring = w.travel * springRate + w.verticalSpeed * 8200
-    w.verticalSpeed += (suspensionForce - spring) / (mass * share / 2) * dt
-    w.travel = clamp(w.travel + w.verticalSpeed * dt, -0.08, 0.11)
-    w.load = Math.max(30, staticLoad + spring)
-    const limit = grip * (1 - 0.3 * soft) * contact * 1.28 * w.load * (w.load / staticLoad) ** -0.1
-
     // Inside and outside front tyres follow different radii (Ackermann).
     const angle = w.front ? Math.atan2(steerTangent, 1 - w.x * steerTangent / wheelbase) : 0
     w.steer = angle
+    let driveTorque = w.front ? 0 : power * radius / 2
+    const rimSpeed = Math.abs(w.omega * radius)
+    if (rimSpeed * 3.6 > gearLimits[car.gear - 1] * 1.1) driveTorque = 0
+    let brakeTorque = brake * (w.front ? 3150 : 2110)
+    if (!w.load) {
+      // An airborne wheel can free-spin or lock, but contributes no force,
+      // yaw torque, ABS pulsation or skid effects to the chassis.
+      const free = w.omega + driveTorque * dt / inertia
+      w.omega = Math.sign(free) * Math.max(0, Math.abs(free) - brakeTorque * dt / inertia)
+      w.angle += w.omega * dt
+      w.scrub = w.slip = 0
+      continue
+    }
+    const limit = grip * (1 - 0.3 * (w.soft ?? soft)) * 1.28 * w.load * (w.load / w.preload) ** -0.1
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
     const forward = car.speed - car.yawRate * w.x
@@ -173,10 +172,6 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     const reference = Math.max(3, Math.abs(along))
     const slipAngle = Math.atan2(across, reference)
     const slip = (w.omega * radius - along) / reference
-    let driveTorque = w.front ? 0 : power * radius / 2
-    const rimSpeed = Math.abs(w.omega * radius)
-    if (rimSpeed * 3.6 > gearLimits[car.gear - 1] * 1.1) driveTorque = 0
-    let brakeTorque = brake * (w.front ? 3150 : 2110)
     if (aids.tc && !w.front && (power > 0 || reversing)) {
       const target = 0.092 - Math.max(0, slip * Math.sign(power) - 0.09)
       const allowed = limit * radius * clamp(target * 11.6, 0, 1.04)
@@ -228,11 +223,12 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     torque += w.z * forceX - w.x * forceZ
   }
 
+  finishSuspension(car, frame, longitudinal - drag, lateral, dt, vehicleScale)
   car.ax = smooth(car.ax, longitudinal / mass, 16, dt)
   car.ay = smooth(car.ay, lateral / mass, 16, dt)
   car.speed += (longitudinal / mass + car.lateral * car.yawRate) * dt
   car.lateral += (lateral / mass - car.speed * car.yawRate) * dt
-  if (stability) {
+  if (stability && contact) {
     const wanted = clamp(car.speed * Math.tan(car.steer) / wheelbase, -11 / velocity, 11 / velocity)
     torque -= 2050 * 3.4 * stability * (car.yawRate - wanted)
   }
@@ -243,7 +239,7 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     torque -= 7000 * car.yawRate * brake * straight * Math.min(1, contact, (velocity-40)/15)
   }
   car.yawRate += torque / 2050 * dt
-  if (velocity < 0.12 && !power && Math.abs(car.lateral) < 0.1) {
+  if (contact && velocity < 0.12 && !power && Math.abs(car.lateral) < 0.1) {
     car.speed = 0
     for (const w of car.wheels) w.omega = 0
   }

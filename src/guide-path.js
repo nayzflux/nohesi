@@ -1,5 +1,7 @@
 import { segmentAt } from './road.js'
-import { sample, surfaceY, roadAt } from './surface.js'
+import { sample, surfaceY, roadAt, kerb } from './surface.js'
+import { streetSurface } from './pavement.js'
+import { vergeHeight } from './verge.js'
 
 // Keep the stations fixed in *route* space. Moving the GPS cursor, or
 // rebuilding a different window of the same route, never moves a vertex.
@@ -36,7 +38,22 @@ function centre(points,p,end,grid,k) {
   return {x:x/weight,z:z/weight,y:p.y,at:p.at,q:Number.isFinite(p.s)?segmentAt(p.s):null}
 }
 
-function lift(p,x,z) {
+// Where a ramp meets a higher profile, the asphalt triangles interpolate
+// the blend between their corners. Sample those same facets in the rare
+// sections where the analytic height is far from the surveyed profile.
+const facets=new WeakMap()
+function asphaltHeight(q,x,z) {
+  if(!facets.has(q)){
+    const triangles=[],asphalt={}
+    streetSurface(q,{prop(){},face(a,b,c,d,ink,material){
+      if(material===asphalt)triangles.push(a,b,c)
+    }},asphalt)
+    facets.set(q,triangles)
+  }
+  return vergeHeight(facets.get(q),x,z)
+}
+
+function lift(p,x,z,edge=false) {
   if(!p.q)return p.y
   // Look at the route's deck first. A sample just beyond its mitre may
   // belong to the next section or to an intersecting carriageway.
@@ -45,7 +62,15 @@ function lift(p,x,z) {
   // A slip lane can be over a metre above the profile before its
   // surface blends into the main road. Prefer its own axis at the join.
   const hit=inside?null:roadAt(x,z,p.y,1.5,1.5)
+  if(edge&&hit?.walk)return undefined
   const y=hit?.y??surfaceY(p.q,x,z)
+  const owner=hit?.q??p.q
+  if(Math.abs(sample(owner,x,z).y-y)>.85){
+    const paved=asphaltHeight(owner,x,z)
+    // Larger discrepancies can be the emerging upper branch of the
+    // junction. Do not follow it up and back down across adjacent rows.
+    if(paved!==undefined&&Math.abs(paved-y)<kerb&&Math.abs(paved-p.y)<.85)return paved
+  }
   // The blend can switch branches at an isolated point between slip roads
   // (notably the eastern ring). Keep the route's deck through such spikes.
   const tolerance=inside||hit?.q.id===p.q.id ? .85 : .5
@@ -84,11 +109,25 @@ export function guidePath(points,from=0,to=Infinity) {
     const bend=Math.abs(ux*vz-uz*vx)/(1+ux*vx+uz*vz+1e-10)
     const half=bend>0?Math.min(.67,.45*Math.min(u,v)/bend):.67
     const nx=-(uz+vz)*half/length,nz=(ux+vx)*half/length
-    const column=k=>{
-      const x=p.x+nx*k,z=p.z+nz*k
-      return [x,lift(p,x,z)+.047,z]
+    const middle=[p.x,lift(p,p.x,p.z)+.047,p.z]
+    const edge=sign=>{
+      // On the inside of a tight turn smoothing may bring just one rail
+      // across the kerb. Clip that rail back without moving the centreline.
+      let low=0,high=1,point=middle
+      for(let j=0;j<7;j++){
+        const k=j?(low+high)*.5:1
+        const x=p.x+nx*k*sign,z=p.z+nz*k*sign
+        const y=lift(p,x,z,true)
+        if(y===undefined)high=k
+        else{
+          point=[x,y+.047,z]
+          if(!j)break
+          low=k
+        }
+      }
+      return point
     }
-    rows.push({at:p.at,left:column(-1),middle:column(0),right:column(1)})
+    rows.push({at:p.at,left:edge(-1),middle,right:edge(1)})
   }
   return rows
 }

@@ -30,6 +30,7 @@ try {
   const ready = () => page.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 })
   await ready()
   await page.locator('#welcome [data-choice=ride]').click()
+  await page.waitForFunction(() => document.getElementById('zone').textContent === 'M7')
   await page.keyboard.press('v')
   await page.waitForSelector('body.inside #world')
   assert.equal(await page.locator('#cockpit').count(), 0)

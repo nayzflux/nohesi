@@ -2,6 +2,7 @@ import { movement, vehiclePose } from './transit-path.js'
 import { unpack } from './lyon.js'
 import { stationTracks } from './stations.js'
 import rails from './map/tram.js'
+import { waterHeight } from './splash.js'
 import { terrain, ground } from './terrain.js'
 import { trackHeight } from './paths.js'
 import { laneCount, laneOffset, nearest, road } from './road.js'
@@ -27,11 +28,12 @@ export function updateTransit(vehicles, stamp = performance.now()) {
     // interpolation instead of jumping to its destination or restarting it.
     if(prev?.recorded && v.recorded<=prev.recorded && prev.line===v.line)return prev
     const distance = prev ? Math.hypot(prev.x - v.x, prev.z - v.z) : Infinity
-    const from = distance < 800 && prev.line===v.line && prev.tram===v.tram ? prev : v
+    const from = distance < (v.tram?1250:800) && prev.line===v.line && prev.tram===v.tram ? prev : v
     // Do not turn a stationary bus around on GPS jitter or a stale bearing.
     const stopped=distance<2 && from===prev && prev.dir===v.dir
     const bearing=stopped ? prev.bearing : v.bearing
-    const duration=clamp(v.recorded-from.recorded||15000,Math.max(15000,from===prev?distance*40:0),36000)
+    // Tram reports can repeat for nearly a minute between fresh GPS fixes.
+    const duration=clamp(v.recorded-from.recorded||15000,Math.max(15000,from===prev?distance*40:0),v.tram?60000:36000)
     const active=from.motion&&!from.parked&&stamp<from.stamp+from.duration
     const previous=active ? from.motion.point(from.motion.length*((stamp-from.stamp)/from.duration-1)) : from.motion?.end
     const start=active&&!stopped ? previous : from
@@ -133,17 +135,58 @@ function fitRail(p,official){
   return {x:p.x+c*shift,z:p.z+s*shift,y:rail.y??trackHeight(rail.x,rail.z)}
 }
 
+// The SIRI provider assigns Bus references to the four Navigône boats.
+// No compass bearing is supplied. For the first observation estimate the
+// local channel tangent from open-water chords. Outbound heads upstream.
+function riverBearing(v){
+  let best=-1, heading=0
+  for(let i=-11;i<=11;i++){
+    const angle=i*Math.PI/24
+    let score=0
+    for(const sign of [-1,1]){
+      for(let d=12;d<=144;d+=12){
+        if(waterHeight(v.x+sign*d*Math.sin(angle),v.z-sign*d*Math.cos(angle))==null)break
+        score+=1/d
+      }
+    }
+    score-=.001*Math.abs(i)
+    if(score>best){best=score;heading=i*7.5}
+  }
+  return heading+(v.dir===-1?180:0)
+}
+
 function live(result,v,t){
+  if(v.line==='7601'){
+    if(!v.motion){
+      if(!v.parked && v.fromX===v.x && v.fromZ===v.z)v.bearing=riverBearing(v)
+      v.motion=v.parked??movement(v,p=>({...p,y:0}))
+    }
+    const p=vehiclePose(v.motion,v.parked?1:t)
+    const y=waterHeight(p.x,p.z)
+    if(y!=null)result.push({...p,y,pitch:0,kind:'boat',line:'Navigône',halfWidth:3,halfLength:12})
+    return
+  }
   const motion=v.motion??=v.parked??movement(v,v.tram?fitRail:fitStreet)
   const pose=vehiclePose(motion,v.parked?1:t)
   if(v.tram)tram(result,pose.speed,v.line,d=>motion.point(pose.s+d))
-  else result.push({...pose,kind:'bus',line:v.line,halfWidth:1.24,halfLength:busLength/2})
+  else {
+    // A bad fix or an unmatched chord across a bend in the river must
+    // never put a coach onto the surface of the water or create a ghost hit.
+    if(waterHeight(pose.x,pose.z)!=null){
+      const deck=nearest(pose.x,pose.z,-1,18,-1,undefined,
+        q=>(q.bridge||q.tunnel)&&Math.abs(Math.cos(q.yaw-pose.yaw))>.78,1.5,pose.yaw)
+      if(!deck)return
+      pose.y=deck.y
+    }
+    result.push({...pose,kind:'bus',line:v.line,halfWidth:1.24,halfLength:busLength/2})
+  }
 }
 
-export function transitNear(center, time, radius, now = performance.now()) {
+export function transitNear(center, time, radius, now = performance.now(), includeBoats = true) {
   const result = []
   if (liveVehicles.length) {
     for (const v of liveVehicles) {
+      if(!includeBoats && v.line==='7601')continue
       const t = clamp((now - v.stamp) / v.duration, 0, 1)
       const dx = v.x - v.fromX, dz = v.z - v.fromZ
       const x = v.fromX + dx * t, z = v.fromZ + dz * t
@@ -153,7 +196,7 @@ export function transitNear(center, time, radius, now = performance.now()) {
       const start=result.length
       live(result,v,t)
       const actual=result[start]
-      if(Math.hypot(center.x-actual.x,center.z-actual.z)>radius+(v.tram?42:24))result.length=start
+      if(actual && Math.hypot(center.x-actual.x,center.z-actual.z)>radius+(v.tram?42:24))result.length=start
     }
     return result
   }
