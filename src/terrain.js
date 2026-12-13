@@ -332,6 +332,15 @@ export function surface(tile,batch) {
     paintArea(tile,rings,(j,a,b)=>land.fill(tint,j*count+a,j*count+b))
   }
   const {h,openings}=relief(tile)
+  // Unmapped ground that slopes is a bank, a garden or a hillside: grass.
+  // Level ground between streets stays paved or gravelled.
+  for(let j=0;j<count;j++)for(let i=0;i<count;i++){
+    if(land[j*count+i])continue
+    const k=j*(count+1)+i
+    const low=Math.min(h[k],h[k+1],h[k+count+1],h[k+count+2])
+    const high=Math.max(h[k],h[k+1],h[k+count+1],h[k+count+2])
+    if(high-low>.42)land[j*count+i]=high-low>1.1?0x86975a:0x98a26c
+  }
   const hidden=waterways.length ? new Set() : undefined
   if (hidden) bank(tile,batch,land,hidden,waterways)
   batch.relief(x0,z0,stride,count,h,land,0xb9ae95,openings,hidden)
