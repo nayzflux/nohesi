@@ -101,5 +101,6 @@ export function trafficFrame(room, player, now, hits) {
     if (d < 480) nearby.push({d,t})
   }
   const age = Math.max(0, now - fleet.at) / 1000
-  return nearby.sort((a,b) => a.d-b.d).slice(0,45).map(({t}) => trafficRow(t, age))
+  const limit = Math.round(45 * Math.max(1, room.density ** 1.65))
+  return nearby.sort((a,b) => a.d-b.d).slice(0,limit).map(({t}) => trafficRow(t, age))
 }

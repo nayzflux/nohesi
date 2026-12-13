@@ -63,7 +63,26 @@ export function createView(canvas, settle = false) {
     model.scale.setScalar(vehicleScale)
     return model
   })
-  const traffic = new Map()
+  // Reuse a model of the right type even when streaming changes the order
+  // of the fleet. Removing one car used to rebuild every following mesh.
+  const traffic = prototypes.map(() => ({ models: [], used: 0 }))
+
+  function civilianModel(type) {
+    const fleet = traffic[type]
+    if (fleet.used === fleet.models.length) {
+      const model = prototypes[type].clone()
+      fleet.models.push({
+        model,
+        beams: model.getObjectByName('beams'),
+        brake: model.getObjectByName('stop'),
+        left: model.getObjectByName('left'),
+        right: model.getObjectByName('right')
+      })
+      scene.add(model)
+    }
+    return fleet.models[fleet.used++]
+  }
+
   const eye = new T.Object3D()
   const updateGuide = guidance(scene)
   const raceView = createRaceView(scene)
@@ -139,26 +158,16 @@ export function createView(canvas, settle = false) {
     patch.rotation.set(pitch, -car.yaw, Math.atan(car.bank ?? 0), 'YXZ')
     patch.rotateX(-Math.PI / 2)
     fx.update(game, rewinding || !!splash)
-    for (const object of traffic.values()) object.model.visible = false
-    for (let i = 0; i < game.traffic.length; i++) {
-      const t = game.traffic[i]
+    for (const fleet of traffic) {
+      fleet.used = 0
+      for (const object of fleet.models) object.model.visible = false
+    }
+    for (const t of game.traffic) {
       const p = trafficPose(t)
       if (Math.hypot(p.x - car.x, p.z - car.z) > 370) continue
       // Civilians stand on the same surface as everything else at a junction.
-      if (!(t.blend > 0)) p.y = surfaceY(segmentAt(t.s), p.x, p.z)
-      const type = t.type
-      if (!traffic.has(i) || traffic.get(i).type !== type) {
-        if (traffic.has(i)) scene.remove(traffic.get(i).model)
-        const model = prototypes[type].clone()
-        traffic.set(i, {
-          model, type, beams: model.getObjectByName('beams'),
-          brake: model.getObjectByName('stop'),
-          left: model.getObjectByName('left'),
-          right: model.getObjectByName('right')
-        })
-        scene.add(model)
-      }
-      const { model, brake, left, right, beams } = traffic.get(i)
+      if (!t.join && !t.blend) p.y = surfaceY(segmentAt(t.s), p.x, p.z)
+      const { model, brake, left, right, beams } = civilianModel(t.type)
       model.visible = true
       const turn = p.yaw + t.angle + (t.direction < 0 ? Math.PI : 0)
       model.position.set(p.x, p.y + 0.018, p.z)
@@ -263,7 +272,9 @@ export function createView(canvas, settle = false) {
     lamps.position.copy(player.root.position)
     lamps.quaternion.copy(player.root.quaternion)
     if (lightsOn) {
-      for (const { beams } of traffic.values()) beams.visible = true
+      for (const fleet of traffic) {
+        for (const { beams } of fleet.models) beams.visible = true
+      }
     }
     const burst = game.elapsed - (game.flashTime ?? -9) < 0.28
     beam.intensity = (lightsOn ? 125 + 50 * night : 0) + (burst ? 240 : 0)

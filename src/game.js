@@ -1,4 +1,4 @@
-import { advanceTurn, predictTraffic, requestYield, steerAcrossSeam } from './synced-traffic.js'
+import { advanceTurn, predictTraffic, requestYield } from './synced-traffic.js'
 import { collide, collideTransitFleet } from './collisions.js'
 import { tripChassis } from './chassis.js'
 import { hitWreckage, obstacleGap } from './wreckage.js'
@@ -8,7 +8,7 @@ import { hitEnclosures } from './enclosures.js'
 import { createCar, drive, step, clamp, smooth, trafficHalfWidth, trafficHalfLength, playerHalfWidth } from './physics.js'
 import { groundAt, blockAt } from './ground.js'
 import { waterHeight, plunge, sink } from './splash.js'
-import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, trafficPose } from './road.js'
+import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, nearest, highway, crossing, junctions, network, width, bounds, trafficPose, trafficTravel, junctionPath } from './road.js'
 import { transitNear } from './transit.js'
 import { scan, ahead, state, forbiddenEntry } from './signals.js'
 
@@ -39,13 +39,21 @@ export function endCombo(score, hit) {
 }
 
 function vehicle(s, lane, direction, randomValue) {
-  return {
-    s, lane, direction, offset: laneOffset(s,lane,direction), speed: highway(s) ? 24 : 11,
-    type: Math.floor(randomValue * 8), factor: 1.12 - 0.12 * lane + randomValue * 0.16,
+  // Use the fractional part so two cars of the same model drive differently.
+  const pace = (randomValue * 8) % 1
+  const t = {
+    s, lane, direction,
+    type: Math.floor(randomValue * 8),
+    factor: 0.88 + 0.26 * pace,
+    phase: randomValue * Math.PI * 2,
+    headway: 1.55 - 0.45 * pace,
     angle: 0, spin: 0, sideSpeed: 0, stun: 0, signal: 0, signalTime: 0,
     wait: 4 + randomValue * 16, brake: false, lastGap: 0, cross: null,
     turn: 0, yield: 0, flash: 0, blend: 0, patience: 0
   }
+  t.offset = place(t)
+  t.speed = (highway(s) ? 24 : 10) * t.factor
+  return t
 }
 
 // Where a civilian keeps its wheels: its lane, the right-hand side of a narrow
@@ -104,41 +112,104 @@ function exits(game, t) {
 function honk(game, t, long) {
   if (game.elapsed - (t.honked ?? -9) < 3.2) return
   t.honked = game.elapsed
-  const p = road(t.s, t.offset)
+  const p = trafficPose(t)
   game.honks = [...(game.honks || []).slice(-5), { time: game.elapsed, x: p.x, z: p.z, long, pitch: 0.88 + (t.type % 4) * 0.09 }]
 }
 
-// Keep the full city's traffic cost independent of the number of streets.
+function fleetLimit(density) {
+  return Math.round(72 * density ** 1.65)
+}
+
+// Never introduce a fast car just behind a queue, or a stationary car
+// immediately in front of someone approaching at motorway speed.
+function fitInLane(traffic, t, spacing) {
+  let minimumSpeedSquared = 0
+  for (const other of traffic) {
+    if (other.direction !== t.direction || other.lane !== t.lane) continue
+    const gap = delta(other.s, t.s) * t.direction
+    if (!Number.isFinite(gap)) continue
+    if (Math.abs(gap) < spacing * 0.75) return false
+    if (gap > 0) {
+      const limit = Math.sqrt(other.speed ** 2 + 5 * Math.max(0, gap - 7))
+      t.speed = Math.min(t.speed, limit)
+    } else {
+      minimumSpeedSquared = Math.max(minimumSpeedSquared, other.speed ** 2 - 5 * Math.max(0, -gap - 7))
+    }
+  }
+  return t.speed ** 2 >= minimumSpeedSquared
+}
+
+function* spawnPoints(game, chunk, spacing) {
+  const middle = (chunk.start + chunk.end) / 2
+  for (const direction of [-1, 1]) {
+    if (!legalDirection(middle, direction)) continue
+    for (let lane = 0; lane < laneCount(middle); lane++) {
+      let s = chunk.start + random(game) * spacing
+      while (s < chunk.end) {
+        if (lane < laneCount(s) && !segmentAt(s).private && legalDirection(s, direction)) {
+          yield vehicle(s, lane, direction, random(game))
+        }
+        s += spacing * (0.85 + random(game) * 0.3)
+      }
+    }
+  }
+}
+
+// Apply a menu change even when the player hasn't moved far enough to
+// stream in new streets. Keep the nearest cars and their current manoeuvres.
+export function setTrafficDensity(game, density) {
+  if (game.sharedTraffic || density === game.density) return
+  const decreasing = density < game.density
+  game.density = density
+  if (decreasing) {
+    const distance = t => {
+      const p = trafficPose(t)
+      return Math.hypot(p.x - game.car.x, p.z - game.car.z)
+    }
+    const closest = [...game.traffic].sort((a, b) => distance(a) - distance(b))
+    const keep = new Set(closest.slice(0, fleetLimit(density)))
+    game.traffic = game.traffic.filter(t => keep.has(t))
+  } else {
+    populate(game, true)
+  }
+  game.planning = 0
+}
+
+// Fill each lane independently. Give the player's road first pick, then
+// distribute the remaining cars across the surrounding neighbourhood.
 export function populate(game, initial, drivers) {
   const { car, traffic } = game
   const density = game.density ?? 1
-  if (density>0) scan(car.x,car.z,650)
-  const spacing = 87 / Math.max(0.5, density)
-  // A shared fleet covers several distant parts of town. Count only the
-  // neighbourhood being populated, but check for duplicates across the fleet.
-  let local = drivers ? traffic.filter(t => {
-    const p = trafficPose(t)
-    return Math.hypot(p.x - car.x, p.z - car.z) < 585
-  }).length : traffic.length
+  if (!density) return
+  scan(car.x, car.z, 650)
+  const limit = fleetLimit(density)
+  const occupied = traffic.map(trafficPose)
+  let local = occupied.filter(p => Math.hypot(p.x - car.x, p.z - car.z) < 585).length
+  if (local >= limit) return
+
+  const location = game.location ?? nearest(car.x, car.z, -1, 22, -1, car.y)
+  const current = location && axis(location.s)
+  const candidates = []
   for (const chunk of chunks) {
-    if (local >= Math.round(64 * density)) break
     const distance = Math.hypot(chunk.x - car.x, chunk.z - car.z)
-    if (distance > 525 || (!initial && distance < 360)) continue
-    for (const direction of [-1, 1]) {
-      const s = chunk.start + (chunk.end - chunk.start) * (0.25 + 0.5 * random(game))
-      if (traffic.some(t => t.direction === direction && Math.abs(delta(t.s, s)) < spacing)) continue
-      if (!legalDirection(s,direction) || segmentAt(s).private) continue
-      if (random(game) > (segmentAt(s).major ? density : 0.34 * density)) continue
-      const lane = Math.floor(random(game) * laneCount(s))
-      const p = road(s, laneOffset(s,lane,direction))
-      if (Math.hypot(p.x - car.x, p.z - car.z) < 70 || crossing(p.x, p.z, s, 1)) continue
-      if (drivers?.some(d => Math.hypot(p.x-d.car.x, p.z-d.car.z) < (d.initial ? 70 : 345))) continue
-      // Short streets meet everywhere: never drop a car onto one that is already there.
-      if (traffic.some(o => {
-        const at = road(o.s, o.offset)
-        return Math.abs(at.x - p.x) < 15 && Math.abs(at.z - p.z) < 15 && Math.abs(at.y - p.y) < 3
-      })) continue
-      traffic.push(vehicle(s, lane, direction, random(game)))
+    if (distance > 570 || (!initial && distance < 310)) continue
+    const priority = axis(chunk.start) === current ? -1 : distance * (0.3 + random(game))
+    candidates.push({ chunk, priority })
+  }
+  candidates.sort((a, b) => a.priority - b.priority)
+  for (const { chunk } of candidates) {
+    const q = segmentAt((chunk.start + chunk.end) / 2)
+    const spacing = (q.fast ? 112 : q.major ? 86 : 175) / density ** 1.75
+    for (const t of spawnPoints(game, chunk, spacing)) {
+      if (local >= limit) return
+      const p = trafficPose(t)
+      const distance = Math.hypot(p.x - car.x, p.z - car.z)
+      if (distance > 545 || distance < (initial ? 42 : 375)) continue
+      if (drivers?.some(d => Math.hypot(p.x - d.car.x, p.z - d.car.z) < (d.initial ? 42 : 375))) continue
+      if (!fitInLane(traffic, t, spacing) || crossing(p.x, p.z, t.s, 1)) continue
+      if (occupied.some(o => Math.abs(o.y - p.y) < 2.5 && Math.hypot(o.x - p.x, o.z - p.z) < 6)) continue
+      traffic.push(t)
+      occupied.push(p)
       local++
     }
   }
@@ -195,6 +266,45 @@ export function recover(game) {
 function random(game) {
   game.seed = game.seed * 16807 % 2147483647
   return game.seed / 2147483647
+}
+
+// Small, uncorrelated changes in throttle over several seconds. The phase
+// belongs to the driver, so rewinding or changing frame rate keeps the pace.
+function cruiseSpeed(t, q, time) {
+  const limit = q.fast ? 28 : q.major ? 13.5 : 10.5
+  const slow = Math.sin(time * (0.23 + 0.1 * t.factor) + t.phase)
+  const quick = Math.sin(time * 0.67 + 3 * t.phase)
+  const laneBias = q.fast ? 0.06 * (laneCount(t.s) - 1 - 2 * t.lane) : 0
+  return limit * (t.factor + laneBias + 0.05 * slow + 0.018 * quick)
+}
+
+// Leave space for a comfortable stop even when closing on a distant queue.
+// Near the leader, match its speed and gently recover the preferred headway.
+function followingSpeed(t, gap, leader) {
+  const room = gap - 2 * trafficHalfLength - 2.4
+  const error = room - t.headway * t.speed
+  const braking = Math.sqrt(leader ** 2 + 5.2 * Math.max(0, room - 0.55 * t.speed))
+  const matching = leader + error * 0.35
+  return Math.max(0, Math.min(braking, matching))
+}
+
+// On some one-way hairpins the inside lane doubles back within a car
+// length. Form one queue on the wider outside line until the apex is clear.
+function hairpin(t, q, count) {
+  if (!q.one || q.fast || count < 2) return
+  const approach = segmentAt(t.s - 9).yaw
+  const exit = segmentAt(t.s + 48).yaw
+  if (Math.cos(exit - approach) > -0.5) return
+  // Use the local bend to disambiguate turns of nearly 180 degrees.
+  let heading = approach
+  for (let d = 0; d <= 48; d += 8) {
+    const section = segmentAt(t.s + d)
+    const bend = turnOf(section.yaw, heading)
+    if (Math.abs(bend) > 1.65) {
+      return { lane: bend < 0 ? count - 1 : 0, distance: delta(section.s, t.s) }
+    }
+    heading = section.yaw
+  }
 }
 
 // Sample the road ahead in metres, not in segment counts (survey points
@@ -332,19 +442,31 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
     const nearby = cells.size ? cells.get(key(poses[index])) : all
     const t = traffic[index]
     const q = segmentAt(t.s)
-    let desired = bendSpeed(t, q, (q.fast ? 28 : q.major ? 13.5 : 10.5) * t.factor)
+    let desired = bendSpeed(t, q, cruiseSpeed(t, q, game.elapsed))
     t.emergency = false
     let clear = t.wait <= 0 && !t.signal && !t.stun
-    const count = Math.min(laneCount(t.s), laneCount(t.s+t.direction*55))
-    if (t.lane >= count) {
-      t.lane = count - 1
-      t.signal = -1
-      t.signalTime = 0
+    const count = Math.min(laneCount(t.s), laneCount(t.s + t.direction * 55))
+    const tight = hairpin(t, q, count)
+    if (tight && tight.distance > -3) {
+      const braking = Math.max(0, tight.distance - 6 - t.speed * 0.6)
+      desired = Math.min(desired, Math.sqrt(2.8 ** 2 + 5 * braking))
+      if (!t.join && !t.stun && tight.distance > 3 && tight.distance <= 6) {
+        const s = t.s + 2 * tight.distance
+        beginCurve(t, s, t.direction, tight.lane, tight.distance)
+      }
+    }
+    if (tight || t.lane >= count) {
+      const target = tight?.lane ?? count - 1
+      if (target !== t.lane) {
+        t.signal = Math.sign(target - t.lane)
+        t.lane = target
+        t.signalTime = 0
+      }
       clear = false
     }
     if (count < 2) clear = false
     // Flashed from behind: move over to the right when there is a lane, else hug the kerb.
-    const giving = t.yield > 0 && count > 1 && !t.signal && !t.stun
+    const giving = t.yield > 0 && count > 1 && !t.signal && !t.stun && !tight
     // Keep right unless catching a slower car. Don't weave between lanes
     // just because the previous manoeuvre's cooldown has elapsed.
     let nextLane = t.lane + 1
@@ -404,7 +526,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
         const closing = d > 0 ? t.speed-other.speed : other.speed-t.speed
         if (Math.abs(d) < (giving ? 13 : 24) + 2.4 * Math.max(0,closing)) clear = false
       }
-      if (d > 0 && d < gap && (other.lane === t.lane || Math.abs(other.offset - t.offset) < 2)) {
+      if (d > 0 && d < gap && (tight || other.lane === t.lane || Math.abs(other.offset - t.offset) < 2)) {
         gap = d
         leader = other.speed
       }
@@ -427,7 +549,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
       desired = priority.desired
       if (!priority.clear) clear = false
     }
-    if (clear) {
+    if (clear && !t.join) {
       t.signal = nextLane - t.lane
       t.signalTime = debris < Infinity ? .7 : 0
       t.lane = nextLane
@@ -436,9 +558,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
     if (t.yield > 0 && count < 2) desired *= 0.72
     if (t.wait <= 0) t.wait = 7 + random(game) * 13
     if (gap < 6 + Math.max(0, t.speed ** 2 - leader ** 2) / 9) t.emergency = true
-    if (gap < 7 + t.speed * 1.7) {
-      desired = Math.min(desired, Math.max(0, leader + (gap - 7 - t.speed) * 0.72))
-    }
+    if (gap < Infinity) desired = Math.min(desired, followingSpeed(t, gap, leader))
 
     const self = poses[index]
     const reach = 9 + t.speed * 2
@@ -517,7 +637,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
       if (t.next && Math.abs(t.next.turn) > .45) {
         if (left < Math.max(14, t.speed*3)) t.turn = Math.sign(t.next.turn)
         const corner = clamp(6.5 / Math.abs(t.next.turn), 4, 10)
-        desired = Math.min(desired, Math.sqrt(corner ** 2 + 5 * Math.max(0,left-t.speed*.55-3)))
+        desired = Math.min(desired, Math.sqrt(corner ** 2 + 5 * Math.max(0,left-t.speed*.55-8)))
       }
       if (t.next === null && left < 26) desired = Math.min(desired, 3 + left * 0.3)
       // Merging: measure along the street about to be joined, and fall in behind
@@ -537,7 +657,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
           const d = theirs + left
           if (d < 0 || (d === 0 && j > index) || d > 8 + t.speed * 1.8) continue
           if (laneCount(t.next.s) > 1 && Math.min(other.lane, laneCount(t.next.s) - 1) !== Math.min(t.lane, laneCount(t.next.s) - 1)) continue
-          desired = Math.min(desired, Math.max(0, other.speed + (d - 7.5 - t.speed) * 0.72))
+          desired = Math.min(desired, followingSpeed(t, d, other.speed))
         }
       }
     }
@@ -580,29 +700,56 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
   }
 }
 
+function beginTurn(t) {
+  const route = axis(t.s)
+  const left = t.direction > 0 ? route.end - t.s : t.s - route.start
+  const span = 6 + Math.max(Math.abs(t.offset), Math.abs(laneOffset(t.next.s, t.lane, t.next.dir)))
+  if (left > span || left < 0.1) return
+  const s = wrap(t.next.s + left * t.next.dir)
+  if (Math.abs(delta(s, t.next.s)) < left - 0.01) return
+  beginCurve(t, s, t.next.dir, t.lane, left)
+}
+
+function beginCurve(t, s, direction, lane, span) {
+  const offset = place({ s, lane, direction })
+  const entry = { s: t.s, offset: t.offset, dir: t.direction }
+  const exit = { s, offset, dir: direction }
+  t.join = junctionPath(entry, exit, span)
+  t.signal = 0
+  t.sideSpeed = 0
+}
+
+function steerInLane(t, dt) {
+  if (t.signal) t.signalTime += dt
+  const waiting = t.signal && t.signalTime < 1.25
+  const remaining = place(t) - t.offset
+  if (!waiting && Math.abs(remaining) < 0.06 && Math.abs(t.sideSpeed) < 0.13) t.signal = 0
+
+  // Ease in after signalling, then reduce steering before reaching the
+  // lane centre. Limit lateral acceleration as well as lateral speed.
+  const progress = t.signal ? clamp((t.signalTime - 1.25) / 0.85, 0, 1) : 1
+  const ease = progress ** 2 * (3 - 2 * progress)
+  const limit = Math.min(1.65, Math.abs(t.speed) * 0.25)
+  let target = 0
+  if (!t.stun && limit > 0) {
+    target = ease * limit * Math.tanh(1.9 * remaining / limit)
+  }
+  const correction = (target - t.sideSpeed) * (t.stun ? 1.7 : 6)
+  const acceleration = t.stun ? 7 : 1.95
+  t.sideSpeed += clamp(correction, -acceleration, acceleration) * dt
+  t.offset += t.sideSpeed * dt
+}
+
 export function moveTraffic(game, dt) {
   for (const t of game.traffic) {
     t.wait -= dt
     t.stun = Math.max(0, t.stun - dt)
-    if (t.signal) t.signalTime += dt
-    const waiting = t.signal && t.signalTime < 1.25
     t.yield = Math.max(0, t.yield - dt)
     t.flash = Math.max(0, t.flash - dt)
-    advanceTurn(t, dt)
-    const previous = segmentAt(t.s)
-    const remaining = place(t) - t.offset
-    if (!waiting && Math.abs(remaining) < 0.08) t.signal = 0
-    const lateral = Math.min(1.7, Math.abs(t.speed) * .3)
-    const target = waiting || t.stun ? 0 : clamp(remaining * 1.65, -lateral, lateral)
-    const correction = (target - t.sideSpeed) * (t.stun ? 1.7 : 4.5)
-    const limit = t.stun ? 7 : 2.25
-    t.sideSpeed += clamp(correction, -limit, limit) * dt
+    if (t.next && !t.join && !t.stun) beginTurn(t)
+    if (!t.join) steerInLane(t, dt)
     t.spin *= Math.exp(-1.9 * dt)
-    // Look through the next few metres of road. Carry this steering
-    // through the segment seam rather than snapping to its new tangent.
-    const peek = segmentAt(t.s + t.direction * clamp(t.speed * .24, .5, 6))
-    const aim = .55 * turnOf(peek.yaw,previous.yaw)
-    const yaw = aim + Math.atan2(t.sideSpeed * t.direction, Math.max(t.speed, 6))
+    const yaw = Math.atan2(t.sideSpeed * t.direction, Math.max(t.speed, 4))
     const turn = turnOf(yaw,t.angle)
     t.angle += (t.spin + clamp(turn * (t.stun ? .35 : 7), -1.7, 1.7)) * dt
     // Limit jerk during normal driving. Emergency braking and direct
@@ -619,42 +766,45 @@ export function moveTraffic(game, dt) {
       t.speed = 0
       t.accel = 0
     }
-    t.offset += t.sideSpeed * dt
-    let next = t.s + t.direction * t.speed * dt
+    const travel = trafficTravel(t, dt)
+    let next = t.s + t.direction * travel
     // Final guard for a newly spawned vehicle too near a red light or
     // STOP to brake in time. A crash can still push it across the line.
     if (!t.stun && t.stopLine !== undefined) {
       const remaining = delta(t.stopLine,t.s) * t.direction
-      if (remaining >= -1e-6 && remaining < t.speed*dt) {
+      if (remaining >= -1e-6 && remaining < travel) {
         next = t.stopLine
         t.speed = t.accel = 0
         t.brake = true
       }
     }
     t.s = wrap(next)
-    steerAcrossSeam(t, previous)
+    advanceTurn(t, dt)
     t.offset = bounds(t.s, t.offset, trafficHalfWidth + 0.1)
     if (!axis(t.s).loop && Math.abs(next - t.s) > 0.001) {
       if (!t.next) {
         t.leaving = true
         continue
       }
-      // Carry on along the chosen street; ease the car through the corner.
-      const from = trafficPose(t)
-      t.bx = from.x
-      t.bz = from.z
-      t.by = from.y
-      t.bgrade = from.grade * t.direction
-      t.byaw = from.yaw + (t.direction < 0 ? Math.PI : 0) + t.angle
+      // Preserve the fraction of this step already on the outgoing street.
+      const over = Math.abs(next - t.s)
+      if (!t.join) {
+        const from = trafficPose(t)
+        t.bx = from.x
+        t.bz = from.z
+        t.by = from.y
+        t.bgrade = from.grade * t.direction
+        t.byaw = from.yaw + (t.direction < 0 ? Math.PI : 0) + t.angle
+      }
       t.blend = 1
       t.direction = t.next.dir
-      t.s = wrap(t.next.s + t.next.dir * 0.4)
+      t.s = wrap(t.next.s + t.next.dir * over)
       t.lane = Math.min(t.lane, laneCount(t.s) - 1)
-      t.offset = place(t)
+      t.offset = t.join?.exit.offset ?? place(t)
       t.sideSpeed = 0
       t.angle = 0
       t.next = undefined
-      t.turn = 0
+      if (!t.join) t.turn = 0
       t.signal = 0
       t.lastGap = 0
       t.cross = null
@@ -818,7 +968,7 @@ export function askToPass(traffic, car, level = car.y) {
   let best = 85
   let chosen = null
   for (const t of traffic) {
-    const p = road(t.s, t.offset)
+    const p = trafficPose(t)
     const dx = p.x - car.x, dz = p.z - car.z
     const along = dx * Math.sin(car.yaw) - dz * Math.cos(car.yaw)
     const side = Math.abs(dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw))

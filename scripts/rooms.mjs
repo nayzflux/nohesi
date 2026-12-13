@@ -35,7 +35,7 @@ function position(p) {
 
 function settings(room,request) {
   const {collisions=room.collisions,density=room.density}=request
-  check(typeof collisions==='boolean' && Number.isFinite(density) && density>=0 && density<=1.5)
+  check(typeof collisions==='boolean' && Number.isFinite(density) && density>=0 && density<=2)
   if(room.density!==density)room.fleet=undefined
   if(room.collisions!==collisions) {
     room.contacts=undefined

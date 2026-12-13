@@ -1,5 +1,5 @@
 import { estimate, metres } from './gps.js'
-import { road, zone } from './road.js'
+import { trafficPose, zone } from './road.js'
 import { drawStreets, drawRoute } from './atlas.js'
 import { clamp } from './physics.js'
 
@@ -39,7 +39,7 @@ export function minimap(game, route) {
   drawRoute(map, route, 11, Math.max(0, (route?.index ?? 0) - 2), 510)
   map.fillStyle = '#d5ebff'
   for (const t of game.traffic) {
-    const p = road(t.s, t.offset)
+    const p = trafficPose(t)
     map.fillRect(p.x - 2, p.z - 3, 4, 6)
   }
   map.restore()

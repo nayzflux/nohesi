@@ -105,7 +105,7 @@ Les véhicules civils gardent leurs distances, se rabattent, cèdent le passage 
 Dans **Pause → Réglages** :
 
 - **Antipatinage et stabilité** corrige aussi le lacet au-delà d’un certain angle de dérive. **Aide au contre-braquage** oriente les roues avant vers la trajectoire dès que l’arrière décroche, au clavier et à la manette. Les deux cochées, une glissade se rattrape presque seule. Sans l’antipatinage, la voiture dérive largement avant de revenir. Sans aucune des deux, elle part en tête-à-queue.
-- **Densité du trafic** va de la ville vide au double de la circulation normale.
+- **Densité du trafic** va de la ville vide à une circulation très dense. Le jeu remplit chaque voie séparément et donne la priorité à la route empruntée. Le réglage maximal correspond à **Très dense** en salon.
 - **Cycle jour / nuit** fait défiler une journée en vingt minutes ; **Heure** fixe le moment. La nuit allume les lampadaires, les fenêtres et les phares.
 - **Effets de vitesse** étire les bords de l’image, ajoute des filets d’air et assombrit les coins à haute vitesse.
 
