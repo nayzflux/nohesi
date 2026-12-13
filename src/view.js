@@ -117,7 +117,7 @@ export function createView(canvas) {
     // The eased slope kept by the simulation avoids a nod at every joint of the road profile.
     const pitch = Math.atan(car.grade ?? base.grade * Math.cos(car.yaw - base.yaw))
     player.root.position.set(car.x, car.y + 0.018, car.z)
-    player.root.rotation.set(pitch, -car.yaw, 0, 'YXZ')
+    player.root.rotation.set(pitch, -car.yaw, Math.atan(car.bank ?? 0), 'YXZ')
     player.root.visible = mode < 2
     fx.update(game, rewinding)
     const [fl, fr, rl, rr] = car.wheels

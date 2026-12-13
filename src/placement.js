@@ -83,6 +83,38 @@ export function inBuilding(x,z,y,radius=.15,height=2.2) {
   return false
 }
 
+// Deepest contact of a disc with the walls around it: the direction that
+// frees it and by how much. Courtyards stay open, as drawn.
+export function blockAt(x,z,y,radius=.9,height=1.3) {
+  let best
+  const tile=terrain(x,z)
+  if(!tile)return
+  const grid=solids(tile)
+  const X=x*10,Z=z*10,R=radius*10
+  for(let u=Math.floor((x-radius)/cell);u<=Math.floor((x+radius)/cell);u++)
+    for(let v=Math.floor((z-radius)/cell);v<=Math.floor((z+radius)/cell);v++){
+      for(const block of grid.get(u*4096+v)??[]) {
+        if(block.base>=y+height || block.top<=y+.3)continue
+        if(X+R<block.a||X-R>block.c||Z+R<block.b||Z-R>block.d)continue
+        let inside=false,near=Infinity,px=0,pz=0
+        for(const ring of block.rings)for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+          const a=ring[i],b=ring[i+1],dx=ring[j]-a,dz=ring[j+1]-b
+          if((b>Z)!==(ring[j+1]>Z) && X<a+(Z-b)*dx/dz)inside=!inside
+          const t=Math.max(0,Math.min(1,((X-a)*dx+(Z-b)*dz)/(dx*dx+dz*dz||1)))
+          const ex=X-a-t*dx,ez=Z-b-t*dz,d=ex*ex+ez*ez
+          if(d<near){near=d;px=ex;pz=ez}
+        }
+        const d=Math.sqrt(near)
+        if(!inside && d>=R)continue
+        const depth=(inside?R+d:R-d)/10
+        if(best && best.depth>=depth)continue
+        const sign=inside?-1:1,n=d||1
+        best={nx:sign*px/n,nz:sign*pz/n,depth}
+      }
+    }
+  return best
+}
+
 const sizes={
   tree:[.58,4.4,.58],wood:[.56,4.5,.56],bench:[.62,1,1.98],waste_basket:[.52,1,.52],
   bicycle_parking:[.97,1.45,1.68],bus_stop:[1.5,2.95,3.35],tram_stop:[1.5,2.95,3.35],

@@ -223,6 +223,20 @@ function paintArea(tile, rings, fill) {
   }
 }
 
+// Cells of open water, for whatever leaves the quays.
+export function inWater(x,z) {
+  const tile=terrain(x,z)
+  if(!tile)return false
+  if(!tile.wet){
+    tile.wet=new Set()
+    for(const [kind,rings] of tile.areas){
+      if(kind==='water')paintArea(tile,rings,(j,start,end)=>{for(let i=start;i<end;i++)tile.wet.add(j*count+i)})
+    }
+  }
+  if(!tile.wet.size)return false
+  return tile.wet.has(Math.floor((z-tile.z0)/stride)*count+Math.floor((x-tile.x0)/stride))
+}
+
 function bank(tile,batch,land,hidden,waterways) {
   const clipped=reserve(batch,{margin:.05,bottom:-.42})
   const levelAt=(water,z)=>(water[2]+((water[3]??water[2])-water[2])*(z-tile.z0)/size)/10

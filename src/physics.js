@@ -124,7 +124,11 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     power -= (1 - car.throttle) * (190 + car.rpm * 0.067) * Math.min(1, car.speed / 4)
   }
 
-  let longitudinal = -mass * gravity * (car.grade || 0) - 0.59 * car.speed * velocity - 192 * Math.tanh(car.speed)
+  // In the air the tyres push on nothing; on earth they grip less and drag.
+  const contact = car.contact ?? 1
+  const soft = car.soft || 0
+  let longitudinal = -mass * gravity * (car.grade || 0) * Math.min(1, contact) - 0.59 * car.speed * velocity -
+    (192 + 640 * soft) * Math.tanh(car.speed)
   let lateral = 0
   let torque = 0
   car.tcActive = false
@@ -146,7 +150,7 @@ export function drive(car, input, aids, dt = step, grip = 1) {
     w.verticalSpeed += (suspensionForce - spring) / (mass * share / 2) * dt
     w.travel = clamp(w.travel + w.verticalSpeed * dt, -0.08, 0.11)
     w.load = Math.max(30, staticLoad + spring)
-    const limit = grip * 1.28 * w.load * (w.load / staticLoad) ** -0.1
+    const limit = grip * (1 - 0.3 * soft) * contact * 1.28 * w.load * (w.load / staticLoad) ** -0.1
 
     const angle = w.front ? car.steer : 0
     const cos = Math.cos(angle)

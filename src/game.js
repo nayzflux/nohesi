@@ -1,6 +1,7 @@
 import { collide } from './collisions.js'
-import { createCar, drive, step, clamp, trafficHalfWidth, playerHalfWidth } from './physics.js'
-import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, followSurface, trafficPose } from './road.js'
+import { createCar, drive, step, clamp, smooth, trafficHalfWidth, playerHalfWidth } from './physics.js'
+import { groundAt, blockAt, sunk } from './ground.js'
+import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, trafficPose } from './road.js'
 import { scan, ahead, state } from './signals.js'
 
 export function newScore(record = 0) {
@@ -431,6 +432,111 @@ function countPasses(game) {
   }
 }
 
+// Ground under the four wheels: the height the body rides at, the slope
+// along the car, the bank across it, and how much of it is kerb or earth.
+const reach = 1.03, half = 0.69
+function underWheels(car) {
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+  let front = 0, rear = 0, left = 0, right = 0, paved = 0, soft = 0
+  for (let i = 0; i < 4; i++) {
+    const u = i < 2 ? reach : -reach, v = i % 2 ? half : -half
+    const g = groundAt(car.x + sin * u + cos * v, car.z - cos * u + sin * v, car.y)
+    if (i < 2) front += g.y / 2
+    else rear += g.y / 2
+    if (i % 2) right += g.y / 2
+    else left += g.y / 2
+    if (g.walk) paved += 0.25
+    if (g.land) soft += 0.25
+  }
+  return { y: (front + rear) / 2, slope: (front - rear) / (2 * reach), bank: (right - left) / (2 * half), paved, soft }
+}
+
+// The body rides on its springs: it follows the ground, takes a kerb in its
+// stride, and leaves the road over a crest or the edge of a wall.
+function settle(car, ground, dt) {
+  if (car.vy === undefined) {
+    car.vy = 0
+    car.y ??= ground
+  }
+  const rate = clamp((ground - (car.groundY ?? ground)) / dt, -6, 6)
+  car.groundY = ground
+  const spring = Math.max(0, 9.81 + 420 * (ground - car.y))
+  let lift = -9.81
+  if (spring > 0) lift += spring - 34 * (car.vy - rate)
+  car.vy += lift * dt
+  car.y += car.vy * dt
+  if (car.y < ground - 0.085) {
+    car.y = ground - 0.085
+    car.vy = Math.max(car.vy, rate)
+  }
+  car.air = spring === 0
+  car.contact = smooth(car.contact ?? 1, clamp(spring / 9.81, 0, 1.4), 40, dt)
+}
+
+const limits = [-5750, 7190, -5750, 7670]
+
+// Whatever really stops a car: walls, a bank too high to climb, the edge of
+// the map. Kerbs and pavements are driven over, not hit.
+function obstacles(game, px, pz) {
+  const { car } = game
+  const sin = Math.sin(car.yaw), cos = Math.cos(car.yaw)
+  let vx = sin * car.speed + cos * car.lateral, vz = -cos * car.speed + sin * car.lateral
+  let worst = 0, side = 1
+  function strike(nx, nz, arm, bounce) {
+    const closing = -(vx * nx + vz * nz)
+    if (closing <= 0) return
+    vx += nx * closing * (1 + bounce)
+    vz += nz * closing * (1 + bounce)
+    const slide = vz * nx - vx * nz
+    vx += nz * slide * 0.1
+    vz -= nx * slide * 0.1
+    const across = nx * cos + nz * sin
+    car.yawRate = clamp(car.yawRate - arm * across * closing * 0.13, -5, 5)
+    if (closing > worst) {
+      worst = closing
+      side = across < 0 ? 1 : -1
+    }
+  }
+  // No wall stands on a carriageway: there the body only meets what is
+  // right at the kerb, and nothing at all between rails or in a tunnel.
+  const here = groundAt(car.x, car.z, car.y)
+  const lane = here.q && !here.walk ? here.q : null
+  const girth = lane ? 0.5 : playerHalfWidth * 0.94
+  if (!(lane && (lane.tunnel || lane.bridge || lane.fast))) for (const arm of [1.12, 0, -1.12]) {
+    const wall = blockAt(car.x + sin * arm, car.z - cos * arm, car.y, girth)
+    if (!wall) continue
+    car.x += wall.nx * wall.depth
+    car.z += wall.nz * wall.depth
+    strike(wall.nx, wall.nz, arm, 0.12)
+  }
+  let bx = 0, bz = 0
+  if (Math.abs(car.speed) + Math.abs(car.lateral) > 0.05) for (let i = 0; i < 4; i++) {
+    const u = i < 2 ? 1.5 : -1.5, v = i % 2 ? 0.75 : -0.75
+    const ox = sin * u + cos * v, oz = -cos * u + sin * v
+    const x = car.x + ox, z = car.z + oz
+    const outside = x < limits[0] || x > limits[1] || z < limits[2] || z > limits[3]
+    // Open ground that stands too high to climb; a street never is.
+    const ahead = !outside && groundAt(x, z, car.y)
+    if (outside || (ahead.land && ahead.y > car.y + 0.48)) {
+      bx += ox
+      bz += oz
+    }
+  }
+  if (bx || bz) {
+    // Give back only the part of the move that went into the bank, so the
+    // car slides along it instead of sticking.
+    const n = Math.hypot(bx, bz)
+    const into = Math.max(0, ((car.x - px) * bx + (car.z - pz) * bz) / n) + 0.004
+    car.x -= bx / n * into
+    car.z -= bz / n * into
+    strike(-bx / n, -bz / n, (bx * sin - bz * cos) / n, 0.08)
+  }
+  car.speed = vx * sin - vz * cos
+  car.lateral = vx * cos + vz * sin
+  if (worst < 0.6) return null
+  return { x: car.x, y: car.y, z: car.z, yaw: car.yaw, grade: 0, side, forward: car.speed, wall: true, severity: worst * 1.1, time: game.elapsed }
+}
+
 function simulate(game, input, dt) {
   game.elapsed += dt
   game.refresh -= dt
@@ -473,21 +579,31 @@ function simulate(game, input, dt) {
   game.horn = Boolean(input.horn)
   // Slope under the car, eased over the joints of the profile; its change is
   // the vertical acceleration felt by the suspension over crests and dips.
-  const here = segmentAt(game.location.s)
-  const slope = here.grade * Math.cos(car.yaw - game.location.yaw)
+  const under = underWheels(car)
+  settle(car, under.y, dt)
+  const slope = clamp(under.slope, -0.5, 0.5)
   const eased = slope + ((car.grade ?? slope) - slope) * Math.exp(-dt * 7)
   car.heave = clamp((eased - (car.grade ?? eased)) / dt * car.speed, -8, 11)
   car.grade = eased
-  const edge = width(game.location.s) - Math.abs(game.location.offset)
-  const onKerb = edge < playerHalfWidth - 0.1 && !crossing(car.x, car.z, game.location.s, 0.5)
-  car.rumble = clamp(car.rumble ?? 0, 0, 1) * Math.exp(-dt * 9) + (onKerb && Math.abs(car.speed) > 3 ? 1 - Math.exp(-dt * 9) : 0)
+  car.bank = smooth(car.bank ?? under.bank, clamp(under.bank, -0.5, 0.5), 12, dt)
+  // Straddling a kerb shakes the car; paving and earth less so.
+  const uneven = under.soft ? 0.75 : under.paved === 1 ? 0.25 : under.paved ? 1 : 0
+  car.rumble = clamp(car.rumble ?? 0, 0, 1) * Math.exp(-dt * 9) + (Math.abs(car.speed) > 3 ? uneven * (1 - Math.exp(-dt * 9)) : 0)
+  car.soft = under.soft
+  const px = car.x, pz = car.z
   drive(car, input, game.aids)
   drive(car, input, game.aids)
   game.distance += Math.abs(game.car.speed) * dt
   game.location = locate(game.car, game.location.s)
   game.cooldown -= dt
-  const impact = collide(game)
-  followSurface(car, game.location.s, dt)
+  let impact = collide(game)
+  const hit = obstacles(game, px, pz)
+  if (hit && (!impact || hit.severity > impact.severity)) impact = hit
+  // Into the Rhône or the Saône: back on the last street.
+  if (under.soft === 1 && sunk(car.x, car.z)) {
+    recover(game)
+    return
+  }
   for (const t of game.traffic) {
     if (t.stun > 0 && !t.struck) honk(game, t, true)
     t.struck = t.stun > 0

@@ -497,7 +497,9 @@ export function nearest(x,z,except=-1,range=60,only=-1,level,filter,margin,headi
 }
 
 export function locate(car, previous) {
-  const prevY=road(previous).y
+  // A car that has a height of its own is looked up at that height: it may
+  // be on a pavement, in a park, or back from them onto another street.
+  const prevY=car.y ?? road(previous).y
   const current = nearest(car.x,car.z,-1,22,axis(previous).id,prevY)
   const aligned = current && Math.abs(Math.cos(car.yaw-current.yaw))>0.79
   const interior = current && current.distance < width(current.s) - 0.5
@@ -530,7 +532,9 @@ export function locate(car, previous) {
       ?? nearest(car.x, car.z, -1, 18, -1, prevY, undefined, 0.4)
       ?? current
   }
-  if (!p) return {s:previous,offset:0,yaw:road(previous).yaw}
+  // Away from the street it was on, take the nearest one at its level.
+  p ??= nearest(car.x, car.z, -1, 70, -1, prevY)
+  if (!p) return {s:previous,offset:0,yaw:road(previous).yaw,lost:true}
   return {s:p.s,offset:p.offset,yaw:p.yaw}
 }
 

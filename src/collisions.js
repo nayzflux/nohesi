@@ -1,5 +1,5 @@
 import { clamp, playerHalfWidth, playerHalfLength, trafficHalfWidth, trafficHalfLength } from './physics.js'
-import { axis, bounds, crossing, locate, road, wrap, trafficPose } from './road.js'
+import { axis, bounds, crossing, locate, road, wrap, trafficPose, segmentAt } from './road.js'
 
 // Work in the road's local frame: x across the lanes, z along the road.
 // Angular velocity is positive when the nose moves to the right.
@@ -79,10 +79,17 @@ function resolve(a, b, point, wall) {
   return normal * a.invMass
 }
 
+// Only a rail, a parapet or a tunnel wall holds a car on the carriageway.
+// Elsewhere the kerb is just a kerb, and the pavement can be driven on.
+const walled = q => q.fast || q.bridge || q.tunnel
+
 function barrier(b, s) {
+  if (!walled(segmentAt(s))) return null
   const corrected = bounds(s, b.x, extent(b, 1, 0))
   const nx = Math.sign(b.x - corrected)
   if (!nx) return null
+  // A car that came across country is outside the rail, not inside it.
+  if (Math.abs(b.x - corrected) > 1.3) return null
   const edge = road(s, b.x + nx * extent(b, 1, 0))
   if (crossing(edge.x, edge.z, s, 2)) return null
   const nose = clamp(b.forward.x * 12, -1, 1)
@@ -118,7 +125,7 @@ function trafficBody(t, origin) {
 function terminal(player, car, s, origin) {
   const route = axis(s)
   if (route.loop || (s > route.start + 0.01 && s < route.end - 0.01)) return null
-  if (crossing(car.x, car.z, s, 1)) return null
+  if (!walled(segmentAt(s)) || crossing(car.x, car.z, s, 1)) return null
   const nz = s < route.start + 1 ? -1 : 1
   const distance = (car.x - origin.x) * Math.sin(origin.yaw) - (car.z - origin.z) * Math.cos(origin.yaw)
   if (distance * nz <= 0) return null

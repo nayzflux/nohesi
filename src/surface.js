@@ -4,7 +4,7 @@
 // pavement, past a dead end), so the result is continuous wherever streets
 // meet, whatever their widths, angles or gradients. Streets on another level
 // (a bridge, a trémie) are left out by their height, not by a hand-made list.
-import { nearbySegments, walkWidth } from './road.js'
+import { nearbySegments, walkWidth, axis } from './road.js'
 
 const mix = (a, b, t) => a + (b - a) * t
 export const kerb = 0.13
@@ -144,8 +144,27 @@ export const partners = q => around(q).partners
 // The mitred neighbours before and after q along its own route.
 export const adjacent = q => around(q).adjacent
 
+// Junctions within a short drive of a section, along its own route.
+function junctionsNear(q) {
+  if (q.links) return q.links
+  q.links = new Set()
+  for (const node of axis(q.s).nodes) {
+    if (node.s > q.s - 70 && node.s < q.s + q.len + 70) q.links.add(node.key)
+  }
+  return q.links
+}
+
+// Two streets that join close by are one piece of road even where the survey
+// has them a metre apart: a slip road is not a flyover.
+export function linked(q, other) {
+  if (q.id === other.id) return Math.abs(q.s - other.s) < 120
+  const mine = junctionsNear(q)
+  for (const key of junctionsNear(other)) if (mine.has(key)) return true
+  return false
+}
+
 const probe = { t: 0, c: 0, w: 0, y: 0, inside: false }
-const weights = [], levels = []
+const weights = [], levels = [], near = [], far = []
 
 // Height of the common surface at (x, z), seen from section q. Streets within
 // reach pull the surface towards their own profile; one that is clearly on
@@ -159,10 +178,15 @@ export function surfaceY(q, x, z) {
   let count = 1
   weights[0] = Math.max(own.w, 1e-3)
   levels[0] = base
+  near[0] = joined
+  far[0] = apart
   for (const other of list) {
     const p = sample(other, x, z, probe, false)
     if (p.w <= 0 || Math.abs(p.y - base) >= apart * 2) continue
+    const close = linked(q, other)
     weights[count] = p.w
+    near[count] = close ? joined * 2.5 : joined
+    far[count] = close ? apart * 2 : apart
     levels[count++] = p.y
   }
   if (count === 1) return base
@@ -171,8 +195,8 @@ export function surfaceY(q, x, z) {
     let total = 0, sum = 0
     for (let i = 0; i < count; i++) {
       const gap = Math.abs(levels[i] - y)
-      if (gap >= apart) continue
-      const w = gap <= joined ? weights[i] : weights[i] * (apart - gap) / (apart - joined)
+      if (gap >= far[i]) continue
+      const w = gap <= near[i] ? weights[i] : weights[i] * (far[i] - gap) / (far[i] - near[i])
       total += w
       sum += w * levels[i]
     }
@@ -195,30 +219,37 @@ export function before(q, other) {
   return q.s < other.s
 }
 
-// The carriageway under (x, z) nearest a reference height: its section and
-// the height of the common surface, or the pavement beside it.
-export function roadAt(x, z, level, tolerance = 2.2) {
-  let best, walk, walkGap = Infinity
+// What a wheel at (x, z) stands on: the highest carriageway or pavement it
+// can reach from "level" (a kerb or a ramp up, any drop down), so a car under
+// a bridge stays on the street below and one on the bridge stays on its deck.
+export function roadAt(x, z, level, rise = 0.35, drop = 60) {
+  let lane, laneY = -Infinity, walk, walkY = -Infinity
   for (const q of nearbySegments(x, z, 9)) {
     const p = sample(q, x, z, probe)
-    if (level !== undefined && Math.abs(p.y - level) > tolerance) continue
+    if (level !== undefined && (p.y > level + rise || p.y < level - drop)) continue
     const beyond = Math.abs(p.c) - p.half
     if (p.inside) {
       if (beyond <= 0) {
-        if (!best || before(q, best)) best = q
+        if (p.y > laneY + 1 || (p.y > laneY - 1 && before(q, lane))) {
+          laneY = Math.max(laneY, p.y)
+          lane = q
+        }
       } else {
         const f = q.frame, side = p.c < 0 ? 0 : 1
         const width = mix(f.walk[side][0], f.walk[side][1], p.t)
-        if (width >= 0.2 && beyond <= width && beyond < walkGap) {
+        if (width >= 0.2 && beyond <= width && p.y > walkY) {
           walk = q
-          walkGap = beyond
+          walkY = p.y
         }
       }
     } else if (p.w > 0) {
       const n = p.along < 0 ? q.a : q.b
-      if (n.cap && Math.hypot(x - n.x, z - n.z) <= p.half && (!best || before(q, best))) best = q
+      if (n.cap && Math.hypot(x - n.x, z - n.z) <= p.half && (p.y > laneY + 1 || (p.y > laneY - 1 && before(q, lane)))) {
+        laneY = Math.max(laneY, p.y)
+        lane = q
+      }
     }
   }
-  if (best) return { q: best, y: surfaceY(best, x, z), walk: false }
+  if (lane && laneY > walkY - 1) return { q: lane, y: surfaceY(lane, x, z), walk: false }
   if (walk) return { q: walk, y: surfaceY(walk, x, z) + kerb, walk: true }
 }

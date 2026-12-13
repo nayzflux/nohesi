@@ -1,6 +1,6 @@
 import { nearbySegments, nearest, width, road, wrap, segmentAt } from './road.js'
 import { reserve } from './clearance.js'
-import { frame, sample, partners, adjacent, surfaceY, kerb, before } from './surface.js'
+import { frame, sample, partners, adjacent, surfaceY, kerb, before, linked } from './surface.js'
 import { area, centroid, convexParts, isConvex, tidy, split, clip, subtract, covered, slices } from './polygons.js'
 
 // Clip the strip centre against each neighbouring road in its own local frame.
@@ -234,7 +234,9 @@ function carve(mine, cutters, kind, limit) {
         }
         const [x, z] = centroid(common)
         const above = sample(shape.q, x, z).y - sample(other.q, x, z).y
-        if (above <= -limit[0] || above >= limit[1]) {
+        // Streets that join close by are cut as one level a little further.
+        const reach = kind !== 'road' && linked(shape.q, other.q) ? 3 : 1
+        if (above <= -limit[0] * reach || above >= limit[1] * reach) {
           next.push(piece)
           continue
         }
