@@ -2,8 +2,9 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { bake, box, mesh, texture } from './graphics.js'
 import { createDisplays } from './instruments.js'
+import { windscreen } from './windscreen.js'
 import { createDriver } from './driver.js'
-import { tunnel } from './road.js'
+import { vehicleScale } from './physics.js'
 
 const black = 0x0b0c11
 const leather = 0x292934
@@ -120,7 +121,12 @@ function rearMirror(scene) {
     if (car === lastCar && Math.abs(elapsed - lastTime) < 1 / 30) return
     lastTime = elapsed
     lastCar = car
-    rear.position.set(car.x - Math.sin(car.yaw) * 1.6, car.y + 1.25 - car.grade * 1.6, car.z + Math.cos(car.yaw) * 1.6)
+    const rearDistance = 1.6 * vehicleScale
+    rear.position.set(
+      car.x - Math.sin(car.yaw) * rearDistance,
+      car.y + 1.25 * vehicleScale - car.grade * rearDistance,
+      car.z + Math.cos(car.yaw) * rearDistance
+    )
     rear.rotation.set(-0.04 - Math.atan(car.grade), Math.PI - car.yaw, 0, 'YXZ')
     renderer.setRenderTarget(target)
     renderer.render(world, rear)
@@ -142,22 +148,26 @@ export function createCockpit(environment) {
   scene.add(cabin(displays))
   const animateDriver = createDriver(scene)
   const renderMirror = rearMirror(scene)
+  const wipe = windscreen(scene)
   scene.traverse(part => {
     part.castShadow = false
     part.receiveShadow = false
   })
 
-  return (renderer, world, worldCamera, game, eye) => {
+  const vertical = new T.Vector3(0, 1, 0)
+  return (renderer, world, worldCamera, game, eye, sky) => {
     const yaw = game.car.yaw
-    const inside = tunnel(game.location.s)
-    ambient.intensity = inside ? 0.83 : 1.5
-    sunlight.intensity = inside ? 0.35 : 2.15
-    sunlight.position.set(Math.cos(yaw + 0.5), 1.18, Math.sin(yaw + 0.5))
+    ambient.intensity = T.MathUtils.lerp(0.47 + 0.98 * (1 - sky.night), 0.69, sky.shelter)
+    sunlight.intensity = T.MathUtils.lerp(2.15 * sky.day * (1 - sky.cover * 0.88), 0.24, sky.shelter)
+    sunlight.color.copy(sky.light)
+    sunlight.position.copy(sky.sun).applyAxisAngle(vertical, yaw)
+    scene.environmentIntensity = world.environmentIntensity
     camera.aspect = worldCamera.aspect
     camera.fov = worldCamera.fov
     camera.updateProjectionMatrix()
     camera.position.copy(eye)
     camera.rotation.set(worldCamera.rotation.x, 0, worldCamera.rotation.z, 'YXZ')
+    wipe(game.elapsed, sky)
     displays.update(game)
     animateDriver(game.car)
     const shadows = renderer.shadowMap.autoUpdate

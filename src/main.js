@@ -13,7 +13,7 @@ const get = id => document.getElementById(id)
 const menu = get('menu')
 const settings = {
   abs: true, tc: true, catch: true, steeringInertia: true, quality: true, sound: true, telemetryEnabled: true,
-  speedFx: true, dayCycle: true, hour: 17.5, density: 1, volume: 0.5, camera: 0, axes: {}, best: 0
+  weather: 'clear', speedFx: true, dayCycle: true, hour: 17.5, density: 1, volume: 0.5, camera: 0, axes: {}, best: 0
 }
 try {
   Object.assign(settings, JSON.parse(localStorage.getItem('rhone-rush')))
@@ -190,6 +190,14 @@ for (const name of ['atlas', 'sound', 'camera', 'pause', 'close', 'resume', 'rec
 for (const button of document.querySelectorAll('[data-tab]')) {
   button.onclick = () => tab(button.dataset.tab)
 }
+const weather = get('weather')
+weather.value = settings.weather
+weather.onchange = () => {
+  settings.weather = weather.value
+  save()
+  dirty = true
+}
+
 for (const name of ['abs', 'tc', 'catch', 'steeringInertia', 'quality', 'telemetryEnabled', 'speedFx', 'dayCycle', 'volume', 'density', 'hour']) {
   const input = get(name)
   const isRange = input.type === 'range'
@@ -259,7 +267,7 @@ function frame(now) {
     toastTime -= dt
     if (toastTime <= 0 && get('toast').textContent) get('toast').textContent = ''
   }
-  audio.update(game, orbit || menu.open || !settings.sound ? 0 : settings.volume, rewinding)
+  audio.update(game, orbit || menu.open || !settings.sound ? 0 : settings.volume, rewinding, settings.weather === 'rain')
   if (dirty && !menu.open) {
     document.body.classList.toggle('rewinding', rewinding)
     if (rewinding) {
@@ -274,7 +282,7 @@ function frame(now) {
     document.body.classList.toggle('inside', cockpit)
     updateHud(game, started, route, nav)
     get('hourText').textContent = String(Math.floor(clock)).padStart(2, '0') + ' h ' + String(Math.floor(clock % 1 * 60)).padStart(2, '0')
-    dirty = view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, fx: settings.speedFx, input })
+    dirty = view.render(game, orbit ? 0 : settings.camera, dt, rewinding, orbit, { look: gaze, route, clock, weather: settings.weather, fx: settings.speedFx, input })
     get('loading').style.display = 'none'
   }
   requestAnimationFrame(frame)

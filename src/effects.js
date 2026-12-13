@@ -1,3 +1,4 @@
+import { vehicleScale } from './physics.js'
 import * as T from 'three'
 import { clamp } from './physics.js'
 import { mesh, texture } from './graphics.js'
@@ -79,8 +80,8 @@ function brakes(player) {
 }
 
 function tyreContact(car, index) {
-  const x = index % 2 ? 0.84 : -0.84
-  const z = index < 2 ? -1.39 : 1.34
+  const x = (index % 2 ? 0.84 : -0.84) * vehicleScale
+  const z = (index < 2 ? -1.39 : 1.34) * vehicleScale
   return new T.Vector3(
     car.x + x * Math.cos(car.yaw) - z * Math.sin(car.yaw),
     car.y + 0.046 - z * car.grade,
@@ -119,7 +120,7 @@ export function effects(scene, player) {
         const mark = tracks.add(time, 24)
         mark.position.lerpVectors(previous, point, 0.5)
         mark.rotation.set(-Math.PI / 2, Math.atan2(point.x - previous.x, point.z - previous.z), 0, 'YXZ')
-        mark.scale.set(0.24, distance + 0.03, 1)
+        mark.scale.set(0.24 * vehicleScale, distance + 0.03, 1)
         mark.userData.strength = intensity
       }
       if (time - lastSmoke < 0.036 || wheel.scrub < 0.15) continue

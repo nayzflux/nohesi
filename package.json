@@ -8,6 +8,9 @@
     "preview": "vite preview",
     "live": "vite preview --mode tcl --host 127.0.0.1 --port 4178 --strictPort --open /?tcl=1",
     "test": "node --test test/simulation.test.js",
+    "check:map": "node scripts/check-junctions.mjs && node scripts/check-relief.mjs",
+    "review:map": "node scripts/map-review.mjs",
+    "pack:facades": "node scripts/pack-facades.mjs",
     "test:browser": "node scripts/browser-test.mjs"
   },
   "dependencies": {

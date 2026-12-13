@@ -1,8 +1,10 @@
 import * as T from 'three'
 import { porsche, civilian, pool } from './cars.js'
+import { rainfall } from './weather.js'
+import { optics } from './optics.js'
 import { buildWorld } from './scenery.js'
-import { road } from './road.js'
-import { smooth, clamp } from './physics.js'
+import { road, trafficPose } from './road.js'
+import { smooth, clamp, vehicleScale } from './physics.js'
 import { texture } from './graphics.js'
 import { createCockpit } from './cockpit.js'
 import { effects, halo } from './effects.js'
@@ -12,33 +14,6 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
-// Sense of speed: the edges of the picture stretch away from the centre,
-// colours fringe slightly and the corners darken.
-const rush = {
-  uniforms: { tDiffuse: { value: null }, amount: { value: 0 }, shade: { value: 0.2 } },
-  vertexShader: `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-    }`,
-  fragmentShader: `
-    uniform sampler2D tDiffuse;
-    uniform float amount, shade;
-    varying vec2 vUv;
-    void main() {
-      vec2 d = vUv - .5;
-      float r = length(d);
-      float pull = amount * smoothstep(.1, .75, r) * .07;
-      vec3 c = vec3(0.);
-      for (int i = 0; i < 9; i++) c += texture2D(tDiffuse, vUv - d * pull * float(i) / 8.).rgb;
-      c /= 9.;
-      c.r = mix(c.r, texture2D(tDiffuse, vUv - d * (pull + amount * .006 * r)).r, .5);
-      c.b = mix(c.b, texture2D(tDiffuse, vUv + d * amount * .004 * r).b, .5);
-      c *= 1. - shade * smoothstep(.32, .95, r);
-      gl_FragColor = vec4(c, 1.);
-    }`
-}
 import { ground } from './terrain.js'
 
 function reflections() {
@@ -68,17 +43,24 @@ export function createView(canvas) {
   scene.environmentIntensity = 0.39
   const camera = new T.PerspectiveCamera(54, 1, 0.09, 2400)
   const updateWorld = buildWorld(scene)
+  const rain = rainfall(scene)
   const player = porsche()
+  player.root.scale.setScalar(vehicleScale)
   const fx = effects(scene, player)
   scene.add(player.root)
   const colors = [0x193354, 0xb42726, 0xddd8c9, 0x617785, 0x47454c, 0xa4462c, 0xf0f0ef, 0x245d64]
-  const prototypes = colors.map((color, i) => civilian(color, i % 4))
+  const prototypes = colors.map((color, i) => {
+    const model = civilian(color, i % 4)
+    model.scale.setScalar(vehicleScale)
+    return model
+  })
   const traffic = new Map()
   const eye = new T.Vector3()
   const updateGuide = guidance(scene)
   // Headlights of the player's car: a real light for the road, lenses and a pool for the look.
   const lamps = new T.Group()
-  player.root.add(lamps)
+  scene.add(lamps)
+  lamps.scale.setScalar(vehicleScale)
   const beam = new T.SpotLight(0xfff0d2, 0, 85, 0.5, 0.7, 1.2)
   beam.position.set(0, 0.75, -1.9)
   beam.target.position.set(0, 0, -30)
@@ -95,8 +77,15 @@ export function createView(canvas) {
   const dummy = new T.Object3D()
   const composer = new EffectComposer(renderer, new T.WebGLRenderTarget(1, 1, { samples: 4, type: T.HalfFloatType }))
   composer.addPass(new RenderPass(scene, camera))
-  const blur = new ShaderPass(rush)
-  composer.addPass(blur)
+  composer.readBuffer.depthTexture = new T.DepthTexture(1, 1)
+  composer.readBuffer.texture.generateMipmaps = true
+  composer.readBuffer.texture.minFilter = T.LinearMipmapLinearFilter
+  // RenderPass writes the input buffer. ShaderPass and OutputPass swap
+  // twice, so only that input needs multisampling, depth and mipmaps.
+  composer.writeBuffer.samples = 0
+  composer.writeBuffer.depthBuffer = false
+  const post = new ShaderPass(optics)
+  composer.addPass(post)
   composer.addPass(new OutputPass())
   let rushAmount = 0
   let sharp = true
@@ -107,7 +96,6 @@ export function createView(canvas) {
   let push = 0
   let sway = 0
   let lean = 0
-  let daylight
 
   function resize() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, resolution))
@@ -128,7 +116,7 @@ export function createView(canvas) {
     const base = road(location.s)
     // The eased slope kept by the simulation avoids a nod at every joint of the road profile.
     const pitch = Math.atan(car.grade ?? base.grade * Math.cos(car.yaw - base.yaw))
-    player.root.position.set(car.x, base.y + 0.025, car.z)
+    player.root.position.set(car.x, car.y + 0.018, car.z)
     player.root.rotation.set(pitch, -car.yaw, 0, 'YXZ')
     player.root.visible = mode < 2
     fx.update(game, rewinding)
@@ -138,14 +126,13 @@ export function createView(canvas) {
     player.shell.position.y = -(fl.travel + fr.travel + rl.travel + rr.travel) / 4
     player.wheels.forEach((w, i) => {
       w.rotation.order = 'YXZ'
-      w.rotation.x = -car.wheels[i].angle
+      w.rotation.x = -car.wheels[i].angle / vehicleScale
       w.rotation.y = i < 2 ? -car.steer : 0
     })
-    const dark = daylight ? daylight.night + daylight.dusk * 0.5 : 0
     for (const object of traffic.values()) object.model.visible = false
     for (let i = 0; i < game.traffic.length; i++) {
       const t = game.traffic[i]
-      const p = road(t.s, t.offset)
+      const p = trafficPose(t)
       if (Math.hypot(p.x - car.x, p.z - car.z) > 370) continue
       const type = t.type
       if (!traffic.has(i) || traffic.get(i).type !== type) {
@@ -161,16 +148,8 @@ export function createView(canvas) {
       }
       const { model, brake, left, right, beams } = traffic.get(i)
       model.visible = true
-      let px = p.x, pz = p.z
-      let turn = p.yaw + t.angle + (t.direction < 0 ? Math.PI : 0)
-      if (t.blend > 0) {
-        // Through a junction the car sweeps from the street it left to the one it joined.
-        const k = t.blend * t.blend * (3 - 2 * t.blend)
-        px += (t.bx - px) * k
-        pz += (t.bz - pz) * k
-        turn += Math.atan2(Math.sin(t.byaw - turn), Math.cos(t.byaw - turn)) * k
-      }
-      model.position.set(px, p.y + 0.025, pz)
+      const turn = p.yaw + t.angle + (t.direction < 0 ? Math.PI : 0)
+      model.position.set(p.x, p.y + 0.018, p.z)
       model.rotation.order = 'YXZ'
       model.rotation.x = Math.atan(p.grade * t.direction)
       model.rotation.y = -turn
@@ -179,7 +158,7 @@ export function createView(canvas) {
       const flash = (t.stun ? game.elapsed : t.signalTime) % 0.66 < 0.34
       left.visible = (flash && (t.stun > 0 || t.signal === -1)) || (blink && t.turn === -1 && !t.signal)
       right.visible = (flash && (t.stun > 0 || t.signal === 1)) || (blink && t.turn === 1 && !t.signal)
-      beams.visible = dark > 0.25 || (t.flash > 0 && game.elapsed % 0.3 < 0.17)
+      beams.visible = t.flash > 0 && game.elapsed % 0.3 < 0.17
     }
     // Let the chase camera follow part of the momentum through a slide.
     const slip = Math.atan2(car.lateral, Math.max(10, Math.abs(car.speed)))
@@ -192,24 +171,24 @@ export function createView(canvas) {
     const cockpit = mode === 3
     const first = mode >= 2
     const far = mode === 1
-    const back = cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push
-    const height = cockpit ? 1.15 - push * 0.009 : first ? 1.24 : (far ? 3.68 : 2.47) - 0.065 * push
+    const back = vehicleScale * (cockpit ? 0.016 * push : first ? -0.75 : (far ? 9.3 : 7) + 0.34 * push)
+    const height = vehicleScale * (cockpit ? 1.15 - push * 0.009 : first ? 1.24 : (far ? 3.7 : 2.53) - 0.065 * push)
     const yaw = (first ? car.yaw : heading) + look.yaw
     const age = game.impact ? game.elapsed - game.impact.time : 1
     const kick = game.impact && !rewinding ? Math.min(1, game.impact.severity / 9) * Math.exp(-8 * age) : 0
     const displacement = kick * Math.sin(age * 56) * (cockpit ? 0.15 : 1)
-    const offset = (cockpit ? -0.35 - sway * 0.022 : first ? 0 : -0.26 * sway) - displacement * 0.23 * (game.impact?.side || 1)
+    const offset = (cockpit ? -0.35 * vehicleScale - sway * 0.022 : first ? 0 : -0.26 * sway) - displacement * 0.23 * (game.impact?.side || 1)
     const vibration = (car.absActive ? 0.012 : 0.004 * speed) * Math.sin(game.elapsed * 79)
     camera.position.set(
       car.x - Math.sin(yaw) * back + Math.cos(yaw) * offset,
-      base.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
+      car.y - back * Math.sin(pitch) + height + displacement * 0.19 + vibration * (cockpit ? 0.22 : 1) + (first ? 0 : back * Math.sin(look.pitch) * 0.9),
       car.z + Math.cos(yaw) * back + Math.sin(yaw) * offset
     )
-    const tilt = cockpit ? -0.122 : first ? -0.035 : far ? -0.199 : -0.133
+    const tilt = cockpit ? -0.122 : first ? -0.035 : far ? -0.213 : -0.158
     camera.rotation.set(tilt + pitch * Math.cos(look.yaw) - look.pitch + push * 0.015 - kick * 0.031, -yaw, -lean * 0.034 + displacement * 0.036, 'YXZ')
     const narrow = Math.max(0, 1.37 - camera.aspect)
     const interiorFov = clamp(2 * Math.atan(1.02 / camera.aspect) * 180 / Math.PI, 60, 84)
-    const baseFov = cockpit ? interiorFov + speed * 4 : 54 + speed * 14 + narrow * 23
+    const baseFov = cockpit ? interiorFov + speed * 4 : 51 + speed * 14 + narrow * 23
     const targetFov = baseFov + push * 1.8 + (rewinding ? 8 : 0)
     fov = smooth(fov ?? targetFov, targetFov, 5, dt)
     camera.fov = fov
@@ -225,16 +204,23 @@ export function createView(canvas) {
       camera.fov=55
     }
     camera.updateProjectionMatrix()
-    daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock)
+    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit)
+    rain(game, daylight, orbit)
     updateGuide(orbit ? null : extra.route, game.elapsed)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
     const night = daylight.night + daylight.dusk * 0.5
+    const lightsOn = night > 0.25 || daylight.rain || daylight.inside
+    lamps.position.copy(player.root.position)
+    lamps.quaternion.copy(player.root.quaternion)
+    if (lightsOn) {
+      for (const { beams } of traffic.values()) beams.visible = true
+    }
     const burst = game.elapsed - (game.flashTime ?? -9) < 0.28
-    beam.intensity = (night > 0.25 ? 190 * Math.min(1, night * 1.4) : 0) + (burst ? 260 : 0)
-    wash.visible = night > 0.25 || burst
-    wash.material.opacity = burst ? 0.75 : 0.42
+    beam.intensity = (lightsOn ? 125 + 50 * night : 0) + (burst ? 240 : 0)
+    wash.visible = lightsOn || burst
+    wash.material.opacity = burst ? 0.38 : 0.095
     for (const lens of lenses) {
-      lens.visible = night > 0.25 || burst
+      lens.visible = !first && (lightsOn || burst)
       lens.scale.setScalar(burst ? 3.4 : 1.25)
     }
     // Air streaks: reborn ahead of the camera, left behind as the car passes them.
@@ -263,14 +249,22 @@ export function createView(canvas) {
       streaks.instanceMatrix.needsUpdate = true
     }
     if (sharp && !orbit) {
-      blur.uniforms.amount.value = rushAmount
-      blur.uniforms.shade.value = extra.fx === false ? 0 : 0.16 + 0.3 * rushAmount + 0.12 * night
+      camera.updateMatrixWorld()
+      const uniforms = post.uniforms
+      uniforms.depthMap.value = composer.readBuffer.depthTexture
+      uniforms.lens.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])
+      uniforms.clips.value.set(camera.near, camera.far)
+      uniforms.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse)
+      uniforms.horizon.value.copy(daylight.low)
+      uniforms.dark.value = T.MathUtils.lerp(night, 1, daylight.shelter)
+      uniforms.amount.value = rushAmount
+      uniforms.shade.value = extra.fx === false ? 0 : 0.16 + 0.3 * rushAmount + 0.12 * night
       composer.render()
     } else renderer.render(scene, camera)
     if (cockpit) {
       renderCabin ??= createCockpit(scene.environment)
-      eye.set(offset + 0.35, camera.position.y - base.y - 1.15, back)
-      renderCabin(renderer, scene, camera, game, eye)
+      eye.set(offset / vehicleScale + 0.35, (camera.position.y - car.y) / vehicleScale - 1.15, back / vehicleScale)
+      renderCabin(renderer, scene, camera, game, eye, daylight)
     }
     // More frames are needed while map tiles are still being built.
     return daylight.pending

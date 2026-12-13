@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { drive, step, createCar, clamp } from '../src/physics.js'
+import { drive, step, createCar, clamp, playerHalfWidth, playerHalfLength, trafficHalfLength } from '../src/physics.js'
 import { createGame, advance, award, endCombo, recover } from '../src/game.js'
-import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt } from '../src/road.js'
+import { length, road, axis, delta, locate, nearest, network, destinations, totalLength, zone, crossing, width, laneOffset, laneCount, wrap, segmentAt, trafficPose } from '../src/road.js'
 import { guide, follow } from '../src/gps.js'
 import { scan, controls, state, cycle } from '../src/signals.js'
 import { positions } from '../scripts/tcl.mjs'
 import { collide } from '../src/collisions.js'
+import { clearIntervals } from '../src/pavement.js'
+import { section } from '../src/storefronts.js'
 import { flashback, duration } from '../src/flashback.js'
 
 const aids = { abs: true, tc: true }
@@ -182,7 +184,7 @@ test('Collision only cancels the current combo and preserves the best score', ()
   assert.equal(game.score.total, 600)
   award(game.score, 500)
   const civilian = game.traffic.find(t => t.lane === 1)
-  civilian.s = 4
+  civilian.s = playerHalfLength + trafficHalfLength - 0.45
   advance(game, fullThrottle, 1 / 60)
   assert.equal(game.score.pending, 0)
   assert.equal(game.score.multiplier, 1)
@@ -193,7 +195,8 @@ test('Collision only cancels the current combo and preserves the best score', ()
 function rearImpact(offset, speed = 40) {
   const game = createGame(0, aids)
   const other = game.traffic[0]
-  Object.assign(other, { s: 4.4, speed: 14, offset: laneOffset(0,1) + offset, type: 1 })
+  const gap = playerHalfLength + trafficHalfLength - 0.05
+  Object.assign(other, { s: gap, speed: 14, offset: laneOffset(0,1) + offset, type: 1 })
   game.traffic = [other]
   game.car.speed = speed
   const impact = collide(game)
@@ -231,7 +234,7 @@ test('A glancing impact with a barrier retains forward inertia', () => {
   const impact = collide(game)
   assert.ok(impact.wall && impact.side === 1)
   assert.ok(game.car.lateral < 0 && game.car.speed > 26)
-  assert.ok(game.location.offset < width(500) - 0.9)
+  assert.ok(Math.abs(game.location.offset + playerHalfWidth - width(500)) < 0.001)
 })
 
 test('The indicator starts before lateral movement and goes off after merging', () => {
@@ -461,7 +464,7 @@ test('Traffic density follows the setting and civilians keep clear of each other
     advance(game, { gas: 0, brake: 0, steer: 0 }, 1 / 60)
     for (const t of game.traffic) if (t.blend > 0.99) turns++
     if (i % 10) continue
-    const poses = game.traffic.map(t => road(t.s, t.offset))
+    const poses = game.traffic.map(trafficPose)
     for (let a = 0; a < poses.length; a++) {
       for (let b = a + 1; b < poses.length; b++) {
         samples++
@@ -480,4 +483,44 @@ test('The default departure is the car park of the Jardin des Curiosités, facin
   const game = createGame(0, aids, spot.s, spot.reverse)
   assert.ok(Math.cos(game.car.yaw - road(spot.s).yaw) < 0)
   assert.equal(collide(game), null)
+})
+
+test('Pavement is clipped at both sides of the junction, only on the same deck', () => {
+  const branch = {
+    a: { x: 0, z: -6, y: 170 },
+    b: { x: 0, z: 6, y: 170 },
+    dx: 0, dz: 1, grade: 0, width: 3, len: 12
+  }
+  const spans = y => clearIntervals([-10, y, 0], [10, y, 0], [branch], 1)
+  assert.deepEqual(spans(170), [[0, 0.3], [0.7, 1]])
+  assert.deepEqual(spans(175), [[0, 1]])
+  assert.deepEqual(spans(165), [[0, 1]])
+})
+
+test('A sign cannot span two walls separated by an open passage', () => {
+  function panel(left, right) {
+    const a = [left, 0, 0]
+    const b = [right, 0, 0]
+    const c = [right, 4, 0]
+    const d = [left, 4, 0]
+    return [[a, b, c], [a, c, d]]
+  }
+  const wall = { dx: 1, dz: 0, triangles: [...panel(0, 3), ...panel(5, 9)] }
+  assert.deepEqual(section(wall, 2.7), [[0, 3], [5, 9]])
+  assert.deepEqual(section(wall, 5), [])
+})
+
+test('Traffic enters a new street without changing position on the first frame', () => {
+  const vehicle = {
+    s: destinations[2].s, offset: 0, direction: -1, angle: 0.1,
+    bx: -160, by: 167, bz: -95, byaw: 1.2, bgrade: 0.03, blend: 1
+  }
+  const pose = trafficPose(vehicle)
+  assert.equal(pose.x, vehicle.bx)
+  assert.equal(pose.y, vehicle.by)
+  assert.equal(pose.z, vehicle.bz)
+  assert.ok(Math.abs(Math.sin(pose.yaw + Math.PI + vehicle.angle - vehicle.byaw)) < 1e-8)
+  assert.ok(Math.abs(pose.grade + vehicle.bgrade) < 1e-8)
+  vehicle.blend = 0
+  assert.deepEqual(trafficPose(vehicle), road(vehicle.s))
 })

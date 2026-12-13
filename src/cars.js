@@ -65,8 +65,9 @@ export function porsche() {
   const root = new T.Group()
   const shell = new T.Group()
   root.add(shell)
-  const yellow = new T.MeshStandardMaterial({ color: 0xffb400, roughness: 0.21, metalness: 0.13, emissive: 0x633400 })
+  const yellow = new T.MeshStandardMaterial({ color: 0xffb400, roughness: 0.21, metalness: 0.13, emissive: 0x311a00 })
   const brake = flat(0xee1328)
+  brake.color.multiplyScalar(2.6)
   const rounded = (mat, x, y, z, w, h, d, radius) =>
     mesh(shell, new RoundedBoxGeometry(w, h, d, 3, radius), mat, x, y, z)
 
@@ -227,15 +228,15 @@ export function civilian(color, type) {
 
 // Patch of light a car throws on the road ahead.
 const spread = texture(64, 128, ctx => {
-  // An ellipse that fades out before the edges of the quad, widest near the car.
-  ctx.translate(32, 122)
-  ctx.scale(0.27, 1)
-  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 114)
+  // An ellipse that fades out before the edges of the quad, without a hard cut near the bumper.
+  ctx.translate(32, 64)
+  ctx.scale(0.5, 1)
+  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 64)
   g.addColorStop(0, '#ffffffff')
-  g.addColorStop(0.4, '#ffffff70')
+  g.addColorStop(0.53, '#ffffff70')
   g.addColorStop(1, '#ffffff00')
   ctx.fillStyle = g
-  ctx.fillRect(-120, -124, 240, 132)
+  ctx.fillRect(-64, -64, 128, 128)
 })
 export function pool(parent, x, z, width, length, color, opacity) {
   const material = new T.MeshBasicMaterial({

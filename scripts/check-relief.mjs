@@ -1,4 +1,4 @@
-import { network, roadTiles, road } from '../src/road.js'
+import { network, roadTiles, road, width } from '../src/road.js'
 import { terrain, surface, evict } from '../src/terrain.js'
 import assert from 'node:assert/strict'
 
@@ -21,8 +21,8 @@ for(const [key,segments] of [...roadTiles].sort(([a],[b])=>a-b)){
   const {a}=segments[0]
   evict(a.x,a.z)
   for(const seg of segments) {
-    for(let d=Math.min(.35,seg.len/2);d<seg.len;d+=3)for(const fraction of [-.85,0,.85]){
-      const {x,z,y}=road(seg.s+d,seg.width*fraction)
+    for(let d=Math.min(.35,seg.len/2);d<seg.len;d+=3)for(const fraction of [-0.98, -0.5, 0, 0.5, 0.98]){
+      const {x,z,y}=road(seg.s + d, width(seg.s + d) * fraction)
       const dh=read(x,z)-y
       if(seg.tunnel && dh>5.85) {covered++;continue}
       checks++

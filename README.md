@@ -31,9 +31,15 @@ Le plan se zoome à la molette et se déplace en le faisant glisser. Un clic n�
 
 La boucle principale suit le quai Perrache, Fourvière, la M6, le périphérique nord et Laurent-Bonnevay, puis revient par Gerland et le pont Pasteur. On peut bifurquer vers les quais de Saône et du Rhône, Bellecour, le cours Gambetta, l’avenue Jean Jaurès, la rue Garibaldi et les boulevards des Belges et Stalingrad.
 
-Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades et le mobilier sont stylisés. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
+Les chaussées viennent de la BD TOPO IGN. Le relief associe le MNT de la Métropole au RGE ALTI. Le centre utilise les maquettes 2018, complétées par des emprises OpenStreetMap et des hauteurs issues notamment du MNS. Les façades combinent des extraits photographiques de 2018 et des détails stylisés par quartier. Le mobilier reste stylisé. Les largeurs, pentes et raccords sont adaptés pour le jeu. Certaines rues et certains ouvrages peuvent être incomplets. Voir les [crédits cartographiques](public/licences/lyon.txt) et la [fiche de reprise](HANDOFF-LYON.md).
 
 Pour afficher les positions TCL disponibles, exécuter `npm run build` puis `npm run live` avec la configuration locale décrite dans la fiche de reprise. Le ZIP fonctionne hors ligne avec des trams simulés.
+
+## Ambiances
+
+Dans **Échap → Réglages → Météo**, choisir Éclaircies, Couvert ou Pluie. Pour essayer les vitrines et les reflets à Bellecour, sélectionner Pluie, désactiver le cycle jour / nuit et régler l’heure sur 23 h. La touche **V** donne accès au pare-brise avec ses essuie-glaces. La météo agit sur le rendu et le son. L’adhérence reste identique.
+
+En conduite, **Ombres et haute résolution** active aussi les lumières de proximité, les ombres de contact et les reflets sur sol mouillé. Les reflets utilisent le contenu visible à l’écran et s’estompent sur les bords. La vue aérienne et le mode léger conservent les ondulations des cours d’eau et la couleur du ciel sans ce calcul.
 
 ## Conduite et score
 
@@ -72,11 +78,26 @@ Avec Node.js 22.12 ou 24 et npm, exécuter `npm ci`, puis `npm run dev`. Ouvrir 
 - `npm run build` génère le jeu hors ligne dans `dist`.
 - `npm run test:browser` teste le jeu compilé dans Chrome installé sur le PC. Les données de manette et de volant sont simulées.
 
+## Contrôler la carte
+
+- `npm run check:map` balaie les virages aux carrefours, puis cherche les intersections entre la chaussée et les triangles du terrain sur cinq lignes par tronçon. Le premier contrôle parcourt des courbes entre axes avec un pas maximal de 30 cm, vérifie les contacts et les changements de hauteur supérieurs à 10 cm, et compare la voiture à la route. Il couvre les virages entre deux axes distincts avec des approches assez droites et longues dans le sens croissant des deux tracés. Les bretelles parallèles et les demi-tours demandent une vérification complémentaire.
+- `npm run review:map` lance Chrome avec Vite, vérifie les appuis des devantures et produit 25 captures à heure et position fixes dans `.tests/map/index.html`. Le trafic est désactivé sauf dans la vue `circulation`. La série couvre la pluie de jour et de nuit, le tunnel, les quais, les essuie-glaces et le mode léger.
+- Avant une modification, lancer `npm run review:map -- .tests/before`. Après la modification, relancer `npm run review:map` pour activer le curseur avant/après. Pour un contrôle ciblé, utiliser par exemple `npm run review:map -- .tests/essai carrefour carrefour-sol confluence`. La variable d’environnement `MAP_BASELINE` permet de choisir un autre dossier de référence. Les captures restent locales.
+
+Les véhicules sont à 84 % de leur taille initiale, y compris les volumes de collision. Les largeurs supplémentaires atteignent 42 cm par côté en ville et 12 cm sur voie rapide. Le champ de vision de base en poursuite passe à 51°. Les hauteurs des deux tubes routiers de la Croix-Rousse sont interpolées entre les portails pour éviter les remontées vers la colline.
+
+## Régénérer les textures de Lyon
+
+Les atlas sont déjà intégrés dans `src/map/photos.js` pour le jeu hors ligne. Cette étape facultative lit plusieurs gigaoctets d’archives en flux et conserve uniquement les JPEG et coordonnées des zones de `scripts/geo/fetch_facades.py`. Avec Python, NumPy et pyproj, exécuter `python scripts/geo/fetch_facades.py` puis `npm run pack:facades` avec Chrome installé. Le cache se trouve dans `.geo/facades` ou sous `LYON_GEO`.
+
+Le compilateur recherche les trois sommets de chaque triangle dans un même contour de la [maquette CityGML de la Métropole](https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon). La sélection couvre des secteurs des cinq premiers arrondissements. Les textures aériennes peuvent contenir des arbres et des ombres. À proximité, les fenêtres, les enseignes et les lumières reprennent progressivement le dessus. Les façades sans correspondance utilisent les matériaux du quartier. Les références architecturales incluent les [fenêtres à meneaux du Vieux Lyon](https://www.patrimoine-lyon.org/secteur_unesco/situation-contexte/architecture-locale) et les [quais de Confluence](https://www.lyon-confluence.fr/fr/phase-1-des-rives-et-des-ambiances).
+
 ## Organisation
 
 - `src/physics.js` calcule la dynamique à 240 Hz, le patinage, les transferts de charge, les suspensions et les aides. Le modèle tient compte de la pente longitudinale et reste à affiner par essais de conduite.
 - `src/lyon.js` décode les tuiles de `src/map/` et `src/atlas.js` dessine le plan et la mini-carte.
 - `src/cockpit.js` affiche l’habitacle dans une seconde scène Three.js et le reflet de la caméra arrière. `src/driver.js` anime le volant et les bras du pilote. `src/instruments.js` alimente les écrans du tableau de bord.
+- `src/pavement.js` découpe les trottoirs et les marquages par niveau. `src/storefronts.js` recherche un mur porteur pour chaque commerce et écarte les supports discontinus ou trop proches de la route.
 - `src/road.js` définit le tracé, les limites des voies et l’index des carrefours. `src/game.js` gère les véhicules civils et le score. `src/signals.js` rattache les feux, stops et cédez-le-passage aux rues et donne la couleur de chaque feu. `src/gps.js` calcule les itinéraires et `src/guide.js` les dessine sur la route.
 - `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
 - `src/flashback.js` conserve les états récents de la simulation. Les particules de `src/effects.js` ont une durée de vie indépendante de cet historique.

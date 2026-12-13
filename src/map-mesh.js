@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { canopy } from './foliage.js'
+
+let foliage
 
 // One indexed mesh per surface material per tile. Small repeated props share
 // geometry and use instance colours rather than individual draw calls.
@@ -41,9 +44,10 @@ export function batch() {
     landMesh=new T.Mesh(geo,landMaterial)
     landMesh.receiveShadow=true
   }
-  function face(a,b,c,d,tint,material=solid,u=1,v=1,uv) {
-    if (!buffers.has(material)) buffers.set(material,{p:[],rgb:[],idx:[],tex:[]})
-    const {p,rgb,idx,tex} = buffers.get(material)
+  function face(a,b,c,d,tint,material=solid,u=1,v=1,uv,photoUV) {
+    if (!buffers.has(material)) buffers.set(material,{p:[],rgb:[],idx:[],tex:[],survey:[]})
+    const {p,rgb,idx,tex,survey} = buffers.get(material)
+    if (photoUV) survey.push(...photoUV)
     const i=p.length/3, col=color(tint)
     p.push(...a,...b,...c)
     idx.push(i,i+1,i+2)
@@ -64,10 +68,11 @@ export function batch() {
   function finish() {
     const group=new T.Group()
     if(landMesh)group.add(landMesh)
-    for (const [mat,{p,rgb,idx,tex}] of buffers) {
+    for (const [mat,{p,rgb,idx,tex,survey}] of buffers) {
       const geo=new T.BufferGeometry()
       geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
       geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+      if (survey.length) geo.setAttribute('photoUV', new T.Float32BufferAttribute(survey, 2))
       if (tex.length) geo.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
       geo.setIndex(idx)
       geo.computeVertexNormals()
@@ -77,7 +82,11 @@ export function batch() {
       group.add(m)
     }
     for (const [shape,items] of props) {
-      const m=new T.InstancedMesh(shapes[shape],paint,items.length)
+      if (shape === 'foliage') foliage ??= canopy()
+      const tree = shape === 'foliage'
+      const geometry = tree ? foliage.geometry : shapes[shape]
+      const material = tree ? foliage.material : paint
+      const m = new T.InstancedMesh(geometry, material, items.length)
       items.forEach(([x,y,z,w,h,d,tint,yaw,pitch,roll],i)=>{
         dummy.position.set(x,y,z)
         dummy.rotation.set(pitch,-yaw,roll,'YXZ')
@@ -87,7 +96,7 @@ export function batch() {
         m.setColorAt(i,color(tint))
       })
       m.castShadow=true
-      m.receiveShadow=true
+      m.receiveShadow = !tree
       group.add(m)
     }
     return group

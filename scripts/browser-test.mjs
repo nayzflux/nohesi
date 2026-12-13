@@ -13,7 +13,9 @@ try {
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
   page.on('console', message => {
-    if (message.text().includes('Lecture audio indisponible')) errors.push(message.text())
+    if (message.type() === 'error' || message.text().includes('Lecture audio indisponible')) {
+      errors.push(message.text())
+    }
   })
   await page.addInitScript(() => {
     window.pad = {
@@ -63,6 +65,7 @@ try {
   assert.ok(await page.isChecked('#steeringInertia'))
   await page.click('#steeringInertia')
   await page.click('#abs')
+  await page.selectOption('#weather', 'rain')
   await page.click('#quality')
   await page.selectOption('#device', 'Test wheel')
   await page.click('#calibrate')
@@ -91,6 +94,7 @@ try {
   assert.equal(await page.isChecked('#steeringInertia'), false)
   assert.equal(await page.isChecked('#abs'), false)
   assert.equal(await page.isChecked('#tc'), true)
+  assert.equal(await page.inputValue('#weather'), 'rain')
   const limits = await page.evaluate(() => JSON.parse(localStorage.getItem('rhone-rush')).limits)
   assert.deepEqual(limits.steer, { rest: 0, min: -1, max: 1 })
   await page.evaluate(() => {

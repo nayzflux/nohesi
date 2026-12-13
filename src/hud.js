@@ -17,7 +17,7 @@ function line(ctx, color, width, ...points) {
   ctx.stroke()
 }
 
-function minimap(game, route) {
+export function minimap(game, route) {
   const { car, location } = game
   const s = location.s
   map.save()

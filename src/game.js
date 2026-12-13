@@ -1,6 +1,6 @@
 import { collide } from './collisions.js'
-import { createCar, drive, step, clamp } from './physics.js'
-import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network } from './road.js'
+import { createCar, drive, step, clamp, trafficHalfWidth, playerHalfWidth } from './physics.js'
+import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, highway, crossing, junctions, network, width, bounds, followSurface, trafficPose } from './road.js'
 import { scan, ahead, state } from './signals.js'
 
 export function newScore(record = 0) {
@@ -43,8 +43,8 @@ function vehicle(s, lane, direction, randomValue) {
 // two-way street, or the kerb while it lets a faster car through.
 function place(t) {
   const q = segmentAt(t.s)
-  if (t.yield > 0 && laneCount(t.s) < 2) return (q.one ? 1 : t.direction) * Math.max(0, q.width - 1.12)
-  if (!q.one && q.lanes === 1) return t.direction * Math.max(0, q.width - 1.05)
+  if (t.yield > 0 && laneCount(t.s) < 2) return (q.one ? 1 : t.direction) * Math.max(0, width(t.s) - trafficHalfWidth - 0.22)
+  if (!q.one && q.lanes === 1) return t.direction * Math.max(0, width(t.s) - trafficHalfWidth - 0.15)
   return laneOffset(t.s, t.lane, t.direction)
 }
 
@@ -176,7 +176,7 @@ function planTraffic(game) {
   // Every vehicle looks at what is really in front of its bonnet, whatever
   // street the other one follows: this is what keeps junctions and merges clean.
   const poses = traffic.map(t => {
-    const p = road(t.s, t.offset)
+    const p = trafficPose(t)
     const yaw = p.yaw + (t.direction < 0 ? Math.PI : 0)
     return { x: p.x, z: p.z, y: p.y, hx: Math.sin(yaw), hz: -Math.cos(yaw), speed: t.speed }
   })
@@ -376,16 +376,18 @@ function moveTraffic(game, dt) {
     t.offset += t.sideSpeed * dt
     const next = t.s + t.direction * t.speed * dt
     t.s = wrap(next)
-    t.offset = clamp(t.offset, -segmentAt(t.s).width + 1, segmentAt(t.s).width - 1)
+    t.offset = bounds(t.s, t.offset, trafficHalfWidth + 0.1)
     if (!axis(t.s).loop && Math.abs(next - t.s) > 0.001) {
       if (!t.next) {
         t.leaving = true
         continue
       }
-      // Carry on along the chosen street; the view eases the car through the corner.
-      const from = road(t.s, t.offset)
+      // Carry on along the chosen street; ease the car through the corner.
+      const from = trafficPose(t)
       t.bx = from.x
       t.bz = from.z
+      t.by = from.y
+      t.bgrade = from.grade * t.direction
       t.byaw = from.yaw + (t.direction < 0 ? Math.PI : 0) + t.angle
       t.blend = 1
       t.direction = t.next.dir
@@ -476,15 +478,16 @@ function simulate(game, input, dt) {
   const eased = slope + ((car.grade ?? slope) - slope) * Math.exp(-dt * 7)
   car.heave = clamp((eased - (car.grade ?? eased)) / dt * car.speed, -8, 11)
   car.grade = eased
-  const edge = here.width - Math.abs(game.location.offset)
-  car.rumble = clamp(car.rumble ?? 0, 0, 1) * Math.exp(-dt * 9) + (edge < 0.75 && Math.abs(car.speed) > 3 ? 1 - Math.exp(-dt * 9) : 0)
+  const edge = width(game.location.s) - Math.abs(game.location.offset)
+  const onKerb = edge < playerHalfWidth - 0.1 && !crossing(car.x, car.z, game.location.s, 0.5)
+  car.rumble = clamp(car.rumble ?? 0, 0, 1) * Math.exp(-dt * 9) + (onKerb && Math.abs(car.speed) > 3 ? 1 - Math.exp(-dt * 9) : 0)
   drive(car, input, game.aids)
   drive(car, input, game.aids)
   game.distance += Math.abs(game.car.speed) * dt
   game.location = locate(game.car, game.location.s)
   game.cooldown -= dt
   const impact = collide(game)
-  game.car.y = road(game.location.s).y
+  followSurface(car, game.location.s, dt)
   for (const t of game.traffic) {
     if (t.stun > 0 && !t.struck) honk(game, t, true)
     t.struck = t.stun > 0

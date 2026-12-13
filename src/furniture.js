@@ -1,7 +1,75 @@
+import { shopLocations, storefront } from './storefronts.js'
 import * as T from 'three'
-import { nearest,road,roadTiles } from './road.js'
+import { nearest, road, roadTiles, width } from './road.js'
 import { ground } from './terrain.js'
 import { texture } from './graphics.js'
+
+// The glass sits between the opaque backing and the mullions. Reuse the
+// display texture across shops, with a different slice per frontage.
+function shopWindow() {
+  const map = texture(768, 256, ctx => {
+    const interior = ctx.createLinearGradient(0, 0, 0, 256)
+    interior.addColorStop(0, '#1b2935')
+    interior.addColorStop(0.26, '#84694b')
+    interior.addColorStop(1, '#18232c')
+    ctx.fillStyle = interior
+    ctx.fillRect(0, 0, 768, 256)
+    for (let i = 0; i < 6; i++) {
+      const centre = 64 + i * 128
+      const light = ctx.createRadialGradient(centre, 39, 3, centre, 60, 113)
+      light.addColorStop(0, '#ffeabcaa')
+      light.addColorStop(1, '#ffb35700')
+      ctx.fillStyle = light
+      ctx.fillRect(centre - 116, 0, 232, 182)
+      ctx.fillStyle = '#fff4d2'
+      ctx.fillRect(centre - 21, 21, 42, 4)
+    }
+    const goods = ['#694138', '#bd986a', '#a76240', '#394044', '#6a6b55']
+    for (let shelf = 1; shelf <= 3; shelf++) {
+      const y = 62 + shelf * 48
+      for (let x = 7; x < 756; x += 16) {
+        const height = 11 + (x * shelf * 7) % 29
+        ctx.fillStyle = goods[(x + shelf) % goods.length]
+        ctx.fillRect(x, y - height, 13, height)
+        ctx.fillStyle = '#fff3d765'
+        ctx.fillRect(x, y - height, 12, 3)
+      }
+      ctx.fillStyle = '#271e1e'
+      ctx.fillRect(0, y, 768, 6)
+    }
+    ctx.fillStyle = '#1526358a'
+    ctx.fillRect(0, 36, 768, 220)
+    ctx.fillStyle = '#bcd6e632'
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(768, 0)
+    ctx.lineTo(768, 66)
+    ctx.lineTo(0, 146)
+    ctx.fill()
+  })
+  map.wrapS = T.RepeatWrapping
+  return new T.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffe6ce })
+}
+
+let display
+export function lightShops(intensity) {
+  if (display) display.emissiveIntensity = 0.13 + intensity * 1.65
+}
+
+function windowPane(shop, face) {
+  display ??= shopWindow()
+  const { x, y, z, yaw, half } = shop
+  const dx = Math.cos(yaw)
+  const dz = Math.sin(yaw)
+  const corner = (side, height) => {
+    const u = side * (half - 0.12)
+    return [x + dx * u - dz * 0.32, y + height, z + dz * u + dx * 0.32]
+  }
+  const start = Math.abs(x + z) % 1
+  const end = start + half / 3
+  face(corner(-1, 0.29), corner(1, 0.29), corner(1, 2.26), corner(-1, 2.26),
+    0xffffff, display, 1, 1, [start, 0, end, 0, end, 1, start, 1])
+}
 
 function lettering(labels) {
   const map=texture(1024,1024,ctx=>{
@@ -50,54 +118,41 @@ export function furniture(tile,batch) {
     }
   }
   for(const [kind,X,Z,extra,d] of tile.points) {
+    if (kind === 'shop' || kind === 'crossing') continue
     let x=X/10,z=Z/10
     const base=ground(x,z)
-    const p=nearest(x,z,-1,kind==='shop'?30:16,-1,undefined,q=>!q.tunnel && (!q.bridge||Math.abs(q.a.y-base)<3))
+    const p=nearest(x,z,-1,16,-1,undefined,q=>!q.tunnel && (!q.bridge||Math.abs(q.a.y-base)<3))
     const yaw=p?.yaw||0
     const side=p?.offset<0?-1:1
     const across=side*Math.cos(yaw),along=side*Math.sin(yaw)
-    const edge=p?.segment.width||0
+    const edge = p ? width(p.s) : 0
     let y=base
-    if(kind==='crossing'){
-      if(!p||p.distance>edge+1||p.segment.fast)continue
-      const center=road(p.s)
-      for(let o=-edge+.56;o<edge-.1;o+=.94) {
-        prop(center.x+o*Math.cos(yaw),center.y+.043,center.z+o*Math.sin(yaw),.47,.018,2.95,white,yaw,'box',Math.atan(center.grade))
-      }
-      continue
-    }
-    if(kind==='shop'){
-      if(!p||!extra||p.distance>24||p.distance<edge+.4)continue
-      const b=road(p.s,side*(edge+1.6))
-      const facing=yaw+side*Math.PI/2
-      const index=Math.abs(X+Z)%4
-      const c=[0x963c34,0x236b67,0x374458,0xaf7030][index]
-      prop(b.x+across*.47,b.y+1.51,b.z+along*.47,.35,3.08,3.85,0x32424b,yaw)
-      for(const t of [-1.85,-.45,.45,1.85])prop(b.x+across*.26+Math.sin(yaw)*t,b.y+1.38,b.z+along*.26-Math.cos(yaw)*t,.15,2.8,.11,c,yaw)
-      prop(b.x,b.y+2.9,b.z,1.08,.17,3.8,c,yaw,'box',0,side*.21)
-      for(let t=-1.7;t<1.9;t+=.44)prop(b.x+Math.sin(yaw)*t,b.y+2.994,b.z-Math.cos(yaw)*t,1.07,.03,.13,white,yaw,'box',0,side*.21)
-      board(extra,['#963c34','#236b67','#374458','#af7030'][index],b.x-across*.21,b.y+2.62,b.z-along*.21,facing,3.78,.53)
-      continue
-    }
     if (kind==='wood' && p && p.distance<edge+2)continue
+    if (p && p.distance < edge + 1.55 && Math.abs(y - p.y) < 1.8) y = p.y + 0.11
     if(p && p.distance<edge+.46) {
       if(kind==='tree'&&p.distance<edge-1.25)continue
       const b=road(p.s,side*(edge+.52))
       x=b.x;z=b.z;y=b.y+.1
-      const junction=nearest(x,z,p.segment.id,10,-1,y)
-      if(junction&&junction.distance<junction.segment.width) continue
+      const junction = nearest(x, z, p.segment.id, 12, -1, y, undefined, 0.32)
+      if (junction) continue
     }
     const add=(o,h,l,w,v,depth,c,shape='box')=>prop(x+Math.cos(yaw)*o+Math.sin(yaw)*l,y+h,z+Math.sin(yaw)*o-Math.cos(yaw)*l,w,v,depth,c,yaw,shape)
     if(kind==='tree'||kind==='wood'){
       const h=Number(extra)||6+(Math.abs(X)%50)/10
       const diameter=Math.min(h*.78,Math.max(d||h*.56,2))
       const seed=Math.abs(X+Z)
-      const tint=[0x70863d,0x597c47,0x567546,0x849747,0x547860][seed%5]
-      add(0,h*.27-.35,0,.14+h*.023,h*.55+.85,.15+h*.024,0x77604e,'drum')
-      add(0,h*.71,0,diameter,h*.59,diameter,tint,'crown')
-      for(const s of [-1,1]) {
-        prop(x+s*diameter*.11,y+h*.47,z,.12+h*.008,h*.29,.16,0x77604e,0,'drum',0,-s*.54)
-        add(s*diameter*.29,h*(s>0?.59:.7),s*diameter*.12,diameter*.68,h*.39,diameter*.69,s>0?0x476637:0x8eaa4d,'crown')
+      const tint = [0x94a84e, 0x668747, 0x83984e, 0xa2af57, 0x608555][seed % 5]
+      const angle = seed * 2.4
+      const bark = 0x645343
+      add(0, h * 0.27 - 0.35, 0, 0.14 + h * 0.023, h * 0.55 + 0.85, 0.15 + h * 0.024, bark, 'drum')
+      prop(x, y + h * 0.73, z, diameter, h * 0.63, diameter, tint, angle, 'foliage')
+      for (const side of [-1, 1]) {
+        const dx = Math.cos(angle) * diameter * side
+        const dz = Math.sin(angle) * diameter * side
+        prop(x + dx * 0.11, y + h * 0.47, z + dz * 0.11, 0.12 + h * 0.008,
+          h * 0.29, 0.16, bark, angle, 'drum', 0, -side * 0.54)
+        prop(x + dx * 0.25, y + h * (side > 0 ? 0.59 : 0.68), z + dz * 0.25,
+          diameter * 0.73, h * 0.45, diameter * 0.75, tint, angle + side, 'foliage')
       }
     } else if(kind==='street_lamp') lamp(x,y,z,yaw,side,6.6)
     else if(kind==='bench'){
@@ -147,6 +202,11 @@ export function furniture(tile,batch) {
         face(a(-.43),a(.43),[x,y+1.85,z],null,red)
       } else add(0,2.25,0,.71,.58,.09,0x2764a1)
     }
+  }
+  for (const shop of shopLocations(tile)) {
+    if (labels.length >= 64) break
+    storefront(shop, prop, board)
+    windowPane(shop, face)
   }
   if(boards.length){
     const material=lettering(labels)

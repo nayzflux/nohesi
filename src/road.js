@@ -15,7 +15,15 @@ function insert(map, key, item) {
   map.get(key).push(item)
 }
 
-function buildRoute(parts, loop) {
+// Give narrow city streets more room while preserving motorway medians.
+function halfWidth(w, flags, lanes) {
+  const width = w / 10
+  if (flags & 2) return width + 0.12
+  const extra = lanes === 1 ? 0.32 : 0.42
+  return width + Math.min(extra, width * 0.15)
+}
+
+function buildRoute(parts, loop, mouths) {
   const id = network.length
   const start = id * stride
   const samples = [], segments = []
@@ -31,16 +39,31 @@ function buildRoute(parts, loop) {
       const from = a
       const length = Math.hypot(p.x - a.x, p.z - a.z)
       if (length < 0.05 || (loop && length < .6)) continue
-      const count = Math.ceil(length / (loop ? 5 : 20))
+      // Add a cross-section at either end of the junction table.
+      const cuts = []
+      const startRadius = mouths.get(nodeKey(a))
+      const endRadius = mouths.get(nodeKey(p))
+      if (startRadius && length > 4) cuts.push(Math.min(length * 0.38, startRadius))
+      if (endRadius && length > 4) cuts.push(length - Math.min(length * 0.38, endRadius))
+      cuts.push(length)
+      const distances = []
+      let last = 0
+      for (const cut of cuts) {
+        const count = Math.ceil((cut - last) / (loop ? 5 : 20))
+        for (let j = 1; j <= count; j++) distances.push(last + (cut - last) * j / count)
+        last = cut
+      }
       const dx = (p.x - a.x) / length, dz = (p.z - a.z) / length
-      for (let j = 1; j <= count; j++) {
-        const t = j / count
-        const b = j === count ? p : { x: mix(from.x,p.x,t), z: mix(from.z,p.z,t), y: mix(from.y,p.y,t) }
+      let previous = 0
+      for (const distance of distances) {
+        const t = distance / length
+        const b = distance === distances.at(-1) ? p : { x: mix(from.x,p.x,t), z: mix(from.z,p.z,t), y: mix(from.y,p.y,t) }
         const seg = {
-          id, s, a, b, dx, dz, len: length / count, name, lanes,
-          width: w / 10, yaw: Math.atan2(dx,-dz), one: !!(flags & 1), fast: !!(flags & 2),
+          id, s, a, b, dx, dz, len: distance - previous, name, lanes,
+          width: halfWidth(w, flags, lanes), yaw: Math.atan2(dx,-dz), one: !!(flags & 1), fast: !!(flags & 2),
           bridge: !!(flags & 4), tunnel: !!(flags & 8), major: !!(flags & 16), private: !!(flags & 32)
         }
+        previous = distance
         segments.push(seg)
         samples.push(b)
         s += seg.len
@@ -62,21 +85,13 @@ function buildRoute(parts, loop) {
     if(denom>.6 && stretch<denom*.49*Math.min(prev.len,q.len)){
       node.nx=-(prev.dz+q.dz)/denom
       node.nz=(prev.dx+q.dx)/denom
+    } else {
+      node.previous = { dx: prev.dx, dz: prev.dz }
     }
   }
   if(loop)Object.assign(samples.at(-1),{half:samples[0].half,nx:samples[0].nx,nz:samples[0].nz})
-  // Limit isolated spikes in the source profile, preserving graph nodes whenever possible.
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 1; i < samples.length - 1; i++) {
-      const left = segments[i-1], right = segments[i]
-      const y = mix(left.a.y, right.b.y, left.len / (left.len + right.len))
-      const margin = Math.min(left.len,right.len) * (left.fast ? 0.018 : 0.06)
-      samples[i].y = clamp(samples[i].y, y-margin, y+margin)
-    }
-  }
   for (const seg of segments) {
     const x = (seg.a.x + seg.b.x) / 2, z = (seg.a.z + seg.b.z) / 2
-    seg.grade = (seg.b.y - seg.a.y) / seg.len
     insert(grid, Math.floor(x / cell) * 10000 + Math.floor(z / cell), seg)
     insert(roadTiles,tileId(x,z),seg)
   }
@@ -89,8 +104,48 @@ function buildRoute(parts, loop) {
   }
 }
 
+function nodeKey(p) {
+  return Math.round(p.x * 10) * 262144 + Math.round(p.z * 10)
+}
+
 function buildNetwork() {
   const [ways, ring] = unpack(data)
+  const mouths = new Map()
+  const endpoints = new Map()
+  for (const [, w, flags, lanes, points] of ways) {
+    for (let i = 0; i < points.length; i += 3) {
+      const key = points[i] * 262144 + points[i + 1]
+      const entry = endpoints.get(key) ?? { count: 0, radius: 0 }
+      entry.count++
+      entry.radius = Math.max(entry.radius, halfWidth(w, flags, lanes) + 0.65)
+      endpoints.set(key, entry)
+      if (entry.count >= 2) mouths.set(key, Math.min(5, entry.radius))
+    }
+  }
+  // A short stub before the actual joint should not hide the next approach.
+  for (const [, , , , points] of ways) {
+    for (let i = 0; i < points.length; i += 3) {
+      const key = points[i] * 262144 + points[i + 1]
+      if (endpoints.get(key).count < 2) continue
+      for (const j of [i - 3, i + 3]) {
+        if (j < 0 || j >= points.length) continue
+        if (Math.hypot(points[i] - points[j], points[i + 1] - points[j + 1]) < 35) {
+          const stub = points[j] * 262144 + points[j + 1]
+          if (!mouths.has(stub)) mouths.set(stub, 2.5)
+        }
+      }
+    }
+  }
+  // In the two road tubes of Croix-Rousse, some samples follow the hill
+  // (up to 60 m above the bore). Interpolate between the two portal levels.
+  // Keep the higher parallel tube and the surface access road separate.
+  for (const [name, , flags, , pts] of ways) {
+    if (!(flags & 8) || name.toLowerCase() !== 'tunnel de la croix-rousse') continue
+    if (Math.abs(pts[0] - pts.at(-3)) > 17000) continue
+    for (let i = 0; i < pts.length; i += 3) {
+      pts[i + 2] = 1713 - 3 * clamp((pts[i] / 10 + 195) / 423, 0, 1)
+    }
+  }
   const used = new Set(ring.map(([id]) => id))
   const parts = ring.map(([id, direction]) => {
     const way = ways[id]
@@ -99,7 +154,7 @@ function buildNetwork() {
     for (let i = way[4].length-3; i >= 0; i -= 3) points.push(...way[4].slice(i,i+3))
     return [...way.slice(0,4), points]
   })
-  buildRoute(parts, true)
+  buildRoute(parts, true, mouths)
   // Join consecutive named ways for traffic without joining across different decks.
   const starts = new Map(), ends = new Map()
   const key = (w, i) => [w[0], w[2]&1, w[4].at(i), w[4].at(i+1), w[4].at(i+2)].join('/')
@@ -123,7 +178,7 @@ function buildNetwork() {
         else chain.unshift(ways[next])
       }
     }
-    buildRoute(chain,false)
+    buildRoute(chain, false, mouths)
   }
 }
 buildNetwork()
@@ -132,7 +187,7 @@ buildNetwork()
 // "end" is -1 at the start of a route, 1 at its end and 0 along the way.
 export const junctions = new Map()
 {
-  const code = p => (Math.round(p.x * 10) + 100000) * 262144 + Math.round(p.z * 10) + 100000
+  const code = nodeKey
   const seen = new Map()
   for (const route of network) {
     route.segments.forEach((q, i) => {
@@ -143,9 +198,9 @@ export const junctions = new Map()
   for (const route of network) {
     route.segments.forEach((q, i) => {
       const first = i === 0 && !route.loop
-      if (seen.get(code(q.a)) > 1) insert(junctions, code(q.a), { id: route.id, s: q.s, end: first ? -1 : 0, y: q.a.y, x: q.a.x, z: q.a.z })
+      if (seen.get(code(q.a)) > 1) insert(junctions, code(q.a), { id: route.id, s: q.s, end: first ? -1 : 0, point: q.a, y: q.a.y, x: q.a.x, z: q.a.z })
       if (i === route.segments.length - 1 && !route.loop && seen.get(code(q.b)) > 1) {
-        insert(junctions, code(q.b), { id: route.id, s: route.end, end: 1, y: q.b.y, x: q.b.x, z: q.b.z })
+        insert(junctions, code(q.b), { id: route.id, s: route.end, end: 1, point: q.b, y: q.b.y, x: q.b.x, z: q.b.z })
       }
     })
   }
@@ -153,6 +208,125 @@ export const junctions = new Map()
     route.nodes = []
     for (const q of route.segments) if (junctions.has(code(q.a))) route.nodes.push({ s: q.s, key: code(q.a) })
     if (!route.loop && junctions.has(code(route.segments.at(-1).b))) route.nodes.push({ s: route.end, key: code(route.segments.at(-1).b) })
+  }
+}
+
+// Keep a single elevation per connected deck. Relax the grade on short links
+// before flattening the mouths, so the step is not pushed onto the next street.
+function settleNetwork() {
+  const constrained = []
+  const medians = []
+  // Smooth isolated profile noise before linking roads at the same elevation.
+  for (const route of network) {
+    for (let i = 1; i < route.segments.length; i++) {
+      const left = route.segments[i - 1]
+      const right = route.segments[i]
+      if (junctions.has(nodeKey(right.a))) continue
+      const y = mix(left.a.y, right.b.y, left.len / (left.len + right.len))
+      const margin = Math.min(left.len, right.len) * (left.fast ? 0.018 : 0.06)
+      right.a.y = clamp(right.a.y, y - margin, y + margin)
+    }
+  }
+  for (const entries of junctions.values()) {
+    const decks = []
+    for (const entry of entries) {
+      let deck = decks.find(d => Math.abs(d.y - entry.y) < 1.65)
+      if (!deck) {
+        deck = { y: entry.y, entries: [] }
+        decks.push(deck)
+      }
+      deck.entries.push(entry)
+    }
+    for (const deck of decks) {
+      if (deck.entries.length < 2) continue
+      const arms = deck.entries.reduce((n, e) => n + (e.end ? 1 : 2), 0)
+      let radius = 0
+      for (const e of deck.entries) radius = Math.max(radius, segmentAt(e.s).width + 0.65)
+      for (const e of deck.entries) {
+        e.point.level = deck
+        if (arms >= 3 || e.end) e.point.radius = radius
+        if (e.end && !e.point.cap) e.point.cap = true
+      }
+    }
+  }
+  for (const route of network) {
+    if (route.loop) {
+      const first = route.samples[0]
+      const last = route.samples.at(-1)
+      last.level = first.level ?? first
+      last.radius = first.radius
+    }
+    for (let i = 0; i < route.segments.length; i++) {
+      const q = route.segments[i]
+      const prev = route.segments[i - 1]
+      const next = route.segments[i + 1]
+      const nearStub = (prev?.len < 3.5 && prev.a.radius) || (next?.len < 3.5 && next.b.radius)
+      const a = q.a.level ?? q.a
+      const b = q.b.level ?? q.b
+      const radius = Math.max(q.a.radius ?? 0, q.b.radius ?? 0)
+      const flat = (radius > 0 || nearStub) && q.len <= 5.01
+      const limit = flat ? 0 : q.len * (q.fast ? 0.072 : 0.165)
+      constrained.push({ a, b, limit, maxRise: q.len * (flat ? 0.008 : q.fast ? 0.08 : 0.17) })
+
+      // Parallel carriageways can overlap by a few centimetres after widening.
+      // Match their crossfall without pulling a bridge down to the road below.
+      if (!q.one || q.tunnel || q.bridge || q.fast) continue
+      const candidates = nearbySegments(q.a.x, q.a.z, q.width + 10)
+      for (const other of candidates) {
+        if (other.tunnel || other.bridge || other.name !== q.name) continue
+        if (other.dx * q.dx + other.dz * q.dz > -0.94) continue
+        const x = q.a.x - other.a.x
+        const z = q.a.z - other.a.z
+        const t = (x * other.dx + z * other.dz) / other.len
+        if (t < 0 || t > 1) continue
+        const gap = Math.abs(x * other.dz - z * other.dx) - q.width - other.width
+        if (gap > 1.6 || gap < -2.5) continue
+        if (Math.abs(q.a.y - mix(other.a.y, other.b.y, t)) > 2.4) continue
+        medians.push({ a, left: other.a.level ?? other.a, right: other.b.level ?? other.b, t })
+      }
+    }
+  }
+  for (let pass = 0; pass < 14; pass++) {
+    for (const { a, left, right, t } of medians) {
+      const correction = (mix(left.y, right.y, t) - a.y) / 2
+      a.y += correction
+      left.y -= correction * (1 - t)
+      right.y -= correction * t
+    }
+    for (const { a, b, limit } of constrained) {
+      const rise = b.y - a.y
+      if (Math.abs(rise) <= limit) continue
+      const correction = (rise - clamp(rise, -limit, limit)) / 2
+      a.y += correction
+      b.y -= correction
+    }
+  }
+  // Propagate the hard grade bound on hills where a flat table is impossible.
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { a, b, maxRise } of constrained) {
+      if (a.y > b.y + maxRise) {
+        a.y = b.y + maxRise
+        changed = true
+      } else if (b.y > a.y + maxRise) {
+        b.y = a.y + maxRise
+        changed = true
+      }
+    }
+  }
+  for (const route of network) {
+    for (const p of route.samples) {
+      if (p.level) p.y = p.level.y
+      p.level = undefined
+    }
+    for (const q of route.segments) q.grade = (q.b.y - q.a.y) / q.len
+  }
+  for (const entries of junctions.values()) {
+    for (const entry of entries) {
+      entry.y = entry.point.y
+      delete entry.point
+    }
   }
 }
 
@@ -181,7 +355,11 @@ export function segmentAt(s) {
 export const zone = s => segmentAt(s).name
 export const highway = s => segmentAt(s).fast
 export const tunnel = s => segmentAt(s).tunnel
-export const width = s => segmentAt(s).width
+export function width(s) {
+  const q = segmentAt(s)
+  const t = clamp((wrap(s) - q.s) / q.len, 0, 1)
+  return mix(q.a.half ?? q.width, q.b.half ?? q.width, t)
+}
 export const bounds = (s, offset, margin) => {
   const limit = Math.max(0,width(s)-margin)
   return clamp(offset,-limit,limit)
@@ -194,7 +372,7 @@ export function laneOffset(s,lane,direction=1) {
   const q = segmentAt(s), n = laneCount(s)
   if (q.lanes === 1) return 0
   const k = (Math.min(lane,n-1)+0.5)/n
-  return q.width * (q.one ? 2*k-1 : direction*k)
+  return width(s) * (q.one ? 2*k-1 : direction*k)
 }
 export function road(s,offset=0) {
   const {a,dx,dz,yaw,grade,s:start,len} = segmentAt(s)
@@ -202,7 +380,43 @@ export function road(s,offset=0) {
   return {x:a.x+dx*d-dz*offset, z:a.z+dz*d+dx*offset, y:a.y+d*grade, yaw, grade}
 }
 
-export function nearest(x,z,except=-1,range=60,only=-1,level,filter) {
+// Civilian cars interpolate between lanes as they turn. Use this same pose
+// for collision detection, traffic planning and display.
+export function trafficPose(t) {
+  const pose = road(t.s, t.offset)
+  if (t.blend > 0) {
+    const k = t.blend * t.blend * (3 - 2 * t.blend)
+    pose.x = mix(pose.x, t.bx, k)
+    pose.y = mix(pose.y, t.by, k)
+    pose.z = mix(pose.z, t.bz, k)
+    const heading = pose.yaw + t.angle + (t.direction < 0 ? Math.PI : 0)
+    const delta = t.byaw - heading
+    pose.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * k
+    pose.grade = mix(pose.grade, t.bgrade * t.direction, k)
+  }
+  return pose
+}
+
+// Candidate streets close enough to intersect a short strip of sidewalk or paint.
+export function nearbySegments(x, z, radius) {
+  const segments = []
+  const r = radius + 10
+  for (let i = Math.floor((x - r) / cell); i <= Math.floor((x + r) / cell); i++) {
+    for (let j = Math.floor((z - r) / cell); j <= Math.floor((z + r) / cell); j++) {
+      const bucket = grid.get(i * 10000 + j)
+      if (!bucket) continue
+      for (const q of bucket) {
+        const d = clamp((x - q.a.x) * q.dx + (z - q.a.z) * q.dz, 0, q.len)
+        if ((q.a.x + d * q.dx - x) ** 2 + (q.a.z + d * q.dz - z) ** 2 <= radius ** 2) {
+          segments.push(q)
+        }
+      }
+    }
+  }
+  return segments
+}
+
+export function nearest(x,z,except=-1,range=60,only=-1,level,filter,margin,heading) {
   let best = range*range, result
   const r = range+10
   for (let i=Math.floor((x-r)/cell); i<=Math.floor((x+r)/cell); i++) {
@@ -215,11 +429,17 @@ export function nearest(x,z,except=-1,range=60,only=-1,level,filter) {
         const along = clamp((x-a.x)*dx+(z-a.z)*dz,0,len)
         const square = (x-a.x-dx*along)**2+(z-a.z-dz*along)**2
         if (square>=best) continue
+        if (margin !== undefined && square > (width(segment.s + along) + margin) ** 2) continue
         const y = a.y + grade*along
         if (level!==undefined && Math.abs(y-level)>1.65) continue
-        best = square
+        let score = square
+        if (heading !== undefined) {
+          score += 3 * Math.sin(segment.yaw - heading) ** 2
+          if (score >= best) continue
+        }
+        best = score
         result = {segment, s:segment.s+along, offset:(z-a.z)*dx-(x-a.x)*dz,
-          yaw:segment.yaw, distance:Math.sqrt(best), y}
+          yaw:segment.yaw, distance:Math.sqrt(square), y}
       }
     }
   }
@@ -230,18 +450,42 @@ export function locate(car, previous) {
   const prevY=road(previous).y
   const current = nearest(car.x,car.z,-1,22,axis(previous).id,prevY)
   const aligned = current && Math.abs(Math.cos(car.yaw-current.yaw))>0.79
-  const interior = current && current.distance<current.segment.width-.5
+  const interior = current && current.distance < width(current.s) - 0.5
   const end = current && Math.abs(current.offset)+.15<current.distance
-  const p = aligned && interior && !end ? current :
-    nearest(car.x,car.z,-1,18,-1,current?.y ?? prevY) ?? current
+  let p = current
+  const leavingLane = current && current.distance > Math.min(1.2, width(current.s) * 0.45) && Math.abs(Math.sin(car.yaw - current.yaw)) > 0.16
+  if (!aligned || !interior || end || leavingLane) {
+    // At a fork, unrelated roads (e.g. a car park ramp) can pass even closer
+    // than the exit. Prefer branches connected at the current junction.
+    const options = new Set([axis(previous).id])
+    for (const node of axis(previous).nodes) {
+      if (Math.abs(delta(node.s, previous)) > 18) continue
+      for (const entry of junctions.get(node.key)) {
+        if (Math.abs(entry.y - prevY) < 1.65) options.add(entry.id)
+      }
+    }
+    const connected = q => options.has(q.id)
+    p = nearest(car.x, car.z, -1, 18, -1, prevY, connected, 0.4, car.yaw)
+      ?? nearest(car.x, car.z, -1, 18, -1, prevY, undefined, 0.4)
+      ?? current
+  }
   if (!p) return {s:previous,offset:0,yaw:road(previous).yaw}
   return {s:p.s,offset:p.offset,yaw:p.yaw}
 }
 
-export function crossing(x,z,s,margin=0) {
-  const next=nearest(x,z,axis(s).id,22,-1,road(s).y)
-  return next && next.distance<next.segment.width+margin ? next : null
+// The road centreline can switch by a few decimetres on a sloped junction.
+// Limit vertical movement by distance travelled, with a slow settling speed at rest.
+export function followSurface(car, s, dt) {
+  const targetY = road(s).y
+  const maxRise = (Math.hypot(car.speed, car.lateral) * 0.18 + 0.35) * dt
+  car.y += clamp(targetY - car.y, -maxRise, maxRise)
 }
+
+export function crossing(x,z,s,margin=0) {
+  return nearest(x, z, axis(s).id, 22, -1, road(s).y, undefined, margin) ?? null
+}
+
+settleNetwork()
 
 export const destinations = [
   // The car park at the end of the square, facing back towards the city.

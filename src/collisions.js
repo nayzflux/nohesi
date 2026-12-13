@@ -1,5 +1,5 @@
-import { clamp } from './physics.js'
-import { axis, bounds, crossing, road, wrap } from './road.js'
+import { clamp, playerHalfWidth, playerHalfLength, trafficHalfWidth, trafficHalfLength } from './physics.js'
+import { axis, bounds, crossing, locate, road, wrap, trafficPose } from './road.js'
 
 // Work in the road's local frame: x across the lanes, z along the road.
 // Angular velocity is positive when the nose moves to the right.
@@ -98,7 +98,7 @@ function barrier(b, s) {
 
 // Project cars from both streets into one frame at a junction.
 function trafficBody(t, origin) {
-  const pose = road(t.s, t.offset)
+  const pose = trafficPose(t)
   if (Math.abs(pose.y - origin.y) > 1.65) return null
   const dx = pose.x - origin.x
   const dz = pose.z - origin.z
@@ -111,7 +111,7 @@ function trafficBody(t, origin) {
   const vx = t.sideSpeed * cos + t.direction * t.speed * sin
   const vz = t.direction * t.speed * cos - t.sideSpeed * sin
   const mass = [1370, 1820, 1540, 2360][t.type % 4]
-  const b = body(x, z, t.angle + turn, mass, 0.9, 2.15, vx, vz, t.spin)
+  const b = body(x, z, t.angle + turn, mass, trafficHalfWidth, trafficHalfLength, vx, vz, t.spin)
   return Object.assign(b, { vehicle: t, initialX: x, initialZ: z, sin, cos })
 }
 
@@ -122,7 +122,7 @@ function terminal(player, car, s, origin) {
   const nz = s < route.start + 1 ? -1 : 1
   const distance = (car.x - origin.x) * Math.sin(origin.yaw) - (car.z - origin.z) * Math.cos(origin.yaw)
   if (distance * nz <= 0) return null
-  const point = { x: player.x, z: 0, nx: 0, nz, depth: 0 }
+  const point = { x: player.x, z: 0, nx: 0, nz, depth: Math.abs(distance) }
   const fixed = body(player.x, 0, 0, Infinity, 1, 1, 0, 0, 0)
   return { point, severity: resolve(player, fixed, point, true), wall: true }
 }
@@ -134,7 +134,7 @@ export function collide(game) {
   const cos = Math.cos(angle)
   const vx = car.speed * sin + car.lateral * cos
   const vz = car.speed * cos - car.lateral * sin
-  const player = body(location.offset, 0, angle, 1450, 0.99, 2.3, vx, vz, car.yawRate)
+  const player = body(location.offset, 0, angle, 1450, playerHalfWidth, playerHalfLength, vx, vz, car.yawRate)
   const bodies = [player]
   const origin = road(location.s)
   for (const t of traffic) {
@@ -173,7 +173,7 @@ export function collide(game) {
     const dx = b.x - b.initialX
     const dz = b.z - b.initialZ
     t.s = wrap(t.s + dz * b.cos + dx * b.sin)
-    t.offset = bounds(t.s, t.offset + dx * b.cos - dz * b.sin, 0.95)
+    t.offset = bounds(t.s, t.offset + dx * b.cos - dz * b.sin, trafficHalfWidth + 0.05)
     t.sideSpeed = b.vx * b.cos - b.vz * b.sin
     t.speed = (b.vz * b.cos + b.vx * b.sin) * t.direction
     t.spin = clamp(b.spin, -5, 5)
@@ -184,11 +184,11 @@ export function collide(game) {
   car.speed = player.vz * cos + player.vx * sin
   car.lateral = player.vx * cos - player.vz * sin
   car.yawRate = clamp(player.spin, -5, 5)
-  location.offset = player.x
-  location.s = wrap(location.s + player.z)
-  const p = road(location.s, location.offset)
-  location.yaw = p.yaw
-  car.x = p.x
-  car.z = p.z
+  // Apply only the contact displacement. Rebuilding the whole pose from s
+  // would teleport the car sideways at sharp bends and at route endpoints.
+  const shift = player.x - location.offset
+  car.x += shift * Math.cos(location.yaw) + player.z * Math.sin(location.yaw)
+  car.z += shift * Math.sin(location.yaw) - player.z * Math.cos(location.yaw)
+  Object.assign(location, locate(car, location.s))
   return { ...contact, side, forward: vz, wall: impact.wall, severity: impact.severity, time: game.elapsed }
 }

@@ -1,11 +1,20 @@
 import { raw, hasTile, release, tileId, size } from './lyon.js'
-import { nearest,roadTiles } from './road.js'
+import { nearest, roadTiles, nearbySegments } from './road.js'
+import { streetSurface, clearIntervals, crosswalks, paintCrosswalk } from './pavement.js'
 import { polygon } from './map-mesh.js'
 import * as T from 'three'
 
-const water=new T.ShaderMaterial({
+export const water=new T.ShaderMaterial({
   side:T.DoubleSide, fog:true,
-  uniforms:T.UniformsUtils.clone(T.UniformsLib.fog),
+  uniforms: {
+    ...T.UniformsUtils.clone(T.UniformsLib.fog),
+    time: { value: 0 },
+    sun: { value: new T.Vector3() },
+    horizon: { value: new T.Color() },
+    daylight: { value: 1 },
+    direct: { value: 1 },
+    surfaceTag: { value: 1 }
+  },
   vertexShader:`
     varying vec3 world;
     #include <fog_pars_vertex>
@@ -18,12 +27,35 @@ const water=new T.ShaderMaterial({
   fragmentShader:`
     varying vec3 world;
     #include <fog_pars_fragment>
-    void main(){
-      vec3 d=normalize(cameraPosition-world);
-      float ripple=sin(world.z*3.1+sin(world.x*.73))+sin(world.z*6.7+world.x*.36);
-      vec3 c=mix(vec3(.029,.20,.205),vec3(.11,.38,.48),pow(1.-abs(d.y),2.));
-      c+=.014*ripple+.10*smoothstep(1.86,2.,ripple);
-      gl_FragColor=vec4(c,1.);
+    uniform float time, daylight, direct, surfaceTag;
+    uniform vec3 sun, horizon;
+    float hash(vec2 p) {
+      vec3 v = fract(p.xyx * vec3(.1031, .1030, .0973));
+      v += dot(v, v.yzx + 33.33);
+      return fract((v.x + v.y) * v.z);
+    }
+    float waves(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = smoothstep(0., 1., fract(p));
+      return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
+                 mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y) * 2. - 1.;
+    }
+    void main() {
+      vec3 eye = normalize(cameraPosition - world);
+      vec2 p = world.xz;
+      float t = time * 1.3;
+      float swell = waves(p * vec2(.23, .42) - vec2(.18, .35) * t);
+      float chop = waves(p * vec2(.86, 2.35) + vec2(-.52, .31) * t + swell);
+      float fine = waves(p * vec2(3.12, 6.7) - t * .92 + chop);
+      float lod = 1. - smoothstep(25., 145., length(cameraPosition - world));
+      vec3 n = normalize(vec3(.073 * chop + .029 * fine * lod, 1., .052 * swell + .058 * fine * lod));
+      vec3 ray = reflect(-eye, n);
+      float fresnel = pow(1. - max(0., dot(eye, n)), 3.);
+      vec3 river = mix(vec3(.012, .089, .099), vec3(.034, .185, .171), .5 + .32 * swell + .16 * chop);
+      vec3 c = mix(river * daylight, horizon * (.65 + ray.y * .24), .08 + .79 * fresnel);
+      float spec = max(0., dot(ray, sun));
+      c += vec3(1., .82, .56) * direct * (1.75 * pow(spec, 600.) + .24 * pow(spec, 50.));
+      gl_FragColor = vec4(c, surfaceTag);
       #include <colorspace_fragment>
       #include <fog_fragment>
     }`
@@ -71,7 +103,7 @@ function cut(tile,stride,count) {
   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
     for(const q of roadTiles.get(tile.key+u*1000+v)||[]){
       const {a,b,dx,dz,len,grade,width}=q
-      const r=width+stride*1.42
+      const r = Math.max(width, a.half ?? 0, b.half ?? 0) + stride * 1.42
       if(q.tunnel)portals.push(q)
       const xMin=Math.max(0,Math.ceil((Math.min(a.x,b.x)-r-x0)/stride))
       const xMax=Math.min(count,Math.floor((Math.max(a.x,b.x)+r-x0)/stride))
@@ -181,6 +213,8 @@ export function surface(tile,batch) {
 }
 
 const tubeLamp=new T.MeshBasicMaterial({color:0xfff1cb,side:T.DoubleSide})
+tubeLamp.color.multiplyScalar(2.4)
+
 function strip(batch,a,b,w,offset,color,lift=0,mat,uv=1,dy=0) {
   const dx=b[0]-a[0], dz=b[2]-a[2], len=Math.hypot(dx,dz)
   if (len<.01)return
@@ -189,29 +223,20 @@ function strip(batch,a,b,w,offset,color,lift=0,mat,uv=1,dy=0) {
 }
 
 export function streets(tile,batch,asphalt) {
+  const crossings = []
+  for (let i = -1; i <= 1; i++) {
+    for (let j = -1; j <= 1; j++) {
+      const neighbour = terrain(tile.x0 + i * size, tile.z0 + j * size)
+      crossings.push(...crosswalks(neighbour))
+    }
+  }
+  for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
   for(const q of roadTiles.get(tile.key) || []) {
     const {a,b,width:w,len,lanes,dx,dz,grade,tunnel,bridge}=q
     const at=(d,o=0,y=0)=>[a.x+dx*d-dz*o,a.y+grade*d+y,a.z+dz*d+dx*o]
     const point=p=>[p.x,p.y,p.z,p.nx??-dz,p.nz??dx]
     const A=point(a),B=point(b)
-    const edgePoint=(p,width)=>[p[0]+p[3]*width,p[1],p[2]+p[4]*width]
-    const startWidth=a.half??w,endWidth=b.half??w
-    batch.face(edgePoint(A,-startWidth),edgePoint(A,startWidth),edgePoint(B,endWidth),edgePoint(B,-endWidth),
-      tunnel?0x99949a:0xffffff,asphalt,2*w/10,len/9)
-    // Fill outside corners and junction mouths.
-    if (len>1.5 && (!q.fast || a.nx===undefined)) {
-      const corners=[]
-      for(let i=0;i<8;i++) corners.push(at(w*Math.cos(i*Math.PI/4),w*Math.sin(i*Math.PI/4),-.018))
-      for(let i=0;i<8;i++) batch.face(at(0,0,-.018),corners[i],corners[(i+1)%8],null,0x53545c)
-    }
-    for(let lane=1;lane<lanes;lane++){
-      const offset=w*(2*lane/lanes-1)
-      const period=q.fast?13:7
-      for(let d=Math.floor(q.s/period)*period-q.s;d<len;d+=period) {
-        const end=Math.min(d+period*.42,len)
-        if(end>0) strip(batch,at(Math.max(d,0)),at(end),.135,offset,0xeee9d9,.025)
-      }
-    }
+    streetSurface(q, batch, asphalt, crossings)
     const mid=at(len/2)
     if(tunnel) {
       strip(batch,A,B,2*w+1,0,0x514b4c,5.9)
@@ -220,6 +245,10 @@ export function streets(tile,batch,asphalt) {
         strip(batch,A,B,.02,side*w,0xef9243,1.12,undefined,1,.28)
         strip(batch,A,B,.38,side*w*.7,0x353336,5.8)
         for(let d=Math.floor(q.s/9)*9-q.s;d<len;d+=9){
+          if (d >= 0) {
+            batch.tubes ??= []
+            batch.tubes.push(...at(d, side * w * 0.7, 5.7))
+          }
           if(d+3>0)strip(batch,at(Math.max(d,0)),at(Math.min(d+3,len)),.29,side*w*.7,0xffffff,5.76,tubeLamp)
         }
         for(let d=Math.ceil(q.s/18)*18-q.s;d<len;d+=18){
@@ -233,25 +262,6 @@ export function streets(tile,batch,asphalt) {
       const below=nearest(mid[0],mid[2],q.id,10,-1,undefined,s=>s.a.y<mid[1]-2)
       if(!below && Math.floor(q.s/42)!==Math.floor((q.s+len)/42)&&mid[1]>ground(mid[0],mid[2])+3)
         batch.prop(mid[0],mid[1]-5.5,mid[2],w*1.35,10,1.7,0xaa9e8d,q.yaw)
-    }
-    for(const side of [-1,1]){
-      const curb=at(len/2,side*(w+.35))
-      const other=nearest(curb[0],curb[2],q.id,12,-1,mid[1])
-      const open=other && other.distance<other.segment.width+1.1 &&
-        (!q.fast || Math.abs(other.segment.dx*dx+other.segment.dz*dz)<.96)
-      if(q.fast || bridge || tunnel) strip(batch,A,B,.14,side*(w-.29),0xefefdd,.026)
-      if(open||tunnel||Math.abs(startWidth-w)>.65||Math.abs(endWidth-w)>.65) continue
-      const edge=side*(w+.09)
-      if(bridge || q.fast) {
-        strip(batch,A,B,.04,edge,0xb8afa4,-.92,undefined,1,1.21)
-        strip(batch,A,B,.16,edge,0xadb5bc,.61,undefined,1,.29)
-        strip(batch,A,B,.18,edge,0xe4e0ce,.9)
-        for(let i=0;i<len;i+=4) batch.prop(...at(i,edge,.49),.15,.85,.16,0x756f68,q.yaw)
-      } else {
-        strip(batch,A,B,.1,edge,0xaaa090,-.45,undefined,1,.57)
-        strip(batch,A,B,1.48,side*(w+.78),0xc8beac,.12)
-        strip(batch,A,B,.18,edge,0xe6dac4,.14)
-      }
     }
   }
 }
@@ -274,8 +284,16 @@ export function paths(tile,batch) {
         const mid=nearest((x+prev[0])/2,(z+prev[2])/2,-1,12,-1,undefined,s=>!s.tunnel)
         const crosses=mid && mid.distance<mid.segment.width+.4
         if(rail || bank || (bridge || (!inside&&!previousInside&&!crosses)) && Math.abs(next[1]-prev[1])<4){
-          if (kind==='retaining_wall') strip(batch,prev,next,.14,0,0x988b78,-2,undefined,1,2.4)
-          else if (!inside||bank) strip(batch,prev,next,width,0,rail?0x77766b:cycle?0xa9614c:0xd5c8ae)
+          if (!rail && !bank && !bridge && kind !== 'steps') {
+            const distance = Math.hypot(x - prev[0], z - prev[2])
+            const roads = nearbySegments((prev[0] + x) / 2, (prev[2] + z) / 2, distance / 2 + width + 11)
+            const wall = kind === 'retaining_wall'
+            const point = t => prev.map((v, k) => v + (next[k] - v) * t)
+            for (const [from, to] of clearIntervals(prev, next, roads, wall ? 0.3 : width / 2 + 0.15)) {
+              if (wall) strip(batch, point(from), point(to), 0.14, 0, 0x988b78, -2, undefined, 1, 2.4)
+              else strip(batch, point(from), point(to), width, 0, cycle ? 0xa9614c : 0xd5c8ae)
+            }
+          } else if (!inside || bank) strip(batch, prev, next, width, 0, rail ? 0x77766b : cycle ? 0xa9614c : 0xd5c8ae)
           if(bank){
             for(const side of [-1,1]) {
               strip(batch,prev,next,.12,side*width/2,0xe5dac7,.02)

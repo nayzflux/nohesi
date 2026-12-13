@@ -1,10 +1,11 @@
+import { registerFronts } from './storefronts.js'
 import models from './map/models.js'
 import monuments from './map/monuments.js'
 import { unpack, tileId } from './lyon.js'
 import { ground } from './terrain.js'
 import { polygon } from './map-mesh.js'
 import { nearest } from './road.js'
-import { wallLayout, clad, trim } from './facades.js'
+import { wallLayout, clad, trim, photographs } from './facades.js'
 
 const stone=[0xfff6e8,0xebb589,0xffddb4,0xecc697,0xf2c8a9,0xffe6c6,0xe6d7c3]
 const tiles=[0xa9624d,0xc37851,0xa45640,0xb16c50,0x97594b]
@@ -23,6 +24,31 @@ const detailed=unpack(monuments).map(([id,p,idx])=>{
   const tower=[62,64,66,123].includes(id)
   return {id,coords,idx,x,z,key:tileId(x,z),tower}
 })
+// The survey supplies the distant wall. Closer up, use a small vocabulary
+// of district-specific details, including on blocks missing from CityGML.
+function finishFor(x, z, seed, modern, materials) {
+  if (modern) {
+    const quays = x < -860 && z > 1550
+    return {
+      material: quays ? materials.quays : materials.business,
+      tint: quays ? [0xf8f2e7, 0xb1c4cb, 0xb9c2c4, 0xd5c0ac][seed % 4] : glass[seed % 4]
+    }
+  }
+  if (x > -890 && x < -395 && z > -1050 && z < 465) {
+    const ochres = [0xf6c482, 0xeb9c72, 0xf6d8af, 0xe7ae86, 0xf0c196]
+    return { material: materials.renaissance, tint: ochres[seed % ochres.length] }
+  }
+  if (x > -1050 && x < 440 && z > -2750 && z < -1390) {
+    return { material: materials.canut, tint: [0xffe6bc, 0xe4c6a9, 0xf2bc89, 0xf5daba][seed % 4] }
+  }
+  const peninsula = x > -395 && x < 285 && z >= -1390 && z < 710
+  const limestone = [0xfff3dd, 0xf2d6ad, 0xf8e8d0, 0xe6c6a2]
+  return {
+    material: materials.stone[peninsula ? seed % 2 + 1 : seed % 4],
+    tint: peninsula ? limestone[seed % 4] : stone[seed % stone.length]
+  }
+}
+
 function namedBuilding(x,z) {
   if(Math.hypot(x+1215,z-2798)<70) return 'museum'
   if(Math.hypot(x+863,z+499)<50) return 'basilica'
@@ -35,6 +61,7 @@ function namedBuilding(x,z) {
 
 export function architecture(tile,batch,materials,far=false) {
   const {business,church,hall}=materials
+  if (!far) tile.fronts = []
   for(const {id,key,coords,idx,tower} of detailed) {
     if(key!==tile.key||far&&!tower&&![16,27,45,311].includes(id))continue
     const sacred=[6,13,16,55,56,57,58,297].includes(id)
@@ -69,7 +96,9 @@ export function architecture(tile,batch,materials,far=false) {
   }
   // CityGML triangles: project the facade texture in metres along each wall.
   // All triangles in a plane share the same UV origin, including cut-out walls.
-  if(models[tile.key]) for(const [bridge,xyz,indices] of unpack(models[tile.key])){
+  const buildings = models[tile.key] ? unpack(models[tile.key]) : []
+  for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
+    const photos = !far && photographs[tile.key]?.[id]
     let x=0,z=0,base=Infinity,top=-Infinity
     const points=[]
     for(let i=0;i<xyz.length;i+=3) {
@@ -87,10 +116,15 @@ export function architecture(tile,batch,materials,far=false) {
     const modern=(!['basilica','hotel','pencil','opera'].includes(special) &&
       (top-base>40 || x>1320 && x<2250 && z>-740 && z<400 || z>1390 && x<-860))
     const seed=hash(x,z)
-    const classic=materials.stone[seed%4]
+    const finish = finishFor(x, z, seed, modern, materials)
     const layout=far||bridge?null:wallLayout(points,indices)
-    if(layout&&!special)for(const wall of layout.groups.values())trim(batch,wall,seed,modern)
-    const facade=modern?glass[seed%glass.length]:stone[seed%stone.length]
+    if (layout && !special) {
+      for (const wall of layout.groups.values()) {
+        if (wall.triangles) registerFronts(tile.fronts, wall)
+        trim(batch, wall, seed, modern, finish.material)
+      }
+    }
+    const facade = finish.tint
     const roof=modern?0x8795a1:tiles[seed%tiles.length]
     for(let i=0;i<indices.length;i+=3) {
       const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
@@ -115,7 +149,7 @@ export function architecture(tile,batch,materials,far=false) {
       } else {
         const glassWall=modern || special==='pencil'&&a[1]>210
         const color=special==='pencil'?0xc38261:facade
-        clad(batch,a,b,c,layout.faces[i/3],color,glassWall?business:classic,glassWall,seed)
+        clad(batch,a,b,c,layout.faces[i/3],color,glassWall && !modern ? business : finish.material,glassWall, seed, false, photos?.[i])
       }
     }
   }
@@ -125,11 +159,11 @@ export function architecture(tile,batch,materials,far=false) {
     const outline=rings[0]
     const x=outline[0]/10,z=outline[1]/10
     const seed=hash(x,z),h=height/10
-    const classic=materials.stone[seed%4]
+    const finish = finishFor(x, z, seed, style, materials)
     const base=ground(x,z)
     const top=base+h
     const eave=top-(pitched?Math.min(2,h*.2):0)
-    const tint=style?glass[seed%4]:stone[seed%stone.length]
+    const tint = finish.tint
     const roof=style?0x889299:tiles[seed%5]
     // Preserve interior courtyards. On small gabled blocks, use a pitched cap.
     const cap=pitched && rings.length===1 && outline.length===8
@@ -142,10 +176,16 @@ export function architecture(tile,batch,materials,far=false) {
       const bays=Math.max(1,Math.round(len/(style?2.45:2.8+seed%5*.18)))
       const floors=Math.max(1,Math.round((eave-base)/(style?3.7:3.26)))
       const v=(bottom-base)/(eave-base)*floors/4
-      batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far||len<1.22?undefined:style?business:classic,1,1,
+      batch.face([ax,bottom,az],[bx,bottom,bz],B,A,tint,far || len < 1.22 ? undefined : finish.material,1,1,
         [0,v,bays/4,v,bays/4,floors/4,0,floors/4])
-      if(!far&&len>=6)trim(batch,{left:0,right:len,base,top:eave,dx:(bx-ax)/len,dz:(bz-az)/len,
-        plane:(az*bx-ax*bz)/len,origin:[ax,az]},seed,style)
+      if (!far && len >= 2.6) {
+        const dx = (bx - ax) / len
+        const dz = (bz - az) / len
+        const left = ax * dx + az * dz
+        const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz }
+        if (ring === outline) registerFronts(tile.fronts, wall)
+        trim(batch, wall, seed, style, finish.material)
+      }
       if(cap){
         batch.face(A,B,[(ring[0]+ring[4])/20,top,(ring[1]+ring[5])/20],null,roof)
       } else if(eave<top){

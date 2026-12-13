@@ -67,6 +67,7 @@ export function engine() {
     const data = noise.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
     layer('asphalt', noise, master, 'lowpass', 480, 1.3)
+    layer('rain', noise, master, 'bandpass', 3400, 0.58)
     layer('wind', noise, master, 'bandpass', 890, 0.63)
     layer('rubber', noise, master, 'bandpass', 980, 22)
     layer('squeal', noise, master, 'bandpass', 1840, 76)
@@ -156,7 +157,7 @@ export function engine() {
     source.start(context.currentTime + wait)
   }
 
-  function update(game, volume, rewinding) {
+  function update(game, volume, rewinding, raining) {
     if (!ready) return
     const { car, impact, location } = game
     if (game.horn || klaxon) sound(game.horn && !rewinding && volume > 0)
@@ -187,6 +188,8 @@ export function engine() {
     const braking = car.brakePressure * unit(speed * 8) * drive
     const modulation = Math.sin(time * 17) * 55 + Math.cos(time * 24) * 27
     mix('asphalt', Math.sqrt(speed) * 0.34 * drive, 1, 260 + speed * 285)
+    const spray = raining && !tunnel(location.s) ? 0.095 + 0.24 * Math.sqrt(speed) : 0
+    mix('rain', spray * drive, 1, 3300 - speed * 1100)
     mix('wind', speed ** 2 * 0.29 * drive, 1, 400 + speed * 620)
     mix('rubber', scrub * 1.65 + braking * 0.12, 1, 840 + speed * 470 + modulation)
     mix('squeal', scrub * 1.25, 1, 1500 + 500 * scrub + modulation * 1.7)

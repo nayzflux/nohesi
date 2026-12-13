@@ -2,6 +2,14 @@ export const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 export const smooth = (from, to, rate, dt) => to + (from - to) * Math.exp(-rate * dt)
 export const step = 1 / 240
 
+// Scale the footprint and the visible car together. Engine and tyre forces
+// stay in real vehicle units, independent of the map's gameplay scale.
+export const vehicleScale = 0.84
+export const playerHalfWidth = 1.035 * vehicleScale
+export const playerHalfLength = 2.32 * vehicleScale
+export const trafficHalfWidth = 0.9 * vehicleScale
+export const trafficHalfLength = 2.15 * vehicleScale
+
 const mass = 1450
 const gravity = 9.81
 const wheelbase = 2.46

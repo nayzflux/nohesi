@@ -15,7 +15,11 @@ https://geoservices.ign.fr/bdtopo
 https://geoservices.ign.fr/rgealti
 Tronçons routiers, altimétrie, hauteurs complémentaires du bâti.
 
-Métropole de Lyon · maquettes 3D texturées 2018, géométrie seule.
+Métropole de Lyon · maquettes 3D texturées 2018, géométrie et extraits photographiques.
+Licence Ouverte 2.0. Extraction du 13 décembre 2026.
+Façades des 1er, 2e, 3e, 4e et 5e arrondissements de Lyon.
+Coordonnées de texture adaptées aux triangles simplifiés, images regroupées en atlas WebP.
+Les devantures, enseignes et éclairages sont des interprétations du jeu.
 Conversion 3D Tiles par le LIRIS et modèles particuliers extraits des archives CityGML.
 https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon
 https://dataset-dl.liris.cnrs.fr/three-d-tiles-lyon-metropolis/2018/
