@@ -189,7 +189,8 @@ export function landHeight(x,z) {
   if(!tile) return ground(x,z)
   const {h,openings}=relief(tile)
   const u=(x-tile.x0)/stride,v=(z-tile.z0)/stride
-  const i=Math.floor(u),j=Math.floor(v),a=u-i,b=v-j,k=i+j*(count+1)
+  // A point a hair inside the far edge of the tile rounds onto that edge.
+  const i=Math.min(count-1,Math.floor(u)),j=Math.min(count-1,Math.floor(v)),a=u-i,b=v-j,k=i+j*(count+1)
   if(openings?.has(k))return openings.get(k)
   return h[k]*(1-Math.max(a,b))+h[k+count+2]*Math.min(a,b)+(a>b?h[k+1]:h[k+count+1])*Math.abs(b-a)
 }

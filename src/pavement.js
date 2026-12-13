@@ -1,5 +1,6 @@
 import { nearbySegments, nearest, width, road, wrap, segmentAt } from './road.js'
 import { reserve } from './clearance.js'
+import { decal } from './map-mesh.js'
 import { frame, sample, partners, adjacent, surfaceY, kerb, before, linked } from './surface.js'
 import { area, centroid, convexParts, isConvex, tidy, split, clip, subtract, covered, slices } from './polygons.js'
 
@@ -94,7 +95,7 @@ export function paintCrosswalk(crossing, batch) {
   function point(offset, along) {
     const x = centre.x + dx * offset + dz * along
     const z = centre.z + dz * offset - dx * along
-    return [x, surfaceY(owner, x, z) + 0.035, z]
+    return [x, surfaceY(owner, x, z) + 0.02, z]
   }
   const stripes = Math.floor(len / 0.94)
   for (let i = 0; i < stripes; i++) {
@@ -103,7 +104,7 @@ export function paintCrosswalk(crossing, batch) {
       const start = j * 0.73
       const end = start + 0.73
       batch.face(point(offset - 0.235, start), point(offset + 0.235, start),
-        point(offset + 0.235, end), point(offset - 0.235, end), 0xf2eee3)
+        point(offset + 0.235, end), point(offset - 0.235, end), 0xf2eee3, decal)
     }
   }
 }
@@ -343,7 +344,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       const b=i===steps?r:p.map((v,k)=>v+(r[k]-v)*i/steps)
       const end=lower(b)
       const low=Math.min(bottom,end)
-      exposed.face(a,b,[b[0],low,b[2]],[a[0],low,a[2]],shade)
+      batch.face(a,b,[b[0],low,b[2]],[a[0],low,a[2]],shade)
       bottom=end
       a=b
     }
@@ -360,7 +361,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     }
     const [cx, cz] = centroid(outline)
     worst = Math.max(worst, Math.abs(height(cx, cz) - mean))
-    const step = worst > .08 ? 1.5 : worst > .03 ? 2.2 : 3.2
+    if (worst < .008) return [outline]
+    const step = worst > .08 ? 1.6 : worst > .03 ? 2.4 : 4
     const cells = []
     for (const strip of slices(outline, a.x, a.z, dx, dz, step, INNER)) {
       cells.push(...slices(strip, a.x, a.z, -dz, dx, step * 1.25, INNER))
@@ -387,8 +389,10 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     part(span[1], 1, false)
   }
 
+  const bare = [Math.max(...f.walk[0]) < .2 || q.fast || q.tunnel, Math.max(...f.walk[1]) < .2 || q.fast || q.tunnel]
   for (const { p: outline } of lanes(q)) {
-    for (const cell of facets(outline)) {
+    const cells = facets(outline)
+    for (const cell of cells) {
       const top = cell.map(v => lift(v[0], v[1]))
       const uv = i => [top[i][0] / scale, top[i][2] / scale]
       for (let i = 1; i + 1 < top.length; i++) {
@@ -398,9 +402,9 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       edges(cell, (u, v, label) => {
         const p = lift(u[0], u[1]), r = lift(v[0], v[1])
         if (label.k === 'side') {
-          // Close the edge even where the sidewalk stops. The gap below an
-          // elevated deck stays open and the reserve clips any lower road.
-          skirt(p, r, q.bridge ? 0x797470 : 0x9e958a)
+          // A pavement closes its own side with a kerb. Without one the
+          // edge of the carriageway goes down to the ground.
+          if (bare[label.s]) skirt(p, r, q.bridge ? 0x797470 : 0x9e958a)
         } else if (label.k === 'end') {
           const n = label.n ? b : a
           if (n.terminal && !n.cap) skirt(p, r)
@@ -414,7 +418,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
             const low = [surfaceY(label.q, u[0], u[1]), surfaceY(label.q, v[0], v[1])]
             const step = Math.max(Math.abs(low[0] - p[1]), Math.abs(low[1] - r[1]))
             if (step > .012) batch.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], step > .25 ? 0x8a8379 : 0x55565a)
-            else if (shared) batch.face(p, r, [r[0], r[1] - .05, r[2]], [p[0], p[1] - .05, p[2]], 0x55565a)
+            else if (cells.length > 1) batch.face(p, r, [r[0], r[1] - .05, r[2]], [p[0], p[1] - .05, p[2]], 0x55565a)
           })
         }
       })
@@ -426,8 +430,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     const pieces = shared ? Math.max(1, Math.ceil((to - from) * len / 2.5)) : 1
     for (let i = 0; i < pieces; i++) {
       const u = from + (to - from) * i / pieces, v = from + (to - from) * (i + 1) / pieces
-      exposed.face(point(u, fraction, left, low), point(u, fraction, right, high),
-        point(v, fraction, right, high), point(v, fraction, left, low), color)
+      batch.face(point(u, fraction, left, low), point(u, fraction, right, high),
+        point(v, fraction, right, high), point(v, fraction, left, low), color, decal)
     }
   }
   const obstacles = [...others]
@@ -450,7 +454,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       for (let d = Math.floor((q.s + start * len) / period) * period - q.s; d < end * len; d += period) {
         const from = Math.max(start, d / len)
         const to = Math.min(end, (d + period * 0.42) / len)
-        if ((to - from) * len > 0.24) band(from, to, fraction, -0.067, 0.067, 0.024, 0.024, 0xeee9d9)
+        if ((to - from) * len > 0.24) band(from, to, fraction, -0.067, 0.067, 0.012, 0.012, 0xeee9d9)
       }
     }
   }
@@ -479,7 +483,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
           point(to,side,right*side,high),point(to,side,left*side,low),color)
       }
       if(q.fast || q.tunnel) {
-        band(from,to,side,-.36*side,-.22*side,.026,.026,0xefefdd)
+        band(from,to,side,-.36*side,-.22*side,.012,.012,0xefefdd)
         if(q.tunnel) continue
         if ((to-from)*len<.48) continue
         // Concrete toe, steel rail, top return and small retroreflectors.
@@ -571,8 +575,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
             batch.face(p, r, [r[0], low[1], r[2]], [p[0], low[0], p[2]], 0xa39a8b)
             const ex = v[0] - u[0], ez = v[1] - u[1], n = Math.hypot(ex, ez) || 1
             const ox = ez / n * .16, oz = -ex / n * .16
-            batch.face([u[0], gutter[0] + .009, u[1]], [v[0], gutter[1] + .009, v[1]],
-              [v[0] + ox, gutter[1] + .009, v[1] + oz], [u[0] + ox, gutter[0] + .009, u[1] + oz], 0x48474a)
+            batch.face([u[0], gutter[0] + .006, u[1]], [v[0], gutter[1] + .006, v[1]],
+              [v[0] + ox, gutter[1] + .006, v[1] + oz], [u[0] + ox, gutter[0] + .006, u[1] + oz], 0x48474a, decal)
           } else if (kind === 'walk' && facing) {
             batch.face(p, r, [r[0], r[1] - .08, r[2]], [p[0], p[1] - .08, p[2]], 0xaaa18f)
           } else {

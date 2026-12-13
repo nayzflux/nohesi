@@ -1,6 +1,105 @@
 import { nearest, nearbySegments, width as roadWidth } from './road.js'
 import { landHeight, ground, walkHeight } from './terrain.js'
 import { reserve } from './clearance.js'
+import { groundAt } from './ground.js'
+import { slices, area, reversed } from './polygons.js'
+import { texture } from './graphics.js'
+import { decal } from './map-mesh.js'
+import * as T from 'three'
+
+// Ribbons laid on the ground: a tramway, a cycle track, a path, a railway.
+// Their paint is one small picture each, so the rails and lines can never
+// part from the bed they are drawn on.
+const laid = new Map()
+function ribbon(kind) {
+  if (laid.has(kind)) return laid.get(kind)
+  const map = texture(64, 256, (ctx, w, h) => {
+    const bar = (x, width, color) => {
+      ctx.fillStyle = color
+      ctx.fillRect(x * w, 0, width * w, h)
+    }
+    ctx.clearRect(0, 0, w, h)
+    if (kind === 'rail') {
+      bar(0, 1, '#77726a')
+      ctx.fillStyle = '#5b4d40'
+      for (let y = 0; y < h; y += 32) ctx.fillRect(w * .07, y + 10, w * .86, 12)
+    } else if (kind === 'tram') bar(0, 1, '#7d8964')
+    else if (kind === 'cycle') {
+      bar(0, 1, '#a66050')
+      bar(0, .03, '#f2e5c7')
+      bar(.97, .03, '#f2e5c7')
+      ctx.fillStyle = '#f3ebcd'
+      ctx.fillRect(w * .485, 0, w * .03, h * .31)
+    }
+    if (kind === 'rail' || kind === 'tram' || kind === 'groove') for (const x of [.24, .76]) {
+      bar(x - .031, .062, '#363c40')
+      bar(x - .014, .028, '#a2a6a6')
+    }
+  })
+  map.wrapT = T.RepeatWrapping
+  const material = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide,
+    alphaTest: kind === 'groove' ? .5 : 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
+  laid.set(kind, material)
+  return material
+}
+
+const diagonal = Math.SQRT1_2
+
+// One stretch of ribbon, cut along the facets of whatever it lies on so that
+// it follows the ground exactly instead of spanning it in a straight line.
+function lay(batch, a, b, half, kind, plain, travel, length) {
+  let outline = [[a.x - a.nx * half, a.z - a.nz * half], [b.x - b.nx * half, b.z - b.nz * half],
+    [b.x + b.nx * half, b.z + b.nz * half], [a.x + a.nx * half, a.z + a.nz * half]]
+  if (area(outline) < 0) outline = reversed(outline)
+  if (Math.abs(area(outline)) < 1e-4) return
+  const dx = (b.x - a.x) / length, dz = (b.z - a.z) / length
+  const streets = nearbySegments((a.x + b.x) / 2, (a.z + b.z) / 2, half + length / 2 + 4).length > 0
+  // Where it runs: open ground only, streets and pavements only, or both.
+  let open = 5
+  if (streets) {
+    open = 0
+    for (const [x, z] of [...outline, [(a.x + b.x) / 2, (a.z + b.z) / 2]]) {
+      if (groundAt(x, z, ground(x, z) + 1, .5, 2.8).land) open++
+    }
+    // A footpath along a street is the pavement that is already there.
+    if (plain && !open) return
+  }
+  let pieces = [outline]
+  const cut = (nx, nz, step) => {
+    pieces = pieces.flatMap(p => slices(p, 0, 0, nx, nz, step))
+  }
+  if (open) {
+    cut(1, 0, 4)
+    cut(0, 1, 4)
+    cut(diagonal, -diagonal, 4 * diagonal)
+  }
+  if (streets) pieces = pieces.flatMap(p => slices(p, a.x, a.z, dx, dz, 2))
+  const period = kind === 'rail' ? 1.68 : kind === 'cycle' ? 4 : 3
+  for (const piece of pieces) {
+    let onRoad = false
+    let paved = 0
+    const top = piece.map(([x, z]) => {
+      let y
+      if (streets) {
+        const level = ground(x, z)
+        const under = groundAt(x, z, level + 1, .5, 2.8)
+        y = under.y + (under.land ? .03 : .02)
+        if (under.q && !under.walk) onRoad = true
+        if (!under.land) paved++
+      } else y = landHeight(x, z) + .03
+      const along = (x - a.x) * dx + (z - a.z) * dz, across = (z - a.z) * dx - (x - a.x) * dz
+      return [x, y, z, .5 + across / (2 * half), (travel + along) / period]
+    })
+    if (plain && paved === piece.length) continue
+    // Across a carriageway a tramway keeps its rails and gives up its bed.
+    const material = plain ? decal : ribbon(onRoad && kind === 'tram' ? 'groove' : kind)
+    for (let i = 1; i + 1 < top.length; i++) {
+      const [p, r, s] = [top[0], top[i + 1], top[i]]
+      batch.face(p.slice(0, 3), r.slice(0, 3), s.slice(0, 3), null, plain || 0xffffff, material, 1, 1,
+        plain ? undefined : [p[3], p[4], r[3], r[4], s[3], s[4]])
+    }
+  }
+}
 
 const mix=(a,b,t)=>a+(b-a)*t
 const clamp=(v,b)=>Math.max(-b,Math.min(v,b))
@@ -54,6 +153,20 @@ export function paths(tile,batch) {
     const half=width/2
     const line=controls(p,levels,stairs?3.2:rail||bank||wall?4:5.5)
     let prev,travel=0
+    // Anything that simply lies on the ground follows it facet by facet.
+    const flat=!bridge && !levels && !bank && !stairs && !wall
+    if(flat){
+      const sort=kind==='rail'?'rail':kind==='tram'?'tram':cycle?'cycle':null
+      const plain=sort?0:0xd9ccb7
+      for(let i=1;i<line.length;i++){
+        const a=line[i-1],b=line[i]
+        const length=Math.hypot(b.x-a.x,b.z-a.z)
+        if(length<.05)continue
+        lay(batch,a,b,half,sort,plain,travel,length)
+        travel+=length
+      }
+      continue
+    }
     for(const node of line) {
       const {x,z,nx,nz}=node
       const natural=ground(x,z)

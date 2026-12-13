@@ -12,6 +12,11 @@ const color = value => {
 }
 const solid = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide, flatShading:true })
 const paint = new T.MeshLambertMaterial({ flatShading:true })
+// Anything painted or laid flat on another surface: lane lines, crossings,
+// gutters, rails, cycle lanes. Drawn just in front of what it lies on, so the
+// two never flicker into each other however far away.
+export const decal = new T.MeshLambertMaterial({ vertexColors:true, side:T.DoubleSide, flatShading:true,
+  polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-8 })
 const landMaterial=new T.MeshLambertMaterial({vertexColors:true})
 const shapes = {
   box:new T.BoxGeometry(), crown:new T.IcosahedronGeometry(.55,0),

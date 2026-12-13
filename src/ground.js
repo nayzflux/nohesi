@@ -6,8 +6,8 @@ export { blockAt } from './placement.js'
 
 const result = { y: 0, q: null, walk: false, land: false }
 
-export function groundAt(x, z, level) {
-  const road = roadAt(x, z, level)
+export function groundAt(x, z, level, rise, drop) {
+  const road = roadAt(x, z, level, rise, drop)
   result.q = road?.q ?? null
   result.walk = !!road?.walk
   result.land = !road
