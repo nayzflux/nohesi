@@ -11,12 +11,39 @@ sur 10 716 structures, dont 18 820 avec au moins 55 % du mur visible.
 La passe à l’ouest du 5e a fourni 1 291 vues. La passe centrale suivante
 a projeté 5 469 murs depuis 310 feuilles, avec 458 vues supplémentaires
 validées (112 dans le 1er, 226 dans le 2e, 120 dans le 5e). Les retraits
-des deux lots sont actualisés. Aucune acquisition n’est active.
+des deux lots sont actualisés. Cet état précède le lancement de la passe autonome.
 La simulation de reprise hors ligne sélectionne **64 243 murs candidats**
 et **46 079 feuilles** pour les quatre arrondissements et les abords du
 patrimoine. Une façade occultée peut ne produire aucune vue exploitable.
 
-## Reprise
+## Exécution autonome
+
+Le lanceur `mesh_pipeline.py` s’exécute sur la machine de préparation de la carte. Il ne fait appel à aucun agent. Il réutilise les cadres existants, les paires couleur/profondeur, les propositions 2018 dans `F:/lyon-work/vision/paired`, les bibliothèques de vision du disque de travail et les poids versionnés `scripts/geo/labels/lyon.safetensors`. Le jeu distribué n’a aucune de ces dépendances. Les caches pickle doivent provenir de nos propres scripts.
+
+Depuis la racine du dépôt, ces commandes consultent le dernier traitement et demandent une pause.
+
+```powershell
+python -B scripts/geo/mesh_pipeline.py --status
+python -B scripts/geo/mesh_pipeline.py --pause
+```
+
+Pendant l’acquisition, la pause prend effet entre deux murs complets. Les autres étapes s’arrêtent entre deux programmes. Relancer la commande suivante pour reprendre après une pause ou un redémarrage du PC. Elle crée un nouveau journal et reprend les observations déjà traitées. Un verrou système empêche deux lanceurs de travailler sur la même série. Ne pas exécuter manuellement les scripts de traitement du même cache en parallèle.
+
+```powershell
+$python = (Get-Command python.exe).Source
+Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -ArgumentList @('-B','-u','scripts/geo/mesh_pipeline.py','--fetch','--device','cuda') -PassThru
+```
+
+- Sans option ou avec `--plan`, la sélection est calculée hors ligne. Seul `--fetch` autorise le téléchargement. Il couvre ici les 1er, 2e, 5e et 6e arrondissements et les abords du patrimoine recensé, y compris les extensions municipales. Le relevé du 14 décembre indique 46 079 feuilles manquantes. À quatre requêtes par seconde, compter au minimum 3 h 12, auxquelles s’ajoutent le calcul et les contrôles.
+- Les limites par lancement sont de 55 000 requêtes, 32,2 Go de transfert, 1,2 Go de buffers de données brutes en mémoire et 6,5 Go de nouvelles observations. Le programme conserve 13 Go de réserve sur le disque. Sur une erreur serveur, une incohérence de contrôle ou un dépassement de budget, il s’arrête en inscrivant l’étape en défaut. Consulter le journal avant de relancer.
+- Le téléchargement, le décodage, la projection et la mesure des retraits utilisent le CPU. PyTorch utilise CUDA pour localiser les ouvertures sur les murs redressés, avec deux orientations de lecture. `--detect --device cuda` effectue uniquement cette étape hors ligne. `--device auto` permet de choisir le CPU sur une autre machine.
+- Après acquisition, les contrôles des masques, des communes et des empreintes précèdent le calcul des retraits, la seconde passe de vision et la compilation stricte. `--finish --device cuda` permet de reprendre cette chaîne sans nouvelle requête. Chaque programme doit terminer avec un code de sortie nul.
+- Le suivi se trouve dans `F:/lyon-work/mesh-2023/worker/latest.json`. Le dossier indiqué contient `run.log` et `state.json`. Le statut `ready` indique qu’un candidat `apertures.js` est disponible. Les statuts `done` des modes plan et détection ne produisent pas de carte.
+- Avant intégration, vérifier le candidat avec `node scripts/check-facade-geometry.mjs --map=CHEMIN_DU_CANDIDAT`, puis régénérer les retraits associés et l’atlas sur la même version. Le lanceur ne modifie ni les données publiées dans `src/map` ni Git. Il ne lance pas non plus de serveur.
+
+Contrôles du lanceur hors réseau avec `python -B scripts/geo/mesh_pipeline_test.py`.
+
+## Reprise manuelle de l’acquisition
 
 Lancer une seule instance depuis la racine du dépôt. Garder les mêmes repères, les relevés
 `facades`, `municipal`, `mesh-2023` et les journaux `mesh-2023/stream-*.jsonl`.
