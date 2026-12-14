@@ -38,7 +38,7 @@ def measure(mask, center, path):
     return np.column_stack((row[take],delta[take],n[take]))
 
 
-def samples(grid, data, rows):
+def samples(grid, data, rows, part=0, parts=1):
     A = data[:,:2].astype("d")
     B = data[:,2:4].astype("d")
     u,v=grid.project(*A.T)
@@ -59,7 +59,8 @@ def samples(grid, data, rows):
     found=[]
     radius=465
     t=time.monotonic()
-    for num,key in enumerate(ids):
+    for num in range(len(ids)*part//parts, len(ids)*(part+1)//parts):
+        key=ids[num]
         indexes=keys[offsets[num]:offsets[num+1]]
         col,row=divmod(key,10000)
         if not len(indexes):continue
@@ -85,8 +86,13 @@ def samples(grid, data, rows):
             sel=idsq[ii]
             found.append(np.column_stack((data[sel,8],count[sel],np.full(len(ii),lane),tick[ii],hits[:,1:])))
         if num%500==0:print("profile blocks",num,len(ids),round(time.monotonic()-t,1),flush=True)
-    if not found: raise ValueError("No line evidence")
-    return np.vstack(found)
+    return np.vstack(found) if found else np.empty((0,6))
+
+
+def sample_part(job):
+    part,parts,rows=job
+    cv.setNumThreads(1)
+    return samples(Masks(),corridors(),rows,part,parts)
 
 
 def traces(hits):
@@ -131,13 +137,22 @@ def traces(hits):
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--rows",type=int)
+    parser.add_argument("--workers",type=int,default=1,choices=range(1,17))
     args=parser.parse_args()
     cv.setNumThreads(1)
     grid=Masks()
     rows=sorted(int(p.stem) for p in grid.folder.glob("*.mask"))
     rows=sorted([r for r in rows if r-1 in rows and r+1 in rows],
                 key=lambda r:abs(r-grid.project(0.,0.)[1]//512))
-    hits=samples(grid,corridors(),rows[:args.rows])
+    if args.workers==1:
+        hits=samples(grid,corridors(),rows[:args.rows])
+    else:
+        from concurrent.futures import ProcessPoolExecutor
+        # Keep the original spatial order, including for tied detections.
+        jobs=[(i,args.workers,rows[:args.rows]) for i in range(args.workers)]
+        with ProcessPoolExecutor(max_workers=args.workers) as pool:
+            hits=np.vstack(list(pool.map(sample_part,jobs)))
+    if not len(hits): raise ValueError("No line evidence")
     strokes=traces(hits)
     print("ink samples",len(hits),"strokes",len(strokes),"continuous",sum(not row[-1] for row in strokes))
     target=ROOT/"traces.json"

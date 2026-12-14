@@ -10,7 +10,7 @@ Depuis la racine du dépôt, avec Node et Python équipés de NumPy, OpenCV, pyp
 node scripts/roadpaint-corridors.mjs
 python -B scripts/geo/roadpaint_scan.py --fetch
 python -B scripts/geo/roadpaint_extract.py
-python -B scripts/geo/roadpaint_lines.py
+python -B scripts/geo/roadpaint_lines.py --workers 8
 python -B scripts/geo/roadpaint_vectors.py
 node scripts/roadpaint-pack.mjs --report
 node scripts/roadpaint-pack.mjs --check
@@ -19,6 +19,7 @@ node --test test/roadpaint.test.js
 npm run build
 ```
 
+- Pour calculer les symboles en parallèle du téléchargement, ajouter `--follow` à `roadpaint_extract.py`. Chaque lot attend ses deux rangées de garde. Les profils longitudinaux acceptent de 1 à 16 processus et sont réunis dans le même ordre spatial avant le filtrage.
 - Seul `--fetch` lit le réseau. Pour une calibration isolée, choisir un autre répertoire et ajouter `--rows 8` au scanner. L'ensemble actuel représente environ 8 Go de lectures réparties sur 536 rangées, une requête à la fois. Seuls les index et les masques de contraste des chaussées sont conservés. Le scanner s'arrête avant de dépasser 1,45 Go de cache.
 - Après interruption, exécuter à nouveau les commandes à partir de `roadpaint_scan.py --fetch`. Chaque rangée complète est enregistrée par renommage atomique. Le scanner et l'extraction de flèches sautent les lots déjà terminés. Les lignes sont recalculées sur l'ensemble des masques contigus disponibles. Les rangées sans leurs voisines restent en attente. L'option `--overview` est réservée au diagnostic hors ligne sur les 10 cm existants. L'export lit seulement les candidats à 20 pixels/m.
 - Après un changement des chaussées, des filtres de détection ou du millésime de l'image, choisir un nouveau répertoire de travail et reprendre au début. Le scanner vérifie l'empreinte des couloirs et la version de l'image. Le contrôle `--check` compare l'export local au fichier livré. Le rapport `accepted.json` conserve le détail des flèches et cédez-le-passage acceptés, les rangées traitées et les rejets. `traces.json` conserve les lignes candidates.
