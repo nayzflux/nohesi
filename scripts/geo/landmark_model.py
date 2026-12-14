@@ -14,9 +14,18 @@ the complete catalogue, including the texture-free distant skyline.
     python scripts/geo/landmark_model.py
     python scripts/geo/landmark_model.py --publish
     python scripts/geo/landmark_support_test.py
+    python scripts/geo/landmark_lighting_test.py
+    node scripts/landmark-lights.mjs
     node scripts/landmark-check.mjs --roads
     node scripts/landmark-fallback.mjs
     node scripts/landmark-review.mjs F:/lyon-work/landmark/review 16 27 46 --street
+    node scripts/landmark-review.mjs F:/lyon-work/landmark/night 56 62 123 --night --street
+
+The atlas stores colour indices in the bottom six bits and masked evening
+light in the top two. The mask is baked before UV packing and only survives
+on unchanged glass pixels. To verify a lighting-only pass against an existing
+catalogue before publishing, run landmark_lighting_check.py --stage in place
+of the full compilation. This writes only verified packets to the local cache.
 
 The survey supplies volume, surface relief, colours and opening rhythms.
 The more ornate sites additionally use architectural templates in the

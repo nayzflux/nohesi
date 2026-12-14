@@ -7,8 +7,8 @@ export function balconyRelief(balconies,bands,traditional,stone,iron,support,pla
   if(!balconies?.length)return none
   const bays=bands.flat(),built=[]
   const maxBars=Math.max(4,Math.min(32,Math.floor(92/balconies.length)))
-  for(const {x,y,w,d,k} of balconies) {
-    if(!(w>=3.3 && w<=42 && d>=.33 && d<=1.4 && y>0 && y<=48))continue
+  for(const {x,y,w,d,k,compact,onPlaced} of balconies) {
+    if(!(w>=(compact?1.4:3.3) && w<=42 && d>=.33 && d<=1.4 && y>0 && y<=48))continue
     const awning=k===1,solid=k===2
     const slab=awning?.125:solid?.20:.165
     if(!support(x,y-slab*.5,w,slab))continue
@@ -17,6 +17,7 @@ export function balconyRelief(balconies,bands,traditional,stone,iron,support,pla
     if(bays.some(q=>Math.abs(q.x-x)<(q.w+w)*.5-.02 &&
       q.y+.04<y && q.y+q.h>y-slab))continue
     if(place(x,y-slab*.5,d*.5-.045,w,slab,d+.09,stone,false)===false)continue
+    onPlaced?.()
     const edge=d-.065
     if(awning) {
       // Continuous metal drip edge with two small fascia returns.

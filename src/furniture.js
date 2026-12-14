@@ -1,3 +1,5 @@
+import { drawFitting } from './fittings.js'
+import { understory } from './tree-understory.js'
 import { shopLocations, storefront } from './storefronts.js'
 import { treeProfile } from './tree.js'
 import { drawTree } from './tree-model.js'
@@ -529,6 +531,7 @@ export function fixture(out, kind, anchor, extra, seed, street, room, apart = 0,
   const k = kit(out, x, y, z, yaw)
   // Seats, shelters and racks are designed with the carriageway on their -u side.
   const facing = kit(out, x, y, z, side > 0 ? yaw : yaw + Math.PI)
+  if (drawFitting(facing,anchor,extra,seed)) return
   if (drawInventory(facing,anchor.point)) return
   if (kind === 'street_lamp') {
     const narrow = street && !street.major && street.lanes <= 2
@@ -609,6 +612,7 @@ export function* furnitureSteps(tile,batch,broken) {
     }
   }
   const anchors=yield* fixtureSteps(tile)
+  yield* understory(tile,batch)
   let drawn=0
   for(const anchor of anchors) {
     if(++drawn%6===0)yield

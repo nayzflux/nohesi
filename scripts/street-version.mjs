@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 export function streetVersion() {
   const hash = createHash('sha256')
   for (const name of ['map/tiles','map/relief','map/decks','map/streets','map/clearances','map/kerbs','map/margins','lyon','road','alignment',
+    'roadpaint-core','roadpaint','map/roadpaint','signposts','map/signposts','fittings','map/fittings','cycle-markings','cycle-survey','map/cycle-survey','map/cycle-paint',
     'equipment','map/equipment','inventory','map/inventory','ortho','map/ortho',
     'quays','map/quays','bridge-piers','map/piers','excavation','paths','path-profiles','map/step-survey','map/track-survey','map/path-decks','walk-openings','walk-survey','map/walk-survey','setts',
     'fourviere','map/fourviere','map/sports','sports-ground','gardens','map/gardens','lugdunum','map/lugdunum','rhone-pool-ground','map/rhone-pool-ground','tree-survey','map/tree-survey','breaklines','map/breaklines','terrain','surface','structures','pavement','polygons','clearance','verge','street-pack','markings']) {

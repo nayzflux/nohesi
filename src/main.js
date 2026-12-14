@@ -1,3 +1,5 @@
+import { createWorksites } from './worksites.js'
+import { createLive, lyonTime, trafficDensity } from './live.js'
 import { welcome } from './welcome.js'
 import { competition } from './competition.js'
 import { bindMap, overview, previewRoute, showRoute } from './atlas.js'
@@ -193,6 +195,8 @@ function openRaces(multi){
 get('races').onclick=()=>openRaces()
 let welcoming=false
 const query=new URLSearchParams(location.search)
+const live=createLive(), works=createWorksites()
+const useTraffic=query.get('traffic')==='1'
 let homePending=!query.has('s')&&!query.has('depart')
 // Use the riverfront for the opening shot. The driving session keeps its
 // own departure and the pause menu can return to it without moving the car.
@@ -321,6 +325,17 @@ function frame(now) {
   previous = now
   const input = poll()
   const race=races.tick(now,elapsed,menu.open||orbit,view.render.ready)
+  const useLive=useTraffic&&!races.connected&&!races.racing&&!races.pending&&!race
+  if(useLive)live.refresh({traffic:true})
+  const sites=works.refresh(useLive, live.state.traffic?.closures)
+  if(game.worksites!==sites){
+    game.worksites=sites
+    dirty=true
+    if(!race&&!races.racing&&!races.connected){
+      if(chosen)pickSpot(chosen)
+      else if(route)navigate(route)
+    }
+  }
   if(race || welcoming)dirty=true
   // Camera: mouse drag, right stick, and a key to look behind.
   if (!look.held && (look.rest -= dt) < 0) {
@@ -340,10 +355,13 @@ function frame(now) {
     rewinding = started && input.rewind && !race
     if (rewinding) {
       game = timeline.rewind(game, dt)
+      game.worksites=sites
       if(route)positionOnRoute()
       dirty = true
     } else if (started) {
-      setTrafficDensity(game, races.racing ? 0 : settings.density)
+      const real=useLive&&lyonTime()
+      const busy=useLive?Math.round(trafficDensity(live.state.traffic,game.car.x,game.car.z,real.hour,real.weekday)*10)/10:settings.density
+      setTrafficDensity(game, races.racing ? 0 : busy)
       advance(game, input, dt)
       if(!race) timeline.remember(game)
       dirty = true

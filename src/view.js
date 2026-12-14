@@ -1,3 +1,4 @@
+import { createWorksiteView } from './worksites-view.js'
 import { visibility } from './horizon.js'
 import { farLight } from './far-look.js'
 import * as T from 'three'
@@ -88,6 +89,7 @@ export function createView(canvas, settle = false) {
   const eye = new T.Object3D()
   const updateGuide = guidance(scene)
   const raceView = createRaceView(scene)
+  const worksiteView = createWorksiteView(scene)
   // Headlights of the player's car: a real light for the road, lenses and a pool for the look.
   const lamps = new T.Group()
   scene.add(lamps)
@@ -268,6 +270,7 @@ export function createView(canvas, settle = false) {
     rain(game, daylight, orbit)
     updateSpray(game,daylight)
     updateGuide(orbit || splash ? null : extra.route, game.elapsed, car)
+    worksiteView(game.worksites,camera.position)
     // Headlights come on at dusk; a flash is a short, much brighter burst.
     const night = daylight.night + daylight.dusk * 0.5
     const lightsOn = night > 0.25 || daylight.rain || daylight.inside

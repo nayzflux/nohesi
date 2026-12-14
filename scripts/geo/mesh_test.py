@@ -180,6 +180,27 @@ class TestProjection(unittest.TestCase):
             # also be eligible for a retry if colour/depth did not publish.
             self.assertEqual(mesh_stream.examined(path.parent),{(1,key,stamp)})
 
+    def test_pause_between_walls_publishes_last_pair(self):
+        source=SimpleNamespace(read=MagicMock(return_value=b'leaf'),calls=0,downloaded=0)
+        city=SimpleNamespace(store=source,candidates=lambda *args: ['one'])
+        w=dict(origin=(0.,0.),direction=(1.,0.),width=4,base=0,top=3,
+               facing=1,reach=.9,center=0.)
+        queues={(7,0):[(('models',i,0),w,{'one'},100) for i in range(2)]}
+        with tempfile.TemporaryDirectory() as tmp:
+            local=Path(tmp)
+            args=SimpleNamespace(memory_mb=1,megabytes=1,interval=.5,municipal=False,
+                                 output_mb=1,reserve_gb=0,pause_file=local/'stop')
+            def parts(name):
+                city.store.read(name)
+                args.pause_file.touch()
+                return [wall('one',0,(60,10,20))[1]]
+            city.parts=parts
+            with patch.object(mesh_stream,'CACHE',local),redirect_stdout(io.StringIO()):
+                mesh_stream.project(city,queues,live_set(queues)[0],io.StringIO(),args)
+            for folder in ('walls','depth'):
+                data=pickle.loads((local/folder/'7.pkl').read_bytes())
+                self.assertEqual(set(data),{('models',0,0)})
+
     def test_transient_mesh_skips_disk_not_budget(self):
         with tempfile.TemporaryDirectory() as folder:
             store=Store(folder,True,requests_limit=1)

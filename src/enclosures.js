@@ -1,4 +1,5 @@
 import { drawWalkPanels, walkPanels } from './walk-contact.js'
+import { fittingPanels, hasFittingPanels } from './fittings.js'
 import { quatreVentsRails } from './fourviere.js'
 import { gardenPanels, isGardenMasonry } from './gardens.js'
 import { replacedSportsWall } from './sports.js'
@@ -73,6 +74,10 @@ function foundation(a,b,dx,dz,len,radius) {
 
 function* survey(tile,result) {
   let processed=0
+  for(const panel of fittingPanels(tile.key,walkHeight)) {
+    result.push(panel)
+    if(++processed%40===0)yield
+  }
   for (const panel of decodeSurveyWalls(tile.key)) {
     if(replacedSportsWall(panel))continue
     result.push(panel)
@@ -134,7 +139,7 @@ function* survey(tile,result) {
 // Stream the neighbourhood in batches. If the car reaches a new sector
 // mid-build (e.g. after a teleport), finish the same job for collision.
 function* read(tile) {
-  if (!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)))return empty
+  if (!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)&&!hasFittingPanels(tile.key)))return empty
   let job=cached.get(tile)
   if(!job) {
     const panels=[]
@@ -149,7 +154,7 @@ function* read(tile) {
 export function enclosures(tile) {
   const job=tile && cached.get(tile)
   if(job && !job.steps)return job.panels
-  if(!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)))return empty
+  if(!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)&&!hasFittingPanels(tile.key)))return empty
   const iter=read(tile)
   let step=iter.next()
   while(!step.done)step=iter.next()

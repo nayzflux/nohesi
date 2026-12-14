@@ -19,12 +19,14 @@ import { polygon } from './map-mesh.js'
 import { wallLayout, clad, trim, probe, surveyable, footprintKey, ledger, dress, frontage, partyWall } from './facades.js'
 import { surveyOf } from './survey.js'
 import { applyRecess, resetRecesses, returns, setback, wallPoint } from './recess.js'
+import { attachOverhangs, drawRim } from './overhangs.js'
 import { stitchWalls, stitchTextureFrames } from './elevations.js'
 import { mount, observedBuilding } from './apertures.js'
 import { repairShell } from './shells.js'
 import { roofModel, roofFootprint } from './roof.js'
 import { roofTop } from './roof-level.js'
 import { campusLinks } from './campus-links.js'
+import { campusCladding, campusStyle } from './campus-paint.js'
 import { campus, isCampusModel } from './campus.js'
 import { volumeProfile, drawVolumes, skylineFootprint } from './volumes.js'
 import { drawFarLandmark, drawLandmark } from './landmark.js'
@@ -494,6 +496,7 @@ export function* architectureSteps(tile,batch,materials,far=false) {
       measured.forEach((wall, k) => {
         wall.reading = setback(tile,id,measured.length,k,wall)
         wall.record = surveyed?.wall(k)
+        if(!excluded)attachOverhangs(tile,id,measured.length,k,wall)
         if (wall.record) {
           const mid = (wall.left + wall.right) / 2
           wall.street = Math.max(wall.base, ground(mid * wall.dx - wall.plane * wall.dz, mid * wall.dz + wall.plane * wall.dx))
@@ -509,7 +512,10 @@ export function* architectureSteps(tile,batch,materials,far=false) {
         // A mansard can belong to a façade group for texturing without
         // providing a single vertical triangle for a physical cornice.
         if (!wall.triangles || wall.party) continue
-        if(applyRecess(wall,wall.reading,xyz,base))returns(batch,wall,wall.record?.scan?.trim??finish.tint)
+        if(applyRecess(wall,wall.reading,xyz,base)){
+          returns(batch,wall,wall.record?.scan?.trim??finish.tint)
+          if(wall.rim)drawRim(batch,wall)
+        }
         registerFronts(tile.fronts, wall)
         trim(batch, wall, seed, modern, finish.material, wall.record)
       }
@@ -597,6 +603,8 @@ export function* architectureSteps(tile,batch,materials,far=false) {
     // The survey frame stays tied to the original footprint (before the
     // roof survey shortens the upper wall or resolves a real ridge).
     const volume=!clearance&&volumeProfile(tile,rings,datum,h)
+    const paint=!far&&volume&&campusStyle(tile,rings)
+    const faceBatch=paint?campusCladding(walls,paint):clearance?batch:walls
     const cover=far||name||volume ? null : roofFootprint(tile,rings,eave,top,roof,base,tint,surveyed)
     if(volume)eave=volume.top
     else if(cover)eave=cover.eave
@@ -606,13 +614,12 @@ export function* architectureSteps(tile,batch,materials,far=false) {
       const len=Math.hypot(ax-bx,az-bz)
       const A=[ax,eave,az],B=[bx,eave,bz]
       const bottom=clearance?base:basement(ax,az,bx,bz,base)-.55
-      let record=surveyed?.wall(edge)
+      let record=paint?null:surveyed?.wall(edge)
       const slot=edge++
       const dx = (bx - ax) / (len || 1)
       const dz = (bz - az) / (len || 1)
       const left = ax * dx + az * dz
       const wall = { left, right: left + len, base, top: eave, dx, dz, plane: az * dx - ax * dz, record }
-      const faceBatch=clearance?batch:walls
       if (record && len >= 2) {
         wall.street = clearance ? base : Math.max(base, ground((ax + bx) / 2, (az + bz) / 2))
         wall.record = record = mount(wall, record)
@@ -638,7 +645,7 @@ export function* architectureSteps(tile,batch,materials,far=false) {
       if (!far && len >= 2.35 && !clearance) {
         if (ring === outline) {
           registerFronts(tile.fronts, wall)
-          trim(batch, wall, seed, style, finish.material, record)
+          if(!paint)trim(batch, wall, seed, style, finish.material, record)
         }
       }
       if(!volume&&!cover&&cap){
@@ -647,7 +654,7 @@ export function* architectureSteps(tile,batch,materials,far=false) {
         batch.face(A,B,[bx,top,bz],[ax,top,az],roof)
       }
     }
-    if(volume)drawVolumes(batch,volume,rings,tint,roof,volume.peak-volume.base>=35?business:finish.material,far)
+    if(volume)drawVolumes(paint?campusCladding(batch,paint):batch,volume,rings,tint,roof,volume.peak-volume.base>=35?business:finish.material,far)
     else if(cover)cover.draw(batch)
     else if(!cap)polygon(rings,(a,b,c)=>batch.face([a.x,top,a.y],[b.x,top,b.y],[c.x,top,c.y],null,roof))
     if(clearance && !far) {

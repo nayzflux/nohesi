@@ -73,9 +73,9 @@ function pedestrianCrossing(p,x,z) {
   return nearest
 }
 
-function attach(kind, x, z, name, source=kind, surveyed) {
-  const p = nearest(x, z, -1, 16, -1, undefined, q => !q.tunnel && !q.private)
-  if (!p || p.distance > p.segment.width + 3.5) return
+// Shared by the survey generator and the live controller. Reject a hint
+// during compilation when there is no corresponding approach to control.
+export function controlApproaches(kind, p, x, z) {
   const q = p.segment
   const route = axis(p.s)
   const directions = q.one ? [1] : [1,-1]
@@ -98,8 +98,23 @@ function attach(kind, x, z, name, source=kind, surveyed) {
     const walk=pedestrianCrossing(p,x,z)
     if(walk)for(const dir of directions)approaches.push({dir,walk})
   }
+  return approaches
+}
+
+function attach(kind, x, z, name, source=kind, surveyed, signpost) {
+  const p = nearest(x, z, -1, 16, -1, undefined, q => !q.tunnel && !q.private)
+  if (!p || p.distance > p.segment.width + 3.5) return
+  const q=p.segment,route=axis(p.s)
+  const approaches=controlApproaches(kind,p,x,z)
+  // An explicit OSM approach, verified against the road heading, cancels
+  // the spurious reverse rule. Keep existing controls on an unmatched
+  // approach if a later street rebuild changes the projection.
+  const dirHint=signpost?.dir
+  const directional=dirHint && approaches.some(a=>a.dir===dirHint) &&
+    Math.cos(q.yaw-signpost.heading)*dirHint>.94
   const facing=q.one ? 1 : surveyed?.[2] || (p.offset<-.35?-1:1)
   for(const {dir,gap,walk} of approaches) {
+    if(directional && dir!==dirHint)continue
     const heading = q.yaw + (dir < 0 ? Math.PI : 0)
     const hold=walk ? walk.width+2 : gap < 6 ? 8.5 : 1.5
     const rule = { kind, source, s: walk?.s ?? p.s, dir, x, z, y: p.y, hold, name }
@@ -125,12 +140,13 @@ export function scan(x, z, radius = 460) {
       loaded.add(key)
       const tile = raw(key)
       if (!tile) continue
-      for (const [kind, X, Z, extra,,, surveyed] of tile[5]) {
+      for (const [kind, X, Z, extra,,, surveyed,,signpost] of tile[5]) {
+        if (signpost?.visual) continue
         if (kind === 'stop' && extra) continue // named railway or subway station
-        if (kind === 'traffic_signals' || kind === 'stop' || kind === 'give_way') attach(kind, X / 10, Z / 10, X + ',' + Z,kind,surveyed)
+        if (kind === 'traffic_signals' || kind === 'stop' || kind === 'give_way') attach(kind, X / 10, Z / 10, X + ',' + Z,kind,surveyed,signpost)
         if (kind !== 'sign') continue
         const code = extra?.split(/[,;(]/)[0].toLowerCase().replace(/^fr:/,'')
-        if (code==='ab3a'||code==='ab4') attach(code==='ab4'?'stop':'give_way', X/10,Z/10,X+','+Z,'sign')
+        if (code==='ab3a'||code==='ab4') attach(code==='ab4'?'stop':'give_way', X/10,Z/10,X+','+Z,'sign',surveyed,signpost)
         if (code==='b1'||code==='no_entry') {
           const p=nearest(X/10,Z/10,-1,12,-1,undefined,q=>!q.tunnel&&!q.private)
           const dir=entryDirection(p)

@@ -141,7 +141,9 @@ for (const id of ids) {
     }
     if(wall.entrances?.length)auditCuts(wall,address)
   }
-  if(coverage&&surveyRows.length)
+  // A custom landmark may replace every ordinary facade in a tile.
+  // An empty frame records that it was inspected and clears older rows.
+  if(coverage)
     writeFileSync(coverage+'/'+id+'.json.gz',gzipSync(JSON.stringify(surveyRows),{level:3}))
   stats.tiles++
   slow.push({id,triangles:stats.triangles-old,ornaments:stats.ornaments-oldProps})

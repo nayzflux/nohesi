@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { capTopology } from './building-topology.js'
 import { canopy } from './foliage.js'
 import { campusResolution, campusFrame, bleedCampusEdges, paintCampus } from './campus-grounds-paint.js'
 import { sportsResolution, paintSports } from './map/sports.js'
@@ -213,12 +214,6 @@ export function batch() {
 }
 
 export function polygon(rings,emit) {
-  const contours=rings.map(r=>{
-    const a=[]
-    for(let i=0;i<r.length;i+=2) a.push(new T.Vector2(r[i]/10,r[i+1]/10))
-    return a
-  })
-  const triangles=T.ShapeUtils.triangulateShape(contours[0],contours.slice(1))
-  const points=contours.flat()
-  for (const [a,b,c] of triangles) emit(points[a],points[b],points[c])
+  const {points,faces}=capTopology(rings)
+  for(let i=0;i<faces.length;i+=3) emit(points[faces[i]],points[faces[i+1]],points[faces[i+2]])
 }

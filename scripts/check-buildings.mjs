@@ -1,3 +1,5 @@
+import { capTopology, projectShell } from '../src/building-topology.js'
+import { footprintKey } from '../src/facades.js'
 // Run against the same zlib blocks a visitor receives. A mismatched frame,
 // stale content address or accidentally embedded raw table must fail the build.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -17,7 +19,7 @@ import monuments, { locations } from '../src/map/landmark.js'
 
 const publish = process.argv.includes('--publish')
 const {index,files} = buildingPacks()
-const stats = {tiles:0, bytes:0, median:0, p95:0, max:0, roofs:0, recesses:0, monuments:0,
+const stats = {hulls:0,capTriangles:0,capRings:0,sourced:0,tiles:0, bytes:0, median:0, p95:0, max:0, roofs:0, recesses:0, monuments:0,
   municipal:0, outlines:0, buildings:0, walls:0, recent:0, windows:0, doors:0, shops:0, inferred:0, profiles:0, arches:0, balconies:0, canopies:0, loggias:0}
 const sizes = [], seen = new Set()
 const keys = new Map(Object.entries(index).map(([key,hash])=>[hash,+key]))
@@ -42,6 +44,26 @@ for (const {fileName,source} of files) {
   assert.ok(hasTile(tileKey) && !seen.has(tileKey),'Unexpected building tile '+tileKey)
   seen.add(tileKey)
   const block = decodeBlock(bytes,tileKey)
+  if(block.shape) {
+    const {hulls,caps,confidence}=block.shape
+    const {models,footprints,first}=stock({key:tileKey,buildings:unpack(tiles[tileKey])[3]})
+    assert.equal(hulls.length,models.length)
+    assert.equal(caps.length,footprints?.length??0)
+    assert.equal(confidence.length,hulls.length+caps.length)
+    stats.sourced+=confidence.length
+    for(const [id,[bridge,xyz,indices]] of models.entries()){
+      assert.equal(confidence[id]&3,id<first?1:2)
+      assert.deepEqual(hulls[id],bridge?null:projectShell(xyz,indices))
+      if(hulls[id])stats.hulls++
+    }
+    for(const [i,[key,faces]] of caps.entries()){
+      const rings=footprints[i][3]
+      assert.equal(key,footprintKey(rings))
+      assert.deepEqual(faces,capTopology(rings).faces)
+      stats.capTriangles+=faces.length/3
+      stats.capRings++
+    }
+  }
   stats.tiles++
   stats.bytes+=bytes.length
   sizes.push(bytes.length)
@@ -102,7 +124,7 @@ stats.median=sizes[Math.floor(.5*sizes.length)]
 stats.p95=sizes[Math.floor(.95*sizes.length)]
 stats.max=sizes.at(-1)
 assert.equal(stats.monuments,Object.keys(monuments).length)
-assert.ok(stats.walls && stats.recesses && stats.monuments && stats.roofs)
+assert.ok(stats.hulls && stats.capTriangles && stats.walls && stats.recesses && stats.monuments && stats.roofs)
 console.log(stats)
 mkdirSync('.geo',{recursive:true})
 writeFileSync('.geo/buildings-audit.json',JSON.stringify(stats,null,2))

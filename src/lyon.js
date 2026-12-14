@@ -3,6 +3,8 @@ import { unzlibSync, strFromU8 } from 'fflate'
 import tiles from './map/tiles.js'
 import { equipmentPoints } from './equipment.js'
 import { inventoryPoints } from './inventory.js'
+import { fittingPoints } from './fittings.js'
+import { signpostPoints } from './signposts.js'
 import { sportsPoints } from './map/sports.js'
 
 // The offline build embeds compressed strings. Decode scenery only near the car.
@@ -27,6 +29,8 @@ export function raw(key) {
     // municipal furniture only after those poles have been attached.
     tile[5] = treePoints(key, inventoryPoints(key, equipmentPoints(key, tile[5])))
     tile[5] = sportsPoints(key,tile[5])
+    tile[5] = fittingPoints(key,tile[5])
+    tile[5] = signpostPoints(key,tile[5])
     decoded.set(key, tile)
   }
   return tile

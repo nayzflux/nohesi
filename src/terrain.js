@@ -1,3 +1,4 @@
+import { paintArrows } from './roadpaint.js'
 import { fitStadiumTerrain } from './sports-ground.js'
 import { fitLugdunumTerrain } from './lugdunum.js'
 import { raw, hasTile, release, tileId, size } from './lyon.js'
@@ -479,6 +480,7 @@ export function* streetSteps(tile,batch,asphalt) {
   }
   for (const crossing of crosswalks(tile)) paintCrosswalk(crossing, batch)
   batch.stencils = paint
+  paintArrows(tile,batch,crossings)
   priorities(tile,batch,crossings)
   let n=0
   for(const q of roadTiles.get(tile.key) || []) {

@@ -25,6 +25,7 @@ from functools import lru_cache
 from hashlib import sha256
 import json
 import math
+from pathlib import Path
 import pickle
 import shutil
 import time
@@ -225,6 +226,7 @@ def project(city, by_tile, uses, log, args):
     total=sum(p.stat().st_size for pair in folders for folder in pair for p in folder.glob('*.pkl'))
     start=time.monotonic()
     count=saved=good=cost=0
+    pause=getattr(args,'pause_file',None)
     for (tile,extra),queue in by_tile.items():
         out,depths=folders[extra]
         minimum=.30 if extra else .12
@@ -235,6 +237,11 @@ def project(city, by_tile, uses, log, args):
         changed=False
         try:
             for key,wall,names,_ in queue:
+                # Check between complete observations. The finally block writes
+                # both dictionaries even when less than 30 views are pending.
+                if pause and pause.is_file():
+                    print('Pause requested, publishing completed observations',flush=True)
+                    return
                 if key in views and key in depth_data:
                     stream.release(names)
                     continue
@@ -292,9 +299,13 @@ def main():
     parser.add_argument('--output-mb',type=int,default=300)
     parser.add_argument('--memory-mb',type=int,default=1200)
     parser.add_argument('--reserve-gb',type=float,default=10)
+    parser.add_argument('--pause-file',type=Path,
+                        help='Stop at a wall boundary when this file appears')
     parser.add_argument('--interval',type=float,default=.5)
     args=parser.parse_args()
     if not (args.districts or args.heritage): parser.error('Choose --districts or --heritage')
+    if args.fetch and args.pause_file and args.pause_file.is_file():
+        parser.error('Pause file is already present. Choose a new path when resuming.')
     cv2.setNumThreads(1)
     city=MeshCity(requests_limit=args.requests)
     city.sector=lru_cache(maxsize=384)(city.sector)
@@ -315,7 +326,8 @@ def main():
     with journal.open('x',encoding='utf8') as log:
         log.write(json.dumps(dict(version=1,flags=vars(args),pixels_per_metre=SCALE,
                                   source='Métropole de Lyon, photomaillage 3D 2023',
-                                  planned_leaves=len(uses),planned_walls=status['selected']))+'\n')
+                                  planned_leaves=len(uses),planned_walls=status['selected']),
+                             default=str)+'\n')
         project(city,by_tile,uses,log,args)
 
 

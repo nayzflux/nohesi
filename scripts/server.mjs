@@ -4,6 +4,8 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { raceHandler, loadWorld } from './rooms.mjs'
+import { worksiteHandler } from './worksites.mjs'
+import { liveHandler } from './live.mjs'
 
 const mime = {
   html:'text/html; charset=utf-8', js:'text/javascript; charset=utf-8',
@@ -18,6 +20,9 @@ export function createGameServer({ publicOrigin, world, directory='dist' }={}) {
   if(publicOrigin && (!publicOrigin.startsWith('https://') || new URL(publicOrigin).origin!==publicOrigin))
     throw new Error('RUSH_ORIGIN doit être une origine HTTPS sans chemin ni barre finale.')
   const race=raceHandler({publicOrigin,world,lazy:!world})
+  // Weather, air and traffic of the moment, fetched here and never by the page.
+  const live=liveHandler()
+  const works=worksiteHandler()
   return createServer({headersTimeout:10000,requestTimeout:15000},async (req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Referrer-Policy','no-referrer')
@@ -26,6 +31,8 @@ export function createGameServer({ publicOrigin, world, directory='dist' }={}) {
     if(publicOrigin && req.headers.host!==new URL(publicOrigin).host)return reject(403)
     let path=req.url.split('?')[0]
     if(path==='/api/race')return race(req,res)
+    if(path==='/api/worksites')return works(req,res)
+    if(path==='/api/live')return live(req,res)
     if(req.method!=='GET' && req.method!=='HEAD')return reject(405)
     if(path==='/')path='/index.html'
     const cache=immutable.test(path)

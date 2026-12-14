@@ -177,7 +177,8 @@ for(const [id,p,idx] of records) {
   const skylineBatch={face(a,b,c,d,tint,material){
     const pts=d?[a,b,c,d]:[a,b,c]
     assert.ok(pts.every(p=>p.length===3&&p.every(Number.isFinite)))
-    assert.ok(!material && Number.isInteger(tint))
+    if(material)assert.ok(face>=idx.length&&material.userData.glazing&&material.vertexColors&&!material.map)
+    assert.ok(Number.isInteger(tint))
     if(face<idx.length)for(const p of pts)assert.deepEqual(p,ref[idx[face++]])
     skyline+=d?2:1
   }}

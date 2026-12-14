@@ -1,3 +1,5 @@
+import { cycleStyle, cycleClearance } from './cycle-survey.js'
+import { cyclePaintSteps, cyclePeriod, cycleMaterial, cycleU } from './cycle-markings.js'
 import { walkClearance, walkNear } from './walk-openings.js'
 import { walkSurvey } from './walk-survey.js'
 import { pavingMaterial, stoneSpan } from './setts.js'
@@ -36,13 +38,6 @@ function ribbon(kind) {
       ctx.fillStyle = '#5b4d40'
       for (let y = 0; y < h; y += 32) ctx.fillRect(w * .07, y + 10, w * .86, 12)
     } else if (kind === 'tram') bar(0, 1, '#7d8964')
-    else if (kind === 'cycle') {
-      bar(0, 1, '#a66050')
-      bar(0, .03, '#f2e5c7')
-      bar(.97, .03, '#f2e5c7')
-      ctx.fillStyle = '#f3ebcd'
-      ctx.fillRect(w * .485, 0, w * .03, h * .31)
-    }
     if (kind === 'rail' || kind === 'tram' || kind === 'groove') for (const x of [.24, .76]) {
       bar(x - .031, .062, '#363c40')
       bar(x - .014, .028, '#a2a6a6')
@@ -165,7 +160,7 @@ function quayWalk(a,b,half,batch,roads) {
   return true
 }
 
-function lay(batch, a, b, half, kind, plain, travel, length, cache, surface) {
+function lay(batch, a, b, half, kind, plain, travel, length, cache, surface, style='plain') {
   const ha=a.half??half,hb=b.half??half
   half=Math.max(ha,hb)
   const outlines=convexParts([[a.x-a.nx*ha,a.z-a.nz*ha],[b.x-b.nx*hb,b.z-b.nz*hb],
@@ -179,11 +174,11 @@ function lay(batch, a, b, half, kind, plain, travel, length, cache, surface) {
     return Math.abs((mx-q.a.x)*q.dz-(mz-q.a.z)*q.dx)<reach
   })
   if(plain && half<=1.8 && quayWalk(a,b,half,batch,possible))return
-  const clear=possible.length?reserve(batch,{roads:possible,margin:.035,bottom:.18,top:4.15,tunnelTop:6.05}):batch
-  const period=kind==='rail'?1.68:kind==='cycle'?4:3
+  const clear=possible.length?reserve(batch,{roads:possible,margin:.035,bottom:kind==='cycle'?-.42:.18,top:4.15,tunnelTop:6.05}):batch
+  const period=kind==='rail'?1.68:kind==='cycle'?cyclePeriod:3
   const limit=plain?.78:kind==='cycle'?.46:.34
   function emit(piece, road=false) {
-    const material=stone|| (plain?decal:ribbon(road&&kind==='tram'?'groove':kind))
+    const material=kind==='cycle'?cycleMaterial:stone|| (plain?decal:ribbon(road&&kind==='tram'?'groove':kind))
     const points=[],uv=[]
     for(const [x,y,z] of piece) {
       // Parallel OSM footways and bike tracks often share part of their
@@ -197,7 +192,8 @@ function lay(batch, a, b, half, kind, plain, travel, length, cache, surface) {
       const along=(x-a.x)*a.nz-(z-a.z)*a.nx
       const left=(b.x-x)*b.nz-(b.z-z)*b.nx
       const t=along+left>.00001?along/(along+left):0
-      uv.push([.5+across/(2*half),(travel+t*length)/period])
+      const u=.5+across/(2*half)
+      uv.push([kind==='cycle'?cycleU(style,u):u,(travel+t*length)/period])
     }
     for(let i=1;i+1<points.length;i++){
       const p=points[0], r=points[i+1], s=points[i]
@@ -214,7 +210,7 @@ function lay(batch, a, b, half, kind, plain, travel, length, cache, surface) {
     const box=[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)]
     drape(outline,box,emit,limit)
     // An ordinary footway is already represented by the sidewalk or
-    // pedestrian crossing. Only rails and cycle paint continue across it.
+    // pedestrian crossing. Keep cycle surfacing off the carriageway and its stripes.
     if(plain)continue
     const level=ground(mx,mz)
     for(const q of roads) {
@@ -228,6 +224,7 @@ function lay(batch, a, b, half, kind, plain, travel, length, cache, surface) {
         cache.set(q,surface)
       }
       for(const parts of surface)for(const {p,shape} of parts) {
+        if(kind==='cycle' && parts===surface[0])continue
         const part=clip(outline,p)
         if(!part)continue
         const road=parts===surface[0]
@@ -438,6 +435,7 @@ export function paths(tile,batch) {
 export function* pathSteps(tile,batch) {
   let done=0
   const cache=new Map()
+  const strips=cycleClearance(tile,batch)
   for (const path of pathProfiles(tile)) {
     const [kind,w,bridge,points,levels,deck,survey]=path
     if(isRhonePoolPath(kind,points)||quatreVentsPath(bridge,kind,points))continue
@@ -458,13 +456,15 @@ export function* pathSteps(tile,batch) {
     const flat=!bridge && !levels && !bank && !stairs && !wall && !fitted
     if(flat){
       const sort=kind==='rail'?'rail':kind==='tram'?'tram':cycle?'cycle':null
+      const style=cycleStyle(tile,path)
       const plain=sort?0:observed?.surface==='asphalt'?0x77777b:0xd9ccb7
       for(let i=1;i<line.length;i++){
         if(++done%10===0)yield
         const a=line[i-1],b=line[i]
         const length=Math.hypot(b.x-a.x,b.z-a.z)
         if(length<.05)continue
-        lay(batch,a,b,half,sort,plain,travel,length,cache,observed?.surface)
+        lay(cycle?strips:batch,a,b,half,sort,plain,travel,length,cache,observed?.surface,style)
+        if(style==='walk')lay(strips,a,b,half,'cycle',0,travel,length,cache,null,style)
         travel+=length
       }
       continue
@@ -630,4 +630,5 @@ export function* pathSteps(tile,batch) {
       prev=node
     }
   }
+  yield* cyclePaintSteps(tile,batch)
 }

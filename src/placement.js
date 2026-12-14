@@ -18,6 +18,7 @@ import { addCampusLinkSolids, campusLinkOccupied } from './campus-links.js'
 import { addCampusGroundSolids, insideCourt } from './campus-grounds.js'
 import { addStationSolids, stationMask, stationFootprint } from './railway-stations.js'
 import { stock } from './municipal.js'
+import { projectShell } from './building-topology.js'
 import official from './map/benches.js'
 import garden from './map/squares-garden.js'
 import { roofTop } from './roof-level.js'
@@ -57,6 +58,17 @@ export function footprints(tile) {
   return stock(tile).footprints
 }
 
+// Partial crowns (sheds, lanterns and rooftop plant) can share a terrace
+// with the next storey. Keep their projections separate so the peak of one
+// wing cannot turn every lower roof into a wall. Scale x,z to ring units.
+function crownSolids(add, floor, [points,indices]) {
+  for(let i=0;i<indices.length;i+=3) {
+    const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
+    const roof=Math.max(a[1],b[1],c[1])/100
+    add([[a[0]/1000,a[2]/1000,b[0]/1000,b[2]/1000,c[0]/1000,c[2]/1000]],floor,roof)
+  }
+}
+
 function solids(tile) {
   const owner=stock(tile)
   if(cache.has(owner))return cache.get(owner)
@@ -85,8 +97,11 @@ function solids(tile) {
       let floor=stepped.top
       add(rings,Math.min(base,stepped.base)-3,floor)
       for(const [dm,parts,,crown] of stepped.levels) {
-        const roof=crown?stepped.peak:dm/10
+        // A measured tower-wide area keeps the original full-height hull.
+        const partial=crown?.[4]===null
+        const roof=crown&&!partial?stepped.peak:dm/10
         for(const part of parts)add(part,floor,roof)
+        if(partial)crownSolids(add,roof,crown)
         floor=roof
       }
     } else {
@@ -99,15 +114,13 @@ function solids(tile) {
     if(bridge)continue
     const indices=visibleShell(tile,id,xyz,all)
     if(!indices.length)continue
-    let low=Infinity,high=-Infinity
-    for(const idx of indices){
-      const y=xyz[3*idx+1]
-      low=Math.min(low,y);high=Math.max(high,y)
-    }
-    for(let i=0;i<indices.length;i+=3){
+    // A landmark or station may mask a subset of a block. In that case
+    // recompute from the surviving shell and never restore the retired faces.
+    const packed=indices===all ? owner.hulls?.[id] : null
+    const [low,high,faces]=packed??projectShell(xyz,indices)
+    for(const face of faces){
+      const i=3*face
       const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
-      const twiceArea=(xyz[b]-xyz[a])*(xyz[c+2]-xyz[a+2])-(xyz[b+2]-xyz[a+2])*(xyz[c]-xyz[a])
-      if(Math.abs(twiceArea)<15)continue
       add([[xyz[a],xyz[a+2],xyz[b],xyz[b+2],xyz[c],xyz[c+2]]],low/10-.45,high/10,xyz)
     }
   }
@@ -293,6 +306,7 @@ export function placement(tile) {
   const ordered=tile.points.filter(p=>p[0]==='tram_stop').concat(
     tile.points.filter(p=>transit(p)&&p[0]!=='tram_stop'),tile.points.filter(p=>!transit(p)))
   function place(point,compact=false) {
+    if(compact && point[7]?.fitting)point=point.slice(0,7)
     const [kind,X,Z,extra]=point
     if(!transit(point)) {
       const margin=kind==='tree'||kind==='wood'?2:0
@@ -355,6 +369,11 @@ export function placement(tile) {
       // upright hitboxes fit closer than the bounding circles of the bikes.
       if(claimed.some(a=>!a.platform && !(rental && a.point?.[7]?.station===rental)
         && (a.x-x)**2+(a.z-z)**2 < (radius+(rental&&a.kind==='bicycle_parking'?1.27:a.radius)+.1)**2))return
+      if(sign&&!light&&point[8]?.heading!==undefined)yaw=point[8].heading
+      else {
+        const noEntry=kind==='sign' && /^(?:fr:)?(?:b1|no_entry)(?:[,;(]|$)/i.test(extra) && entryDirection(p)
+        if(noEntry ? noEntry<0 : sign && !light && side<0 && !p?.segment.one){yaw+=Math.PI;side=-side}
+      }
       const box=volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw)
       if(obstructs(box,.16,-.32,4.2) || (stop||profile)&&crossesTrack(box,tracks))return
       if(inBuilding(x,z,y,tree?radius+.18:w*.51,h))return
@@ -365,14 +384,12 @@ export function placement(tile) {
         if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
       }
       if(tree && landHeight(x,z)<y-1.6 && !p)return
-      const noEntry=kind==='sign' && /^(?:fr:)?(?:b1|no_entry)(?:[,;(]|$)/i.test(extra) && entryDirection(p)
-      if(noEntry ? noEntry<0 : sign && !light && side<0 && !p?.segment.one){yaw+=Math.PI;side=-side}
       const anchor={x,z,radius,y,kind,compact,yaw,side,point,id,key:tile.key}
       if(tree&&!fitTree(anchor,tile))return
       claimed.push(anchor)
       return anchor
     }
-    const side=p?.offset<0?-1:1
+    const side=p&&sign&&Math.abs(p.offset)<.35&&!p.segment.one&&point[8]?.dir ? point[8].dir : p?.offset<0?-1:1
     if((kind==='traffic_signals'||kind==='street_lamp'||kind==='fire_hydrant') && point[6]){
       const [x,z,face]=point[6]
       const surveyed=attempt(x,z,p?.yaw??0,face||side)
@@ -386,6 +403,7 @@ export function placement(tile) {
     // to the opposite kerb when the latest terrain no longer fits.
     if(rental && point[7].role && !claimed.some(a=>a.point?.[7]?.station===rental))return
     const keep=attempt(originalX,originalZ,p?.yaw??0,side)
+    if(point[7]?.fitting>=3)return keep
     if(keep || kind==='wood' || rental)return keep
     if(kind==='bench') {
       // Slight survey offsets can put the seat through the park railings.

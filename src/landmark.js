@@ -11,7 +11,7 @@ import { landmarkData } from './building-data.js'
 import distant from './map/landmark-far.js'
 
 // Six steps per material, darkest glass/reveal to sunlit cornice. The atlas
-// contains palette indices, neither source photographs nor pre-baked lighting.
+// stores a material index and a glazing mask. The sun and room light stay live.
 const palette = [
   0x354552,0x706962,0xb99f83,0xe4c59f,0xf6ddb9,0xfff0cd,
   0x354552,0x726e6b,0xb6aea2,0xded7cd,0xf3f0e9,0xfffdf5,
@@ -473,7 +473,18 @@ function crown(batch,coords,read,cm,far=false) {
   }
 }
 
-// The skyline uses no texture, material allocation or street clipping. It
+// The skyline has no atlas or street clipping. All lit rectangles of one
+// sector share a single warm Lambert batch. In particular sampled office
+// strips already carry their occupancy, so don't re-roll their room hash.
+const highWindows=backlight(new MeshLambertMaterial({
+  vertexColors:true,side:DoubleSide,flatShading:true
+}),null,'hall',0,.66)
+const distantGlass=new Set([0,1,12,13,15,23,24,28,29,37,43,50,51,60,61,64,65,70,72,79])
+function skylinePane(origin,room) {
+  return litPane(origin,room).userData.transmission>0?highWindows:undefined
+}
+
+// The skyline uses no texture, per-building materials or street clipping. It
 // shares every shell vertex with the near mesh, apart from interior relief.
 // A single front quad suffices for large dark bays at this distance.
 // The complete decoded skyline occupies only a few hundred kB. Decode each
@@ -495,7 +506,7 @@ export function drawFarLandmark(id,batch,coords,idx) {
   const u16=()=>{pos+=2;return view.getUint16(pos-2,true)}
   const cm=()=>{pos+=2;return view.getInt16(pos-2,true)/100}
   const point=()=>coords[0].map(x=>x+cm())
-  const count=u16(),extras=u16(),shifts=u16()
+  const count=u16(),extras=u16(),shifts=u16(),room=roomType(id)
   if(count*3!==idx.length)return false
   if(shifts) {
     coords=coords.slice()
@@ -511,6 +522,10 @@ export function drawFarLandmark(id,batch,coords,idx) {
     const kind=read(),tint=read()
     const accent=kind===71?0x688196:kind===10?palette[tint+3]:kind===9?0xf9cd6c:kind===42?palette[tint]:0x334452
     const at=(a,b)=>origin.map((x,j)=>x+u[j]*a+v[j]*b)
+    if(kind===85) {
+      batch.face(at(0,0),at(1,0),at(1,1),at(0,1),palette[tint],highWindows)
+      continue
+    }
     if(kind===62||kind===63) {
       // The belfry crosses stand above the roofline even in the skyline.
       if(kind===63)batch.face(at(0,0),at(1,0),at(.5,1),null,0xded3bf)
@@ -534,7 +549,12 @@ export function drawFarLandmark(id,batch,coords,idx) {
     }
     const inset=(kind===14||kind===15||kind===29||kind===28||kind===8) ? .19 : 0
     const top=inset ? .75 : .98
-    batch.face(at(inset,.015),at(1-inset,.015),at(1-inset,top),at(inset,top),accent)
+    // Suppress features with mixed materials, such as a solid door with a
+    // bright fanlight, when there is only one quad for the whole bay.
+    const use=kind===12?'shop':kind===13||kind===15?'stained':kind===70||kind===79?'hall':
+      (kind===60||kind===64)&&room==='stained'?'home':room
+    const light=distantGlass.has(kind)?skylinePane(origin,use):undefined
+    batch.face(at(inset,.015),at(1-inset,.015),at(1-inset,top),at(inset,top),accent,light)
     if(kind===9) {
       const side=(a,b)=>{const p=at(.5,b);p[0]-=u[2]*a;p[2]+=u[0]*a;return p}
       batch.face(side(-.28,.01),side(.28,.01),side(.18,top),side(-.18,top),accent)

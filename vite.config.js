@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite'
 import { liveTransit } from './scripts/tcl.mjs'
 import { privateRooms } from './scripts/rooms.mjs'
+import { worksiteFeed } from './scripts/worksites.mjs'
+import { liveFeed } from './scripts/live.mjs'
 import { streetVersion } from './scripts/street-version.mjs'
 
 // A classic script with relative assets also works when opening dist/index.html offline.
@@ -28,7 +30,7 @@ export default defineConfig(async ({command, mode}) => {
         output: { format: 'iife' }
       }
     },
-    plugins: [liveTransit(), privateRooms(), {
+    plugins: [liveTransit(), privateRooms(), liveFeed(), worksiteFeed(), {
       name: 'local-game',
       apply: 'build',
       buildStart() {

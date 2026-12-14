@@ -33,7 +33,7 @@ function strip(batch,ring,y,top,tint,material,tower=false) {
 
 // Surveyed, non-horizontal silhouettes. The cap and cladding meet at the
 // very same vertices, even where an edge crosses several roof strips.
-function crown(batch,[points,indices,edges,mast,cladding],floor,tint,material) {
+function crown(batch,[points,indices,edges,mast,,cladding],floor,tint,material) {
   const vertices=points.map(([x,y,z])=>[x/10000,y/100,z/10000])
   for(let i=0;i<indices.length;i+=3) {
     const a=vertices[indices[i]],b=vertices[indices[i+1]],c=vertices[indices[i+2]]

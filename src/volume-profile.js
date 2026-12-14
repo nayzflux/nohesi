@@ -2,6 +2,7 @@
 // previous tier, including its courtyards. The street footprint never grows.
 import terraces from './map/terraces.js'
 import data from './map/volumes.js'
+import campus from './map/campus-volumes.js'
 import {unpack} from './lyon.js'
 
 // Footprints are recognised by their outline, so a re-baked tile cannot
@@ -15,11 +16,12 @@ export function footprintKey(rings) {
 const decoded=new WeakMap()
 
 export function volumeProfile(tile,rings,datum,height) {
-  const primary=data[tile.key],extra=terraces[tile.key]
-  if(!primary&&!extra)return null
+  const primary=data[tile.key],extra=terraces[tile.key],survey=campus[tile.key]
+  if(!primary&&!extra&&!survey)return null
   if(!decoded.has(tile))decoded.set(tile,{
     ...(extra?unpack(extra):{}),
-    ...(primary?unpack(primary):{})
+    ...(primary?unpack(primary):{}),
+    ...(survey?unpack(survey):{})
   })
   const record=decoded.get(tile)[footprintKey(rings)]
   if(!record)return null

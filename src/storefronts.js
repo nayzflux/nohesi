@@ -1,12 +1,15 @@
+import { appendCommerce } from './commerce.js'
 import { nearest, road, width } from './road.js'
 import { clamp } from './physics.js'
 import { terrain, walkHeight } from './terrain.js'
 import { size, unpack } from './lyon.js'
 import details from './map/shop-details.js'
+import numbers from './map/commerce-numbers.js'
 import { inBuilding } from './placement.js'
 import { obstructs, volume } from './clearance.js'
 
 const profiles = unpack(details)
+const checkedNumbers = unpack(numbers)
 const streetKey = (name = '') => name.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
 
@@ -153,7 +156,7 @@ export function shopBay(front,left,right,desired,target) {
 }
 
 // Buildings are indexed by their centroid, shops by their OSM point.
-export function shopLocations(tile) {
+export function shopLocations(tile,includeCommerce=true) {
   const fronts = []
   const candidates = []
   for (let i = -1; i <= 1; i++) {
@@ -221,8 +224,22 @@ export function shopLocations(tile) {
       best = { x, z, y, yaw, half, text, type, trade, score, wall, owner, aligned, opening, streetMatch,
         number:streetMatch?number:'', cuisine, terrace:!!(flags&2), noATM:!!(flags&4) }
     }
-    if (best) shops.push(best)
+    if (best) {
+      // An exact sign and trade match gives a public BAN house number, but
+      // does not change any OSM allocation or turn an inner bay into a shop.
+      if (includeCommerce && !number && !best.wall.landmark) {
+        const link = checkedNumbers[X+','+Z+','+type]
+        if (link && streetKey(link[0])===best.wall.streetKey &&
+            Math.hypot(best.x-link[2]/10,best.z-link[3]/10)<7) {
+          best.streetMatch=true
+          best.number=link[1]
+          best.numberSource='ban'
+        }
+      }
+      shops.push(best)
+    }
   }
+  if(includeCommerce)appendCommerce(tile,fronts,shops,trades,shopBay)
   return shops.filter(s=>s.owner===tile.key)
 }
 

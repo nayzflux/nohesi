@@ -1,0 +1,71 @@
+/* One optional layer inside the existing plan. Nothing in the drive HUD. */
+#city .ttSwitch {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  width: auto;
+  align-items: center;
+  gap: 7px;
+  height: 33px;
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 650;
+  background: #101621ed;
+  border: 1px solid #ffffff27;
+}
+#city .ttSwitch svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round }
+#city .ttSwitch:hover { color: var(--acid) }
+#city .ttSwitch[aria-pressed=true] { color: #101621; background: var(--acid); border-color: var(--acid) }
+#city .directory[hidden], #city .ttPanel[hidden], #city .ttPanel [hidden] { display: none }
+#city .ttPanel { display: flex; flex-direction: column; min-width: 0; height: var(--side); gap: 10px }
+.ttPanel .ttHead { display: flex; gap: 5px; justify-content: space-between; align-items: center; flex: none }
+.ttPanel .ttTitle { font: italic 800 17px/1.1 var(--race); margin: 0; letter-spacing: .15px }
+.ttPanel button { width: auto; text-align: left; font-size: 14px; padding: 7px; background: transparent; letter-spacing: normal }
+.ttPanel button:hover, .ttPanel button:focus-visible { background: #ffffff10 }
+.ttPanel .ttBack { color: var(--acid); padding: 3px 6px; white-space: nowrap; font-size: 13px }
+.ttPanel .ttSearch, .ttPanel .ttTime {
+  background: #ffffff0b;
+  color: var(--white);
+  border: 1px solid #ffffff25;
+  border-radius: 8px;
+  font: inherit;
+  color-scheme: dark;
+  user-select: text;
+  min-width: 0;
+  width: 100%;
+  padding: 9px;
+  box-sizing: border-box;
+}
+.ttPanel input:focus-visible { outline: 1px solid var(--acid) }
+.ttPanel .ttTime { flex: 1; padding: 5px; font-size: 13px }
+.ttPanel .ttTimeRow { display: flex; align-items: center; gap: 4px }
+.ttPanel .ttTimeRow button { color: var(--acid); font-size: 12px; padding: 5px 2px }
+.ttPanel .ttList { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #43506a transparent }
+.ttPanel .ttList .ttRow { width: 100%; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #ffffff11; border-radius: 5px; padding: 9px 5px; font-weight: 550 }
+.ttPanel .ttGrow { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left }
+.ttPanel .ttNote, .ttPanel .ttLabel { font-size: 12px; color: #a3b4c9; margin: 3px 0 }
+.ttPanel .ttLabel { text-transform: uppercase; letter-spacing: 1px; font-weight: 650 }
+.ttPanel .ttBadge { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; min-width: 29px; height: 21px; border-radius: 5px; font-weight: 800; font-size: 12px; line-height: 1 }
+.ttPanel .ttTabs { display: flex; flex-wrap: wrap; gap: 2px; margin: 1px 0 8px; padding: 1px }
+.ttPanel .ttTabs button { padding: 3px; border: 1px solid transparent }
+.ttPanel .ttTabs button[aria-pressed=true] { border-color: var(--acid); border-radius: 7px }
+.ttPanel .ttTabs button:hover { filter: brightness(1.2) }
+.ttPanel .ttClock { color: var(--acid); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none }
+.ttPanel .ttStation { font-size: 18px; line-height: 1.2; margin: 0 0 6px }
+.ttPanel .ttLegal { font-size: 11px; color: #9fb0c6; line-height: 1.45 }
+.ttPanel a { color: inherit; text-decoration: underline; text-underline-offset: 2px }
+.ttPanel .ttAlert { padding: 9px; color: #ffce75; background: #ffbe3512; border-radius: 7px; font-size: 13px }
+@media (max-width: 740px) and (min-height: 571px), (max-width: 620px), (max-height: 570px) {
+  #city .ttPanel { gap: 5px }
+  #city .ttSwitch { height: 26px; font-size: 12px; top: 5px; padding: 0 8px; gap: 5px }
+  .ttPanel .ttTitle { font-size: 16px }
+  .ttPanel .ttTabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; margin-bottom: 5px }
+  .ttPanel .ttSearch { padding: 6px 9px }
+  .ttPanel .ttList .ttRow { padding: 6px 5px }
+  .ttPanel .ttLegal { font-size: 10px }
+}
+@media (max-width: 740px) and (min-height: 571px), (max-width: 620px) {
+  #city .ttPanel { height: clamp(213px, 30dvh, 295px) }
+}

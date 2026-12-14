@@ -5,7 +5,7 @@ import { nearbySegments } from './road.js'
 import { terrain, walkHeight } from './terrain.js'
 import { pathProfiles } from './path-profiles.js'
 import { size } from './lyon.js'
-import { treeProfile } from './tree.js'
+import { treeDimensions } from './tree.js'
 
 // A finite, sloping swept cross-section. Outward unit normals let us test
 // a vertical trunk, a branch and an entire pad of leaves against the same
@@ -133,11 +133,23 @@ function outside(deck,x,y,z,r,low,high) {
   return false
 }
 
+// Low clumps have no trunks to relocate. Author the entire footprint
+// clear of the same decks that will shape the neighbouring tree crowns.
+export function clearOfDecks(tile,x,y,z,r,h) {
+  const {decks,roads}=neighbourhood(tile)
+  const clear=deck=>outside(deck,x,y,z,r+.1,-.28*h,h+.1)
+  for(const q of nearbySegments(x,z,r+15))if(!q.tunnel&&!clear(street(q,roads)))return false
+  for(const deck of decks)if(!clear(deck))return false
+  if(Math.abs(x-walk.origin[0])<80+r&&Math.abs(z-walk.origin[1])<40+r)
+    for(const deck of lookout)if(!clear(deck))return false
+  return true
+}
+
 // Run once per prospective anchor, before adding it to the shared plan.
 // Only retain references to nearby decks, not a second set of tree meshes.
 export function fitTree(anchor,tile) {
   const {x,y,z,point}=anchor
-  const {h,diameter,thick}=treeProfile(point)
+  const {h,diameter,thick}=treeDimensions(point)
   const radius=thick*.8+.09,reach=diameter+.15
   let limit=h,near
   function consider(deck) {

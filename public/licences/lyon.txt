@@ -87,8 +87,12 @@ https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de
 Couche géographique adr_voie_lieu.adraxevoie, service WFS de data.grandlyon.com.
 Le tracé historique sert de guide pour calculer la boucle sur le réseau IGN.
 
-SYTRAL Mobilités · réseau TCL, décembre 2026. Points d’arrêt pour le contrôle
-des implantations et tracés directionnels pour le rapprochement des positions.
+SYTRAL Mobilités · réseau TCL. Horaires théoriques dérivés du GTFS du 13 décembre 2026
+au 12 avril 2027, Licence Mobilités de février 2021.
+https://transport.data.gouv.fr/datasets/horaires-theoriques-du-reseau-transports-en-commun-lyonnais
+https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf
+Points d’arrêt et tracés directionnels OGC sous Licence Ouverte 2.0,
+rapprochés du réseau routier et du plan des lignes.
 https://www.data.gouv.fr/datasets/points-darret-du-reseau-transports-en-commun-lyonnais
 https://www.data.gouv.fr/datasets/lignes-de-bus-du-reseau-transports-en-commun-lyonnais
 https://www.data.gouv.fr/datasets/lignes-de-tramway-du-reseau-transports-en-commun-lyonnais
@@ -112,3 +116,38 @@ Adaptations du jeu par projection locale, rapprochement, simplification,
 échantillonnage, lissage et compression. Certaines altitudes, les raccords,
 les matériaux et les implantations sont estimés. Le trafic et les cycles
 de feux sont simulés. Ne pas utiliser pour naviguer.
+
+Compléments de la carte au 14 décembre 2026
+Les données identifiées ici sont transformées pour la simulation. Les sources
+restent distinctes et les objets non observés peuvent être procéduraux.
+
+Métropole de Lyon · Licence Ouverte 2.0
+https://www.data.gouv.fr/datasets/orthophotographie-2023-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/amenagements-cyclables-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-proeminence-bati
+https://www.data.gouv.fr/datasets/toits-sur-toits-3d-2015-du-bati-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-point
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-lignes
+https://www.data.gouv.fr/datasets/mobilier-urbain-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/fontaines-deau-potable-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/chantiers-perturbants-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/travaux-engages-sur-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/lineaires-commerciaux-et-artisanaux-ou-toutes-activites-du-plu-h-de-la-metropole-de-lyon
+
+Fontaines ornementales, signalisation et boutiques · © contributeurs OpenStreetMap, ODbL 1.0
+https://www.data.gouv.fr/datasets/fontaines-ornementales-de-la-metropole-de-lyon
+https://www.openstreetmap.org/copyright
+
+Panoramax · IGN et OpenStreetMap France, annotations sémantiques et métadonnées,
+Licence Ouverte 2.0. Aucun cliché dans l’archive.
+https://www.data.gouv.fr/datasets/export-du-catalogue-global-des-photos-de-panoramax
+
+Végétation stratifiée 2018 · Bellec Arnaud et Boutreux Thomas, 2021,
+LabEx Intelligence des Mondes Urbains et École Urbaine de Lyon, ODbL 1.0.
+https://www.data.gouv.fr/datasets/vegetation-stratifiee-2018-de-la-metropole-de-lyon
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Base Adresse Nationale (IGN et producteurs locaux) et Sirene (Insee et Métropole
+de Lyon) · Licence Ouverte 2.0. Entrées et enseignes issues des extractions de 2026.
+https://adresse.data.gouv.fr/data/ban/adresses/latest/csv
+https://www.data.gouv.fr/datasets/base-sirene-de-la-metropole-de-lyon

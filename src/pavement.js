@@ -1,3 +1,4 @@
+import { observedIntervals } from './roadpaint.js'
 import { walkNear, walkClearance } from './walk-openings.js'
 import { pavingMaterial, stoneSpan } from './setts.js'
 import { roadPaving } from './walk-survey.js'
@@ -532,7 +533,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     const fraction = 2 * lane / count - 1
     const period = q.fast ? 13 : 7
     const intervals = clearIntervals(plane(0, fraction), plane(1, fraction), obstacles, 0.8)
-    for (const [start, end] of intervals) {
+    for (const [start, end] of observedIntervals(q, lane, intervals, band)) {
       for (let d = Math.floor((q.s + start * len) / period) * period - q.s; d < end * len; d += period) {
         const from = Math.max(start, d / len)
         const to = Math.min(end, (d + period * 0.42) / len)

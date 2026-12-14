@@ -27,6 +27,7 @@ export function backlight(mat,mask,kind='home',variant=0,strength=1){
   const opacity=mode==='map'?'texture2D(roomMask,vMapUv).r':
     mode==='atlas'?'roomGlass':'1.0'
   mat.userData.glazing=kind
+  mat.userData.variant=variant
   mat.userData.transmission=strength
   mat.customProgramCacheKey=()=> 'city-window-v1/'+mode
   mat.onBeforeCompile=shader=>{

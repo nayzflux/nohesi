@@ -3,6 +3,7 @@ import { municipalFallback, replacedOSM } from './map/landmark-extra.js'
 import { municipalData } from './building-data.js'
 import { unpack } from './lyon.js'
 import { footprintKey } from './facades.js'
+import { attachCaps } from './building-topology.js'
 
 // A replacement is atomic. If the supplement did not arrive, or the tile
 // changed since it was compiled, keep the old buildings and collisions.
@@ -27,7 +28,7 @@ const inventory=new WeakMap()
 export function stock(tile) {
   const extra=municipalData(tile)
   const previous=inventory.get(tile)
-  if(previous && previous.extra===extra)return previous
+  if(previous && previous.extra===extra && previous.block===tile.block)return previous
   const base=previous?.base ?? (originals[tile.key]?unpack(originals[tile.key]):[])
   const value=assemble(tile.buildings,base,replacedOSM[tile.key],extra&&unpack(extra))
   // Some newer landmarks own a municipal model AND its former outline.
@@ -37,6 +38,16 @@ export function stock(tile) {
     value.footprints=tile.buildings?.filter((_,i)=>!retired.includes(i)&&!replacedOSM[tile.key]?.includes(i))
   value.extra=extra
   value.base=base
+  value.block=tile.block
+  const shape=tile.block?.shape
+  if(shape?.schema===1 && shape.hulls.length===value.models.length &&
+     shape.caps.length===(value.footprints?.length??0)) {
+    value.hulls=shape.hulls
+    for(const [i,[key,faces]] of shape.caps.entries()) {
+      const rings=value.footprints[i][3]
+      if(key===footprintKey(rings))attachCaps(rings,faces)
+    }
+  }
   inventory.set(tile,value)
   return value
 }

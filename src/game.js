@@ -94,6 +94,7 @@ function exits(game, t) {
       if (e.id === route.id && Math.abs(e.s - end) < 0.01) continue
       const q = segmentAt(wrap(e.s + dir * 0.6))
       if (q.private || !legalDirection(q.s,dir) || other.size < 25) continue
+      if (game.worksites?.closed(e.s,dir,55)) continue
       const turn = turnOf(q.yaw + (dir < 0 ? Math.PI : 0), heading)
       if (Math.abs(turn) > 2) continue
       const weight = (Math.cos(turn) + 1.08) ** 2 * (q.major ? 1.7 : 1)
@@ -206,6 +207,7 @@ export function populate(game, initial, drivers) {
       const distance = Math.hypot(p.x - car.x, p.z - car.z)
       if (distance > 545 || distance < (initial ? 42 : 375)) continue
       if (drivers?.some(d => Math.hypot(p.x - d.car.x, p.z - d.car.z) < (d.initial ? 42 : 375))) continue
+      if (game.worksites?.closed(t.s,t.direction,25)) continue
       if (!fitInLane(traffic, t, spacing) || crossing(p.x, p.z, t.s, 1)) continue
       if (occupied.some(o => Math.abs(o.y - p.y) < 2.5 && Math.hypot(o.x - p.x, o.z - p.z) < 6)) continue
       traffic.push(t)
@@ -443,6 +445,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
     const t = traffic[index]
     const q = segmentAt(t.s)
     let desired = bendSpeed(t, q, cruiseSpeed(t, q, game.elapsed))
+    if (game.worksites) desired=game.worksites.speed(t.s,t.direction,desired)
     t.emergency = false
     let clear = t.wait <= 0 && !t.signal && !t.stun
     const count = Math.min(laneCount(t.s), laneCount(t.s + t.direction * 55))

@@ -70,6 +70,51 @@ def glass_courses(v,f,charts,paint,atlas,uv,shades):
                 yield np.rint(values*100).astype('<i2').tobytes()+bytes([42,25])
 
 
+def luminous_bays(v,f,charts,paint,mask,uv,shades):
+    """Reuse only larger lit rooms of the four curtain-wall towers.
+    Discard narrow slivers, dark rooms and non-rectangular fragments. The
+    chart's actual UV transform keeps the panels stable over tile changes.
+    """
+    import cv2 as cv
+    import shapely as sh
+    coords=np.zeros((len(f),3,2))
+    coords[paint]=uv/8.
+    for ids,R,area in charts(v,f):
+        if abs(R[1,2])>.015 or area<120. or not np.all(paint[ids]):continue
+        pos=v[f[ids]]
+        anchor=pos[0,0]
+        tri=(pos-anchor)@R
+        if np.ptp(tri[:,:,1])<20. or np.ptp(tri[:,:,2])>.21:continue
+        # The atlas contains both transposed and upright chart patches.
+        # Estimate the affine UV transform on the largest triangle.
+        source=coords[ids]
+        idx=np.abs(np.linalg.det(np.diff(source,axis=1))).argmax()
+        M=np.linalg.solve(np.column_stack([source[idx],np.ones(3)]),tri[idx,:,:2])
+        start=np.floor(source.min((0,1))).astype(int)
+        stop=np.ceil(source.max((0,1))).astype(int)
+        sub=mask[start[1]:stop[1],start[0]:stop[0]]
+        if not sub.any():continue
+        _,_,stats,_=cv.connectedComponentsWithStats((sub>=2).astype('u1'),connectivity=4)
+        if len(stats)<2:continue
+        x,y,w,h,n=stats[1:].T
+        a=np.column_stack([x,y])+start+.4
+        b=np.column_stack([x+w,y+h])+start-.4
+        first=a@M[:2]+M[2]
+        last=b@M[:2]+M[2]
+        lo=np.minimum(first,last)
+        hi=np.maximum(first,last)
+        size=hi-lo
+        support=(n==w*h)&(size[:,0]>=.92)&(size[:,1]>=1.31)&(size[:,1]<=4.9)
+        if not np.any(support):continue
+        shell=sh.union_all(sh.polygons(tri[:,:,:2]),grid_size=.003)
+        support&=sh.covers(shell,sh.box(*lo.T,*hi.T))
+        origin=anchor-v[0]+R[:,2]*(tri[:,:,2].max()+.072)
+        tint=int(np.median(shades[ids]))
+        for point,(width,height) in zip(lo[support],size[support]):
+            values=np.stack([origin+R[:,:2]@point,R[:,0]*width,R[:,1]*height])
+            yield np.rint(values*100).astype('<i2').tobytes()+bytes([85,tint])
+
+
 def skyline(encoded,ident,v,f,charts):
     """Reuse exact displaced shell vertices and measured height contours.
     Reduce each triangle's palette atlas to a single shade. Only the largest
@@ -88,7 +133,8 @@ def skyline(encoded,ident,v,f,charts):
     painted=shades==254
     uv=np.frombuffer(data,'<u2',int(np.count_nonzero(painted))*6,cursor).reshape(-1,3,2)
     cursor+=uv.nbytes
-    atlas=np.frombuffer(data,'u1',w*h,len(data)-w*h).reshape(h,w)&63
+    pixels=np.frombuffer(data,'u1',w*h,len(data)-w*h).reshape(h,w)
+    atlas=pixels&63
     weights=np.array([[1,1,1],[4,1,1],[1,4,1],[1,1,4],[1,4,4],[4,1,4],[4,4,1]],float)
     sample=np.rint((weights/weights.sum(1,keepdims=True))@uv/8).astype(int)
     # Retain the dominant material family. A single glazing sample at a
@@ -102,6 +148,8 @@ def skyline(encoded,ident,v,f,charts):
     details=[]
     if ident in (123,64,66):
         details.extend(glass_courses(v,f,charts,painted,atlas,uv,shades))
+    if ident in (62,123,64,66):
+        details.extend(luminous_bays(v,f,charts,painted,pixels>>6,uv,shades))
     for _ in range(npf):
         block=data[cursor:cursor+21]
         cursor+=21
