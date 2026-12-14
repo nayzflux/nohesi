@@ -23,6 +23,26 @@ body { margin: 0; overflow: hidden }
 .exploring #world { cursor: grab; touch-action: none }
 .exploring #world:active { cursor: grabbing }
 #backToCar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #101621cd; z-index: 3; white-space: nowrap; font-size: clamp(11px, 1.6vw, 15px) }
+#pinBar {
+  position: fixed;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  padding: .5em .6em .5em 1em;
+  background: #101621e6;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  white-space: nowrap;
+  font-size: clamp(11px, 1.6vw, 15px);
+}
+#pinBar[hidden] { display: none }
+#pinBar b::before { content: ''; display: inline-block; width: .7em; height: .7em; margin-right: .5em; border-radius: 50%; background: #ff3b30 }
+#pinBar button { padding: .45em .9em }
+#pinBar button:disabled { opacity: .45 }
 #world, #hud, #loading {
   position: fixed;
   inset: 0;
@@ -155,6 +175,73 @@ strong { font: italic 800 clamp(23px, 3.4vh, 34px)/1 var(--race) }
   text-shadow: 0 2px 7px #14172aac;
 }
 #pending { font-size: 40px; color: var(--acid) }
+/* Speed cameras and the patrol they call. */
+#pursuit {
+  position: absolute;
+  top: clamp(64px, 10.5vh, 112px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(38vw, 430px);
+  text-align: center;
+}
+#pursuit[hidden], #trap[hidden] { display: none }
+#mirror {
+  aspect-ratio: 768 / 216;
+  border: 3px solid #0b0e14;
+  border-radius: 7px;
+  box-shadow: 0 4px 14px #05080f88;
+  margin-bottom: 7px;
+}
+#pursuit .alert {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6em;
+  font: italic 800 clamp(17px, 2.3vh, 24px) var(--race);
+  letter-spacing: .04em;
+  color: #b9d0ff;
+}
+#pursuit .alert b { color: #fff; background: #1f4fbf; padding: 0 .45em; border-radius: 4px }
+#pursuit .track { width: 56%; margin: 6px auto 0 }
+#pursuitLost { background: var(--acid); height: 100%; transform-origin: left; transform: scaleX(0) }
+body.chased #combo { top: 37% }
+body.chased #toast { top: 47% }
+#trap {
+  position: absolute;
+  right: calc(var(--pad) + 2px);
+  bottom: calc(clamp(202px, min(21vw, 33vh), 358px) + 3.4vh);
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: .45em .85em .45em .5em;
+  background: #0e1626d9;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: italic 800 clamp(13px, 1.75vh, 17px)/1.08 var(--race);
+  letter-spacing: .05em;
+  text-align: left;
+}
+#trap b {
+  display: grid;
+  place-items: center;
+  width: 2.45em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: .3em solid #e0202a;
+  background: #fff;
+  color: #14161c;
+  font: 700 1.1em Barlow, sans-serif;
+  text-shadow: none;
+}
+#trap i { font-style: inherit; color: var(--acid) }
+#trap.over { border-color: #ff5a4f; color: #ffb4ad }
+.inside #trap { bottom: 4vh }
+#lights, #flashed { position: absolute; inset: 0; opacity: 0 }
+#flashed { background: #fff }
+#lights i { position: absolute; top: 0; bottom: 0; width: 28%; animation: patrol .64s ease-in-out infinite alternate }
+#lights i:first-child { left: 0; background: linear-gradient(90deg, #2f6bffa6, transparent) }
+#lights i:last-child { right: 0; background: linear-gradient(270deg, #2f6bffa6, transparent); animation-direction: alternate-reverse }
+@keyframes patrol { from { opacity: 1 } to { opacity: .08 } }
 #timer { height: 3px; background: var(--acid); transform-origin: left }
 #toast { top: 30%; font-weight: 700; font-size: clamp(13px, 1.12vw, 19px); white-space: normal; text-align: center }
 #toast:not(:empty), #retry, #hints {
@@ -391,6 +478,8 @@ dialog:has(#setup:not([hidden]), #controls:not([hidden])) { width: min(790px, 95
 #controls b { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #ccd9ed; text-align: right }
 #controls kbd { border-color: #9fade15e; padding-inline: .5em; margin: 0; color: var(--white) }
 #setup input, #setup label { cursor: pointer }
+#setup :is(input, select):disabled { opacity: .4; cursor: default }
+#liveInfo { margin: 10px 0 0; font-size: 12.5px; line-height: 1.4; opacity: .72 }
 #setup label:hover { color: var(--acid) }
 #setup input[type=checkbox] {
   appearance: none;
@@ -617,6 +706,7 @@ dialog.wide {
   #ride .rideActions svg { display: none }
 }
 @media (prefers-reduced-motion: reduce) {
+  #lights i { animation: none; opacity: .45 }
   #loading::after { animation: none }
   #hud *, #menu *, #setup input[type=checkbox]::before { transition: none }
 }

@@ -15,6 +15,9 @@ Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le 
 | Entrer dans le cockpit ou revenir en poursuite | V | Y pour faire défiler les vues |
 | Ouvrir le plan de Lyon | T | Icône du plan à l’écran |
 | Vue aérienne en pause | B, glisser pour tourner, molette pour zoomer | Icône appareil photo |
+| Poser un repère | Clic dans la vue aérienne, puis **Se téléporter ici** ou **Itinéraire** | — |
+| Caméra libre | L, puis Z Q S D pour voler, E monter, X descendre, Maj maintenue pour aller quatre fois plus vite, molette pour régler la vitesse | — |
+| Comparer avec Google Street View | G | — |
 | Orienter la caméra | Glisser la souris, X pour regarder derrière | Stick droit |
 | Appel de phares | E | RB |
 | Klaxon | Maintenir H | A |
@@ -76,6 +79,18 @@ Les gabarits des petites rues s’adaptent aux façades mesurées. Lorsqu’une 
 
 Dans **Échap → Réglages → Météo**, choisir Éclaircies, Couvert ou Pluie. Pour essayer les vitrines et les reflets à Bellecour, sélectionner Pluie, désactiver le cycle jour / nuit et régler l’heure sur 23 h. La touche **V** donne accès au pare-brise avec ses essuie-glaces. La météo agit sur le rendu et le son. L’adhérence reste identique.
 
+### Lyon en direct
+
+Dans **Échap → Réglages → Lyon en direct**, trois cases suivent la ville réelle :
+
+- **Heure réelle** : le soleil du jeu se lève, culmine et se couche aux heures réelles du jour à Lyon. Le réglage d’heure et le cycle jour / nuit sont alors inactifs.
+- **Météo réelle** : le temps observé est ramené aux trois ciels du jeu. Brouillard et neige apparaissent en ciel couvert.
+- **Trafic réel** : la densité suit la charge habituelle de l’heure et du jour de la semaine, épaissie autour de la voiture là où la Métropole signale un trafic dense, saturé ou bloqué. Les états de trafic ne sont pas des comptages : le nombre de véhicules reste une estimation.
+
+La nuit, la couronne de la tour Incity prend la couleur de l’indice de qualité de l’air prévu pour le lendemain, sur l’échelle Atmo à six classes, et son animation s’accélère quand l’air se dégrade. La pyramide du Crayon enchaîne cinq programmes de couleurs. L’indice vient du modèle européen CAMS et peut différer de l’indice officiel d’Atmo Auvergne-Rhône-Alpes.
+
+Le navigateur n’interroge jamais ces services : il demande un résumé au serveur du jeu (`/api/live`), qui les consulte à son rythme, sans compte ni clé. Ouvert comme simple fichier, ou sans réponse du serveur, le jeu garde l’heure réelle, la charge habituelle de l’heure et un air « moyen ».
+
 En conduite, **Ombres et haute résolution** active aussi les lumières de proximité, les ombres de contact et les reflets sur sol mouillé. Les reflets utilisent le contenu visible à l’écran et s’estompent sur les bords. La vue aérienne et le mode léger conservent les ondulations des cours d’eau et la couleur du ciel sans ce calcul.
 
 ## Conduite et score
@@ -101,6 +116,20 @@ Les glissières de voie rapide et les garde-corps de pont cèdent à partir de 2
 ## Circulation, aides et ambiance
 
 Les véhicules civils gardent leurs distances, se rabattent, cèdent le passage à droite ou à l’axe principal, s’arrêtent aux feux rouges et aux stops, et poursuivent leur route aux carrefours avec le clignotant. Un appel de phares (**E**) ou un coup de klaxon (**H**) demande au véhicule de devant de se rabattre ; sur une voie unique, il serre le trottoir. Les civils klaxonnent quand on les frôle, qu’on leur coupe la route, qu’on arrive à contresens ou après un choc.
+
+**G** ouvre Google Street View dans un nouvel onglet, dans la même direction que la caméra du jeu, avec la même inclinaison et le même angle de champ. Street View n’a d’images que là où une voiture de prise de vue est passée et affiche un écran noir ailleurs : le point de vue est donc ramené au milieu de la rue publique la plus proche, celle où roule la voiture quand il y en a une à son niveau. En vue aérienne, l’onglet s’ouvre sur la rue la plus proche du lieu survolé. Le jeu se met en pause quand l’onglet prend la main.
+
+### Radars et police
+
+En balade libre, une quarantaine de radars tourelles bordent les grands axes : M6, M7, boulevard Laurent Bonnevay, périphérique nord, A42, A43 et les avenues à deux voies par sens. `src/radars.js` les place par règle à partir du réseau relevé, à droite de la chaussée, hors des tunnels, des ponts et des bretelles. La limitation contrôlée est celle du tronçon dans les données de la Métropole, avec la tolérance française de 5 km/h, puis 5 % au-delà de 100 km/h. À l’approche, une pastille rappelle la limitation et la distance ; elle ne signale que les radars de la chaussée où l’on roule, pas celui d’en face. Le premier se trouve sur la M7, 400 m après le départ par défaut.
+
+Un flash (deux éclairs blancs et le double clic du boîtier) lance une patrouille. La voiture de police part 130 m derrière et suit la trajectoire réellement parcourue par le joueur : elle passe donc partout où il est passé. Elle rejoint d’abord à fond, plus vite que la voiture poursuivie, jusqu’à se coller derrière ; ensuite elle plafonne à 260 km/h et freine pour les virages. Elle est conduite, pas tirée sur un rail : elle vise un point un peu plus loin sur la trace, choisit parmi cinq lignes en travers de la chaussée la plus dégagée et slalome ainsi dans le trafic, pendant que les voitures qui vont dans son sens se rangent. Derrière un barrage de voitures elle attend ; si elle touche quand même une voiture, celle-ci est bousculée et sonnée comme par le joueur, et la patrouille perd de la vitesse. Les radars apparaissent sur la mini-carte. Une seconde voiture la rejoint après trente secondes ou un second flash. Gyrophares et sirène deux-tons s’entendent et se voient dans les rétroviseurs du cockpit ; dans les autres vues, un rétroviseur s’affiche en haut de l’écran pendant la poursuite.
+
+- Rester à plus de 300 m pendant six secondes sème la patrouille : **+1 500** points.
+- S’arrêter avec la police à moins de 17 m pendant deux secondes vaut une interpellation : le combo est perdu et **2 000** points sont retirés.
+- Un contact avec une voiture de police compte comme un choc.
+
+Les courses et les salons n’ont ni radars actifs ni patrouille. **Radars et police**, dans les réglages, les coupe aussi en balade libre.
 
 Dans **Pause → Réglages** :
 
@@ -185,6 +214,13 @@ Les photographies obliques montrent surtout le haut des murs. Les étages caché
 - `src/pavement.js` attribue chaque mètre carré de chaussée à une seule rue, découpe trottoirs et bordures contre toutes les chaussées voisines et pose les marquages sur la surface commune. `src/storefronts.js` recherche un mur porteur pour chaque commerce et écarte les supports discontinus ou trop proches de la route.
 - `src/road.js` définit le tracé, les limites des voies et l’index des carrefours. `src/game.js` gère les véhicules civils et le score. `src/signals.js` rattache les feux, stops et cédez-le-passage aux rues et donne la couleur de chaque feu. `src/gps.js` calcule les itinéraires et `src/guide.js` les dessine sur la route.
 - `src/collisions.js` simule les chocs entre rectangles orientés à 120 Hz dans le plan de la route. Les chocs contre les murs, les talus et le bord de la carte sont dans `src/game.js`. Les masses, la vitesse relative, le frottement et le point de contact déterminent les impulsions. La carrosserie reste rigide.
+- `src/optics.js` termine la lumière de l’image en haute qualité, à partir de la couleur et de la profondeur : ombres du quartier, occlusion ambiante de près et de loin, halo, rayons de soleil, brume vers le soleil, exposition, courbe filmique et étalonnage. `src/shadows.js` dessine deux grandes cartes d’ombres (150 m et 520 m autour de la caméra) avec la passe d’ombres du moteur, sans les rattacher à une lumière : l’image est assombrie après coup, du rapport entre la lumière du ciel et celle du soleil, si bien qu’aucun matériau n’est modifié. Elles ne sont redessinées qu’une image sur 6 et sur 24. `src/glow.js` prépare le halo et les rayons sur des copies réduites de l’image. Le réglage **Ombres et haute résolution** coupe toute cette chaîne.
+- `src/lights.js` relève à chaque image les sources proches de la caméra (24 lampadaires ou tubes de tunnel, 6 feux tricolores allumés, les phares de 7 voitures et les feux arrière de 3) et les confie à `src/optics.js`, qui ajoute leur lumière pixel par pixel d’après la profondeur et la pente de la surface : nappes au sol, murs et arbres éclairés, lueur verte ou rouge d’un feu. La hauteur de la lampe au-dessus du sol distingue le mât routier, qui jette un large cône vers le bas, de la lanterne de square, qui éclaire tout autour et moins loin. La lumière prise par l’air est sommée exactement le long de chaque ligne de visée : le cône d’un lampadaire part de l’ampoule, s’ouvre vers le sol et s’arrête au premier mur. Les lampes elles-mêmes sont de petites faces claires, pas des boules de lueur, et le halo reste discret.
+- Une tuile de ville se construit par petites étapes, quelques millisecondes par image : le découpage du terrain le long des rues (`borderSteps`), la pose du sol (`surfaceSteps`), les bâtiments un par un (`architectureSteps`), le placement puis le dessin du mobilier (`fixtureSteps`, `furnitureSteps`). Les fonctions d’origine (`borders`, `surface`, `architecture`, `fixtures`, `furniture`) déroulent les mêmes étapes d’une traite pour les outils et les tests. Dans le jeu compilé, rues, relief et découpes viennent déjà des paquets précalculés par `scripts/bake-streets.mjs` ; le serveur de développement les recalcule, d’où des à-coups que le jeu compilé n’a pas.
+- `src/far-look.js` habille le décor lointain, qui reste un seul maillage coloré par secteur : les murs des bâtiments portent des rangées de fenêtres dessinées par le matériau (travées de 2,7 m, étages de 3,05 m, éteintes le jour, un tiers allumées la nuit, fondues en teinte moyenne quand elles deviennent plus petites qu’un pixel), et un arbre est fait de deux à quatre masses de feuillage irrégulières au lieu d’un diamant. La vue aérienne centre désormais le quartier détaillé sur le point regardé, pas sur la caméra, et passe par la même chaîne de finition que les autres vues.
+- `src/tree-model.js` construit chaque arbre à partir de sa hauteur et de son envergure relevées : tronc évasé au pied, charpentières qui quittent le fût, et un houppier de six à dix touffes de feuilles réparties en spirale dans sa hauteur, chacune avec sa taille et sa teinte ; le rapport envergure/hauteur donne un port élancé, arrondi ou étalé. `src/foliage.js` dessine la touffe (un petit cœur sombre et vingt plaques de feuilles au contour déchiqueté, qui laissent passer le ciel) et l’éclaire comme un volume : les feuilles se cachent le ciel les unes aux autres, la lumière contourne la touffe et en traverse une partie par l’arrière, et les arbres reçoivent les ombres. L’eau de `src/terrain.js` tire l’inclinaison de son miroir de la pente d’une surface de vagues (houle, clapot, rides), reflète le ciel de l’heure selon l’angle du regard et porte le sillage scintillant du soleil.
+- `src/sky.js` dessine le ciel sur un dôme qui suit la caméra : dégradé de l’heure, bande chaude et ceinture rose du crépuscule, lune, Voie lactée et étoiles tirées au hasard dans les cases d’un cube, sans alignement. Les nuages sont un volume : une couche de cumulus entre 1 500 m et 3 100 m, semée par une carte du temps, érodée par un bruit cellulaire 3D calculé au chargement, puis parcourue le long de chaque ligne de visée avec ombrage par l’épaisseur traversée et diffusion vers l’avant. La chaîne reprend, en version allégée, celle que décrit [Cloud Lab](https://github.com/lovisdotio/cloud-lab) de Lovis Odin, sans en reprendre le code. Le résultat est gardé dans une carte de l’hémisphère, redessinée par bandes d’une image à l’autre, si bien que le ciel coûte une lecture de texture par pixel.
+- `src/radars.js` place les radars et mesure la vitesse au passage de leur ligne. `src/police.js` conduit les voitures de patrouille le long de la trace du joueur et décide de l’issue de la poursuite. `src/police-view.js` affiche les mâts, les voitures, leurs gyrophares et le rétroviseur des vues extérieures. `src/streetview.js` construit le lien Street View.
 - `src/flashback.js` conserve les états récents de la simulation. Les particules de `src/effects.js` ont une durée de vie indépendante de cet historique.
 - `src/view.js`, `graphics.js`, `scenery.js` et `cars.js` construisent et affichent la scène. `src/survey.js` décode le relevé des façades et `src/facades.js` les dessine dans un seul matériau par tuile.
 - `src/main.js` relie la simulation aux commandes, au son et aux instruments.

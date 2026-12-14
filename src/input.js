@@ -22,6 +22,8 @@ export function controls(settings, save, action) {
     if (get('menu').open) return
     if (e.code === 'KeyB') action('explore')
     if (e.code === 'KeyV') action('cockpit')
+    if (e.code === 'KeyG') action('streetview')
+    if (e.code === 'KeyL') action('freecam')
     keys.add(e.code)
     if (e.code === 'KeyC') action('camera')
     if (e.code === 'KeyM') action('sound')
@@ -88,6 +90,8 @@ export function controls(settings, save, action) {
       flash: held('KeyE'),
       horn: held('KeyH'),
       lookBack: held('KeyX'),
+      // Held to fly the free camera faster.
+      fast: held('ShiftLeft', 'ShiftRight'),
       lookX: 0, lookY: 0,
       gas: Number(held('KeyW', 'KeyZ', 'ArrowUp')),
       brake: Number(held('KeyS', 'ArrowDown', 'Space')),

@@ -18,6 +18,7 @@ import { unpackStreets } from './street-pack.js'
 import { enclosureSteps } from './enclosures.js'
 import { drawCampusGrounds } from './campus-grounds.js'
 import { skylineRing, visibility } from './horizon.js'
+import { sky } from './sky.js'
 import { streetBorderSteps, surfaceSteps } from './terrain.js'
 import { architectureSteps } from './architecture.js'
 import { furnitureSteps } from './furniture.js'
@@ -151,70 +152,6 @@ export function daylight(hour) {
     cloud: blend('cloud', 'cloud', 'cloud'), fog: blend('fog', 'fog', 'fog'),
     light: mixColor(palette.sunDusk, palette.sunDay, ramp(0.1, 0.5, height))
   }
-}
-
-function sky(scene) {
-  const material = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    uniforms: {
-      time: { value: 0 },
-      cover: { value: 0 },
-      sun: { value: new T.Vector3(0.35, 0.163, -0.92).normalize() },
-      zenith: { value: new T.Color() }, mid: { value: new T.Color() }, low: { value: new T.Color() },
-      cloudTint: { value: new T.Color() }, glow: { value: 1 }, night: { value: 0 }
-    },
-    vertexShader: `
-      varying vec3 direction;
-      void main() {
-        direction = position;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
-      }
-    `,
-    fragmentShader: `
-      varying vec3 direction;
-      uniform vec3 sun, zenith, mid, low, cloudTint;
-      uniform float glow, night, cover, time;
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.54);
-      }
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = smoothstep(0., 1., fract(p));
-        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-                   mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
-      }
-      void main() {
-        vec3 d = normalize(direction);
-        float h = max(0., d.y);
-        float distanceSun = length(d-sun);
-        vec3 c = mix(low, mid, smoothstep(.018,.36,h));
-        c = mix(c, zenith, smoothstep(.46,1.,h));
-        vec2 uv = d.xz / (h + .06) * vec2(1.3, 1.9) + time * vec2(.006, .002);
-        float cloud = noise(uv)*.57 + noise(uv*2.9)*.26 + noise(uv*7.)*.12 + noise(uv*15.)*.05;
-        cloud += noise(uv * 30.) * .026 + noise(uv * 64.) * .013;
-        float density = smoothstep(.50, .72, cloud + .31 * cover) * smoothstep(.015, .18, h);
-        // Stars and the moon come out as the sun goes below the horizon.
-        vec2 cell = floor(d.xz / (d.y + .35) * 190.);
-        float spark = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
-        float star = step(.9972, spark) * smoothstep(.05, .3, d.y) * night * (.5 + .5 * fract(spark * 91.7));
-        c += vec3(.9, .95, 1.) * star * (1. - density);
-        float moon = length(d + sun);
-        c += vec3(.75, .82, 1.) * night * (1. - smoothstep(.045, .05, moon) + .25 * exp(-moon * 9.));
-        float rim = smoothstep(.3, .7, cloud) * (1. - smoothstep(.6, .84, cloud));
-        vec3 litCloud = cloudTint * (.53 + .34 * rim + .22 * noise(uv * 3.7));
-        c = mix(c, litCloud, density * .94);
-        c += vec3(1.,.49,.12) * .47 * glow * exp(-distanceSun*4.);
-        c += vec3(1.,.8,.48) * .5 * glow * exp(-distanceSun*14.);
-        c = mix(c, vec3(1.,1.,.84), (1.-smoothstep(.033,.035,distanceSun)) * step(-.02, sun.y) * (1. - cover));
-        gl_FragColor = vec4(c,1.);
-        #include <colorspace_fragment>
-      }
-    `
-  })
-  const dome = mesh(scene, new T.SphereGeometry(2050, 32, 24), material)
-  dome.renderOrder = -10
-  return dome
 }
 
 export function buildWorld(scene, settle = false) {

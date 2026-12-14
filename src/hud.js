@@ -2,6 +2,8 @@ import { estimate, metres } from './gps.js'
 import { trafficPose, zone } from './road.js'
 import { drawStreets, drawRoute } from './atlas.js'
 import { clamp } from './physics.js'
+import { radars, radarAhead, tolerated } from './radars.js'
+import { losing } from './police.js'
 
 const get = id => document.getElementById(id)
 const map = get('map').getContext('2d')
@@ -41,6 +43,20 @@ export function minimap(game, route) {
   for (const t of game.traffic) {
     const p = trafficPose(t)
     map.fillRect(p.x - 2, p.z - 3, 4, 6)
+  }
+  // Speed cameras within reach of the map, as small prohibition signs.
+  if (game.patrols) {
+    for (const radar of radars()) {
+      if (Math.abs(radar.x - car.x) > 290 || Math.abs(radar.z - car.z) > 290) continue
+      map.beginPath()
+      map.arc(radar.rx, radar.rz, 9, 0, Math.PI * 2)
+      map.fillStyle = white
+      map.fill()
+      map.strokeStyle = '#e0202a'
+      map.lineWidth = 4.5
+      map.stroke()
+    }
+    map.fillStyle = '#d5ebff'
   }
   map.restore()
   // The world rotates around the car, but north follows the circular bezel.
@@ -199,6 +215,29 @@ function guidance(route, nav) {
   get('guideProgress').style.transform='scaleX('+clamp(1-remaining/(route.total||1),0,1)+')'
 }
 
+// The camera flash, the warning before the next camera, and the patrol on the driver's tail.
+function patrols(game) {
+  const p = game.police
+  const age = p?.flash ? game.elapsed - p.flash.time : -1
+  // The camera fires twice: a full white frame, a short dip, a second frame that dies away.
+  const burst = age < 0 || age > 0.8 ? 0 : age < 0.1 ? 1 : age < 0.22 ? 1 - 0.8 * (age - 0.1) / 0.12 : age < 0.32 ? 0.9 : 0.9 * (1 - (age - 0.32) / 0.48) ** 2
+  get('flashed').style.opacity = 0.94 * burst
+  const followed = !!p?.cars.length || !!p?.chase
+  document.body.classList.toggle('chased', followed)
+  get('pursuit').hidden = !followed
+  get('lights').style.opacity = followed ? clamp(1.1 - p.near / 150, 0, 1) : 0
+  if (followed) {
+    label('pursuitGap', !p.chase ? 'Contrôle' : p.near < 1e4 ? metres(p.near) : 'En route')
+    get('pursuitLost').style.transform = 'scaleX(' + losing(p) + ')'
+  }
+  const next = game.patrols && !p?.chase ? radarAhead(game.car) : null
+  get('trap').hidden = !next
+  if (!next) return
+  label('trapLimit', next.radar.limit)
+  label('trapGap', metres(next.distance))
+  get('trap').classList.toggle('over', Math.abs(game.car.speed) * 3.6 > tolerated(next.radar.limit))
+}
+
 export function updateHud(game, started, route, nav) {
   const { score, car } = game
   get('hints').style.opacity = started ? 0 : 1
@@ -214,6 +253,7 @@ export function updateHud(game, started, route, nav) {
   get('timer').style.transform = 'scaleX(' + clamp(score.time / 4, 0, 1) + ')'
   minimap(game, route)
   guidance(route, nav)
+  patrols(game)
   gauge(car.rpm)
   if (!get('telemetry').hidden) telemetry(car)
 }

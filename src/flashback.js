@@ -1,3 +1,5 @@
+import { copyPatrol } from './police.js'
+
 export const duration = 8
 
 // Only simulation data belongs in the history. Settings and saved records
@@ -17,7 +19,8 @@ export function flashback() {
       honks: [...game.honks],
       traffic: traffic.map(t => ({ ...t })),
       location: { ...location },
-      score: { ...score }
+      score: { ...score },
+      police: game.police && copyPatrol(game.police)
     })
     while (cursor - history[0].elapsed > duration) history.shift()
   }

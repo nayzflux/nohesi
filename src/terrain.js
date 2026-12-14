@@ -25,6 +25,8 @@ export const water=new T.ShaderMaterial({
     time: { value: 0 },
     sun: { value: new T.Vector3() },
     horizon: { value: new T.Color() },
+    // The sky well above the horizon, for what the water mirrors at a steeper angle.
+    sky: { value: new T.Color(0x4a93dd) },
     daylight: { value: 1 },
     direct: { value: 1 },
     surfaceTag: { value: 1 }
@@ -42,7 +44,7 @@ export const water=new T.ShaderMaterial({
     varying vec3 world;
     #include <fog_pars_fragment>
     uniform float time, daylight, direct, surfaceTag;
-    uniform vec3 sun, horizon;
+    uniform vec3 sun, horizon, sky;
     float hash(vec2 p) {
       vec3 v = fract(p.xyx * vec3(.1031, .1030, .0973));
       v += dot(v, v.yzx + 33.33);
@@ -54,21 +56,37 @@ export const water=new T.ShaderMaterial({
       return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x),
                  mix(hash(i + vec2(0., 1.)), hash(i + vec2(1.)), f.x), f.y) * 2. - 1.;
     }
+    // Height of the surface: a long swell down the stream, the chop the wind
+    // lays across it, ripples riding on both.
+    float surface(vec2 p, float t, float detail) {
+      float h = .55 * waves(p * vec2(.21, .38) - vec2(.16, .31) * t);
+      h += .28 * waves(p * vec2(.74, 1.9) + vec2(-.47, .28) * t + h);
+      return h + .13 * detail * waves(p * vec2(2.9, 5.6) - t * .85 + h * 2.);
+    }
     void main() {
       vec3 eye = normalize(cameraPosition - world);
+      float far = length(cameraPosition - world);
       vec2 p = world.xz;
       float t = time * 1.3;
-      float swell = waves(p * vec2(.23, .42) - vec2(.18, .35) * t);
-      float chop = waves(p * vec2(.86, 2.35) + vec2(-.52, .31) * t + swell);
-      float fine = waves(p * vec2(3.12, 6.7) - t * .92 + chop);
-      float lod = 1. - smoothstep(25., 145., length(cameraPosition - world));
-      vec3 n = normalize(vec3(.073 * chop + .029 * fine * lod, 1., .052 * swell + .058 * fine * lod));
+      // The slope of that surface gives the mirror its tilt. Far away the
+      // ripples are smaller than a pixel: they are left out rather than left to sparkle.
+      float detail = 1. - smoothstep(30., 170., far);
+      float e = .14 + far * .003;
+      float h = surface(p, t, detail);
+      vec3 n = normalize(vec3(h - surface(p + vec2(e, 0.), t, detail), e * 3.1, h - surface(p + vec2(0., e), t, detail)));
+      n = normalize(mix(n, vec3(0., 1., 0.), .8 * smoothstep(90., 520., far)));
       vec3 ray = reflect(-eye, n);
-      float fresnel = pow(1. - max(0., dot(eye, n)), 3.);
-      vec3 river = mix(vec3(.012, .089, .099), vec3(.034, .185, .171), .5 + .32 * swell + .16 * chop);
-      vec3 c = mix(river * daylight, horizon * (.65 + ray.y * .24), .08 + .79 * fresnel);
+      float cosine = max(0., dot(eye, n));
+      // Water mirrors little seen from above and almost everything at a glancing angle.
+      float fresnel = .025 + .975 * pow(1. - cosine, 5.);
+      vec3 mirrored = mix(horizon, sky, clamp(ray.y * 1.7, 0., 1.));
+      // Its own colour, the grey-green of a wide river, deeper straight down.
+      vec3 river = mix(vec3(.034, .118, .104), vec3(.011, .058, .064), cosine) * (1. + .22 * h) * daylight;
+      vec3 c = mix(river, mirrored, .05 + .9 * fresnel);
+      // The sun: one tight glint, and under it a path of light broken into sparkles.
       float spec = max(0., dot(ray, sun));
-      c += vec3(1., .82, .56) * direct * (1.75 * pow(spec, 600.) + .24 * pow(spec, 50.));
+      float sparkle = step(.55, waves(p * 7.3 + vec2(1.7, -2.3) * t)) * detail;
+      c += vec3(1., .85, .6) * direct * (2.4 * pow(spec, 800.) + pow(spec, 70.) * (.12 + .5 * sparkle));
       gl_FragColor = vec4(c, surfaceTag);
       #include <colorspace_fragment>
       #include <fog_fragment>

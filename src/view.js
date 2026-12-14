@@ -1,12 +1,17 @@
-import { createWorksiteView } from './worksites-view.js'
-import { visibility } from './horizon.js'
-import { farLight } from './far-look.js'
 import * as T from 'three'
 import { porsche, posePlayer, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
 import { optics } from './optics.js'
 import { createRaceView } from './race-view.js'
+import { createPatrolView } from './police-view.js'
+import { towerLights } from './tower-lights.js'
+import { farShadows } from './shadows.js'
+import { farLight } from './far-look.js'
+import { GlowPass } from './glow.js'
+import { lightField } from './lights.js'
 import { buildWorld } from './scenery.js'
+import { createWorksiteView } from './worksites-view.js'
+import { visibility } from './horizon.js'
 import { road, trafficPose, segmentAt } from './road.js'
 import { surfaceY } from './surface.js'
 import { smooth, clamp, vehicleScale } from './physics.js'
@@ -20,7 +25,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 
-import { ground, landHeight } from './terrain.js'
+import { ground, landHeight, water } from './terrain.js'
 import { tunnelReach } from './collisions.js'
 import { blockAt } from './placement.js'
 
@@ -90,6 +95,22 @@ export function createView(canvas, settle = false) {
   const updateGuide = guidance(scene)
   const raceView = createRaceView(scene)
   const worksiteView = createWorksiteView(scene)
+  const patrolView = createPatrolView(scene)
+  // The coloured crowns of the Incity tower and of the Crayon.
+  const towers = towerLights(scene)
+  // A map pin: a head on a needle, drawn over everything so that it is never lost behind a roof.
+  const marker = new T.Group()
+  const pinPaint = new T.MeshBasicMaterial({ color: 0xff3b30, depthTest: false, transparent: true })
+  const head = new T.Mesh(new T.SphereGeometry(0.42, 16, 10), pinPaint)
+  head.position.y = 1.9
+  const needle = new T.Mesh(new T.ConeGeometry(0.16, 1.6, 10), pinPaint)
+  needle.position.y = 0.8
+  needle.rotation.x = Math.PI
+  marker.add(head, needle)
+  marker.renderOrder = 20
+  for (const part of marker.children) part.renderOrder = 20
+  marker.visible = false
+  scene.add(marker)
   // Headlights of the player's car: a real light for the road, lenses and a pool for the look.
   const lamps = new T.Group()
   scene.add(lamps)
@@ -117,14 +138,25 @@ export function createView(canvas, settle = false) {
   // twice, so only that input needs multisampling, depth and mipmaps.
   composer.writeBuffer.samples = 0
   composer.writeBuffer.depthBuffer = false
+  // The halo and the sun shafts are prepared on small copies of the frame,
+  // between the scene and the pass that finishes the light.
+  const glow = new GlowPass()
+  composer.addPass(glow)
   const post = new ShaderPass(optics)
   composer.addPass(post)
   composer.addPass(new OutputPass())
+  const sunLamp = scene.children.find(child => child.isDirectionalLight)
+  const skyLamp = scene.children.find(child => child.isHemisphereLight)
+  Object.assign(post.uniforms, farShadows(scene, camera, sunLamp))
+  const lit = lightField(scene, camera)
+  Object.assign(post.uniforms, lit.uniforms)
+  const sunSeen = new T.Vector3()
   let rushAmount = 0
   let sharp = true
   let renderCabin
   let heading
   let arm = 1
+  let aim
   let tumble = 0
   let fov
   let resolution = 1.5
@@ -251,7 +283,15 @@ export function createView(canvas, settle = false) {
     const targetFov = baseFov + push * 1.8 + (rewinding ? 8 : 0)
     fov = smooth(fov ?? targetFov, targetFov, 5, dt)
     camera.fov = fov + 16*(1-arm)
-    if (orbit) {
+    aim = null
+    if (orbit?.free) {
+      // Free camera: it goes where it is flown, never below the ground.
+      const free = orbit.free
+      free.y = Math.max(free.y, ground(free.x, free.z) + 1.5)
+      camera.position.set(free.x, free.y, free.z)
+      camera.rotation.set(free.pitch, -free.yaw, 0, 'YXZ')
+      camera.fov = 60
+    } else if (orbit) {
       const {range,angle,tilt}=orbit
       const focus=[[1564,-362,52],[-863,-499,20],[-1210,2800,18],[-113.4,-4.1,4],[97,-1095,16]]
         .find(([x,z])=>Math.hypot(car.x-x,car.z-z)<235)
@@ -261,12 +301,24 @@ export function createView(canvas, settle = false) {
       camera.position.set(x+Math.sin(angle)*radius,y+range*Math.sin(tilt),z+Math.cos(angle)*radius)
       camera.lookAt(x,y,z)
       camera.fov=55
+      aim = {x,z}
     }
     camera.updateProjectionMatrix()
-    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit, game.broken)
+    // The marker keeps the same size on screen however far it stands.
+    if (marker.visible) marker.scale.setScalar(Math.max(1, camera.position.distanceTo(marker.position) * 0.028))
+    const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp, game.broken)
     render.ready = !daylight.waiting
+    // The river mirrors the sky of the hour.
+    water.uniforms.sky.value.copy(daylight.mid)
+    // With the finishing pass, the picture may hold far more light than the
+    // screen can show: a stronger sun over a dimmer sky gives the day its
+    // contrast, and the film curve brings it back into range.
+    if (sharp) {
+      const clear = daylight.day * (1 - daylight.cover)
+      sunLamp.intensity *= 1.15 + 0.65 * clear
+      skyLamp.intensity *= 1 - 0.36 * clear
+    }
     if (!render.ready) return true
-    farLight.value=daylight.windows??0
     rain(game, daylight, orbit)
     updateSpray(game,daylight)
     updateGuide(orbit || splash ? null : extra.route, game.elapsed, car)
@@ -282,6 +334,10 @@ export function createView(canvas, settle = false) {
         for (const { beams } of fleet.models) beams.visible = true
       }
     }
+    patrolView.update(game, lightsOn)
+    towers.update(performance.now() / 1000, daylight.lamps, extra.air)
+    // The distant city lights its windows with the near one.
+    farLight.value = daylight.windows ?? 0
     const burst = game.elapsed - (game.flashTime ?? -9) < 0.28
     beam.intensity = (lightsOn ? 125 + 50 * night : 0) + (burst ? 240 : 0)
     wash.visible = lightsOn || burst
@@ -315,8 +371,12 @@ export function createView(canvas, settle = false) {
       }
       streaks.instanceMatrix.needsUpdate = true
     }
-    if (sharp && !orbit) {
+    // The aerial view goes through the same finishing pass as the others.
+    if (sharp) {
       camera.updateMatrixWorld()
+      camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+      // Lamps, traffic lights and headlights around the camera light the picture in the finishing pass.
+      lit.update(game, daylight.inside ? 1 : daylight.lamps, daylight.inside, lightsOn, orbit ? orbit.free ? 25 : orbit.range : 22)
       const uniforms = post.uniforms
       uniforms.depthMap.value = composer.readBuffer.depthTexture
       uniforms.lens.value.set(camera.projectionMatrix.elements[0], camera.projectionMatrix.elements[5])
@@ -326,14 +386,35 @@ export function createView(canvas, settle = false) {
       uniforms.dark.value = T.MathUtils.lerp(night, 1, daylight.shelter)
       uniforms.amount.value = rushAmount
       uniforms.shade.value = extra.fx === false ? 0 : 0.16 + 0.3 * rushAmount + 0.12 * night
+      uniforms.sunView.value.copy(sunLamp.position).sub(sunLamp.target.position).normalize().transformDirection(camera.matrixWorldInverse)
+      uniforms.sunLight.value.copy(sunLamp.color).multiplyScalar(sunLamp.intensity)
+      // Light that is there with or without the sun: the sky dome, the ground, and the reflections of the surroundings.
+      const fill = skyLamp.intensity + 1.1 * scene.environmentIntensity
+      uniforms.skyLight.value.copy(skyLamp.color).multiplyScalar(fill)
+      uniforms.groundLight.value.copy(skyLamp.groundColor).multiplyScalar(fill)
+      uniforms.haze.value = scene.fog.density
+      // Shafts need the sun in front of the lens, low and unveiled.
+      sunSeen.copy(daylight.sun).transformDirection(camera.matrixWorldInverse)
+      const ahead = clamp(-sunSeen.z * 1.7 - 0.15, 0, 1)
+      const shafts = ahead * (1 - daylight.cover) * (1 - daylight.shelter) * clamp(daylight.day * 0.5 + daylight.dusk, 0, 1) * (daylight.sun.y > -0.05 ? 1 : 0)
+      if (ahead > 0) glow.sun.set(0.5 - 0.5 * sunSeen.x / sunSeen.z * uniforms.lens.value.x, 0.5 - 0.5 * sunSeen.y / sunSeen.z * uniforms.lens.value.y)
+      glow.shafts = shafts
+      glow.threshold = T.MathUtils.lerp(1.5, 0.95, uniforms.dark.value)
+      uniforms.rays.value = shafts
+      uniforms.bloomMap.value = glow.bloom
+      uniforms.raysMap.value = glow.rays
+      // Eyes open up at night and under a heavy sky.
+      uniforms.exposure.value = T.MathUtils.lerp(0.84, 1.25, night) * (1 + 0.12 * daylight.cover)
       composer.render()
     } else renderer.render(scene, camera)
     if (cockpit) {
       renderCabin ??= createCockpit(scene.environment)
       renderCabin(renderer, scene, camera, game, eye, daylight, player.root)
     }
+    patrolView.reflect(renderer, player.root, game, !cockpit && !orbit && !splash)
     // More frames are needed while map tiles are still being built.
-    return daylight.pending
+    // A paused view keeps running while a lit tower plays on screen.
+    return daylight.pending || !!orbit && towers.lit()
   }
   function quality(high) {
     resolution = high ? 1.5 : 0.8
@@ -348,5 +429,53 @@ export function createView(canvas, settle = false) {
     push = sway = lean = tumble = 0
     fx.reset()
   }
-  return { render, quality, reset }
+  // Where the camera stands and looks, to compare with a street-level photo.
+  // The aerial view has no street-level equivalent: it gives the place it circles, seen level.
+  function pose() {
+    const d = camera.getWorldDirection(new T.Vector3())
+    return {
+      x: aim?.x ?? camera.position.x,
+      z: aim?.z ?? camera.position.z,
+      heading: Math.atan2(d.x, -d.z),
+      pitch: aim ? 0 : Math.asin(clamp(d.y, -1, 1)),
+      fov: 2 * Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect)
+    }
+  }
+  // The point of the ground under a pixel of the view, or null over the sky.
+  // The line of sight is walked out until it goes under the terrain, then the
+  // crossing is narrowed down.
+  function pick(clientX, clientY) {
+    const box = canvas.getBoundingClientRect()
+    camera.updateMatrixWorld()
+    const far = new T.Vector3((clientX - box.left) / box.width * 2 - 1, 1 - (clientY - box.top) / box.height * 2, 0.5).unproject(camera)
+    const from = camera.position, ray = far.sub(from).normalize()
+    const above = t => from.y + ray.y * t - ground(from.x + ray.x * t, from.z + ray.z * t)
+    let before = 0
+    for (let t = 2; t < 4000; t += Math.max(2, t * 0.02)) {
+      if (above(t) > 0) {
+        before = t
+        continue
+      }
+      let low = before, high = t
+      for (let i = 0; i < 12; i++) {
+        const middle = (low + high) / 2
+        if (above(middle) > 0) low = middle
+        else high = middle
+      }
+      const x = from.x + ray.x * high, z = from.z + ray.z * high
+      return { x, y: ground(x, z), z }
+    }
+    return null
+  }
+  // Stand the marker on a point of the map, or take it away.
+  function pin(point) {
+    marker.visible = !!point
+    if (point) marker.position.set(point.x, point.y, point.z)
+  }
+  // Where the camera is and which way it looks, to start flying from there.
+  function stand() {
+    const d = camera.getWorldDirection(new T.Vector3())
+    return { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw: Math.atan2(d.x, -d.z), pitch: Math.asin(clamp(d.y, -1, 1)) }
+  }
+  return { render, quality, reset, pose, pick, pin, stand }
 }

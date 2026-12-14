@@ -11,6 +11,7 @@ import { waterHeight, plunge, sink } from './splash.js'
 import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, nearest, highway, crossing, junctions, network, width, bounds, trafficPose, trafficTravel, junctionPath } from './road.js'
 import { transitNear } from './transit.js'
 import { scan, ahead, state, forbiddenEntry } from './signals.js'
+import { patrol } from './police.js'
 
 export function newScore(record = 0) {
   return { total: 0, record, pending: 0, multiplier: 1, time: 0, message: '', flash: 0 }
@@ -1082,6 +1083,12 @@ export function advance(game, input, dt) {
   game.remainder = (game.remainder || 0) + dt
   while (game.remainder >= tick) {
     simulate(game, input, tick)
+    const blow = patrol(game, tick)
+    if (blow) {
+      if (game.score.pending) endCombo(game.score, true)
+      if (!game.impact || game.elapsed - game.impact.time > 0.16 || blow.severity > game.impact.severity + 1) game.impact = blow
+      game.cooldown = 0.8
+    }
     game.remainder -= tick
   }
 }
