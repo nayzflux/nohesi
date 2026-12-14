@@ -15,8 +15,14 @@ Le traitement est hors ligne. Les téléchargements du 14 décembre 2026 occupen
 1. Au serveur WFS, demander uniquement enseigne, adresse, commune, code d'activité, mise à jour et géométrie des employeurs à enseigne renseignée dans 30 activités de rue. Ne demander ni identifiant d'entreprise, ni dénomination, ni coordonnées de contact. Exclure les adresses sans numéro, les compléments d'étage, les adresses multiples et les locaux sans correspondance exacte avec une entrée BAN de la même commune à 15 m maximum. Il reste 2 451 entrées uniques dans la sélection.
 2. Repérer les doublons sur les points et surfaces OSM. Comparer les noms à 45 m, les adresses, la famille d'activité à 9 m et toute porte à 3,2 m. Écarter les sites patrimoniaux associés à un volume dans l'atlas (marge de 8 m) et les mentions ambiguës. Ne jamais substituer une enseigne administrative au texte d'une boutique OSM. Pour 771 établissements OSM, une identité stricte d'enseigne et une activité compatible permettent de proposer un numéro BAN manquant. Afficher ce numéro uniquement sur la même voie, hors monument dédié et à moins de 7 m de l'entrée, sans modifier l'emplacement d'origine.
 3. Pour chaque nouveau candidat, reconstruire les pans au niveau de détail proche avec le moteur du jeu. Rapprocher uniquement une façade sur la bonne rue et à moins de 4 m de profondeur. Si le rez-de-chaussée est mesuré, exiger une baie de vitrine (`kind=2`) sans chevauchement avec les autres ouvertures. La distance maximale entre l'entrée et le centre de la baie est de 6 m. Sans cette mesure, exiger à la fois une façade reconnue commerciale, un linéaire PLU-H et une distance de 3,5 m au plus. Contrôler le support, le trottoir, l'absence de bâtiment ou de voie traversés et les conflits avec les boutiques OSM.
-4. La passe locale de revue a étudié 414 candidats sur 658 tuiles. Parmi les 57 implantations possibles, la liste de validation manuelle des enseignes publiques conserve 42 magasins sur 37 tuiles, dont 37 sur baie mesurée et 5 sur façade commerciale. N'ajouter à cette liste aucun nom de particulier, adresse résidentielle ou enseigne ambiguë. La présence d'un établissement actif ne garantit pas la persistance du nom sur la devanture. Les décors de boutique restent stylisés.
+4. La passe locale de revue a étudié 414 candidats sur 658 tuiles. Parmi les 59 implantations possibles, la liste de validation manuelle des enseignes publiques conserve 44 magasins sur 38 tuiles, dont 39 sur baie mesurée et 5 sur façade commerciale. N'ajouter à cette liste aucun nom de particulier, adresse résidentielle ou enseigne ambiguë. La présence d'un établissement actif ne garantit pas la persistance du nom sur la devanture. Les décors de boutique restent stylisés.
 5. Le jeu recontrôle la géométrie au chargement et rejette l'enseigne si le centre se déplace de plus de 5 cm. La boutique supplémentaire ne prend jamais la place d'un commerce OSM.
+
+La revue complémentaire recoupe quatre enseignes avec [Le Court Circuit](https://www.le-court-circuit.fr/), [Maison Tedd](https://www.maisontedd.com/contact), [Camille Albane à Écully](https://salon.camillealbane.com/fr/salon-coiffure/ecully) et [l’office de tourisme pour le Café Nousch](https://www.visiterlyon.com/sortir/l-agenda/expositions/entre-lumiere-et-memoire-marjan-yazdani). Ces sources confirment les noms et adresses. La position et la largeur de la vitrine viennent du traitement géométrique.
+
+## Recherche par nom
+
+L’index des boutiques rassemble les enseignes OSM et les ajouts validés. Sur 9 963 devantures placées, 9 839 sont nommées. Pour 9 619, le GPS a retrouvé une rue nommée accessible. Un numéro est associé à 1 630 d’entre elles. Les 1 095 tuiles de l’index occupent 207 280 octets avant compression. Refaire le calcul après tout changement de géométrie des façades, de boutiques ou de rues.
 
 ## Reproduction
 
@@ -27,6 +33,8 @@ python -X utf8 scripts/geo/commerce_sources.py --fetch --index --candidates
 node scripts/commerce.mjs --review
 # Vérifier localement review.json et mettre à jour les enseignes validées du script.
 node scripts/commerce.mjs
+node scripts/shop-search.mjs
+node scripts/shop-search.mjs --check
 node --test --test-concurrency=1 test/commerce-addresses.test.js test/commerce.test.js test/storefronts.test.js
 $env:COMMERCE_AUDIT='1'
 node --test test/commerce.test.js

@@ -164,8 +164,8 @@ export function departures(station, instant=Date.now(), options={}){
   return board
 }
 
-// Published SYTRAL traces are not GTFS shape_ids. Keep all variants, with
-// their own endpoints. A missing trace stays missing rather than extrapolated.
+// Display traces keep independent variants and real endpoints. Kind OSM
+// marks connected relation ways checked against ordered GTFS stops.
 export function routePaths(route){
   if(!route || !Object.hasOwn(traces,route.id))return []
   if(geometry.has(route.id))return geometry.get(route.id)

@@ -2,6 +2,10 @@
 
 La [Métropole de Lyon et le CRAIG](https://www.data.gouv.fr/datasets/orthophotographie-2023-de-la-metropole-de-lyon) diffusent une orthophotographie de l'été 2023, produite par GEOFIT sous Licence Ouverte 2.0. On lit la pleine résolution du [BigTIFF CC46](https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/Vue_ensemble_5cm_CC46/Ortho2023_Dalle_unique_5cm_CC46.tiff). Un pixel représente 5 cm au sol. La précision planimétrique annoncée est de 10 cm. Les traits les plus fins, l'ombre, les arbres et les véhicules peuvent masquer la peinture.
 
+## Étendue du relevé
+
+Les 536 rangées ont été parcourues. La sélection sur 2 403 routes et 1 195 tuiles contient 26 975 tirets, 2 291 traits continus, 3 885 flèches et 127 cédez-le-passage. Les lignes mesurent 116,4 km avant découpage pour le rendu. Le fichier pèse 417 068 octets avant compression. Le balayage est complet sur les couloirs retenus. Les marques cachées, effacées ou ambiguës restent exclues.
+
 ## Relancer l'extraction
 
 Depuis la racine du dépôt, avec Node et Python équipés de NumPy, OpenCV, pyproj, requests et SciPy. Les scripts réutilisent les bibliothèques de `.geo/lib` et de `F:/lyon-work/ortho/lib` disponibles sur cette machine. La variable `LYON_ROADPAINT` permet de changer le répertoire de travail par défaut `F:/lyon-work/roadpaint`. Le jeu et le build courant ont uniquement besoin du fichier généré `src/map/roadpaint.js`.

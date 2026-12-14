@@ -28,6 +28,8 @@ node scripts/fittings-audit.mjs --seams --borders
 
 Sans option, `python -B scripts/geo/fittings.py` réutilise `fitting-osm.json`, `fitting-survey.npz` et `fitting-rectangles.npy` et écrit `candidates.json`. Sans `--write`, Node vérifie la reproductibilité de la couche distribuée. L’audit contrôle les placements avec le terrain du jeu. L’option `--borders` calcule également les découpes fines des trottoirs. L’option `--sample` sélectionne une tuile sur vingt.
 
+Après le build, `node scripts/fittings-audit.mjs --baked` rejoue les placements avec les trottoirs réellement distribués. Sur 2 102 tuiles, les 1 172 fiches retenues donnent 1 083 abris et 89 mâts dans le jeu compilé. Le calcul local de secours conserve aussi les 1 172 emplacements, avec 1 071 abris et 101 mâts. Lorsque l’îlot central d’une chaussée dédoublée se retrouve sous la surface roulante, la recherche essaie en dernier recours l’autre bord de la même chaussée à sens unique. La distance, le niveau et l’espace libre restent contrôlés.
+
 L’option `--seams` limite le contrôle aux tuiles dont un arrêt tombe sur une limite après arrondi au décimètre. La génération recherche alors la tuile d’origine du point OSM avant de mettre à jour l’arrêt. Cette règle évite une perte de correspondance lorsque la tuile du point arrondi, celle du point source et celle du toit ne coïncident pas.
 
 ## Producteurs et couverture

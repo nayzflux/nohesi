@@ -101,6 +101,14 @@ export function bindTimetable({plan,project,currentGame,choose,refresh}){
       search()
     }else refresh()
   }
+  function explainTrace(line){
+    if(!routePaths(line).length)list.append(el('p','ttNote','Horaires disponibles sans tracé sur le plan.'))
+    else if(lineSource.fallback?.relations?.[line.id]){
+      const info=el('p','ttNote','Tracé indicatif © ')
+      info.append(link('OpenStreetMap',lineSource.fallback.url),' · arrêts vérifiés avec le GTFS')
+      list.append(info)
+    }
+  }
   function search(){
     title.textContent='Arrêts et lignes'
     input.hidden=false
@@ -111,7 +119,7 @@ export function bindTimetable({plan,project,currentGame,choose,refresh}){
     if(filter){
       const note=el('p','ttNote',filter.mode+' '+filter.name+' · '+filter.longName)
       list.append(note)
-      if(!routePaths(filter).length)list.append(el('p','ttNote','Tracé indisponible sur ce plan.'))
+      explainTrace(filter)
     }
     const matches=findStops(text,currentGame().car,filter?200:40)
     list.append(el('p','ttLabel',text?'Résultats':'Près de la voiture'))
@@ -161,7 +169,7 @@ export function bindTimetable({plan,project,currentGame,choose,refresh}){
     }
     list.append(tabs)
     if(now.hidden)list.append(el('p','ttAlert','Archives · La date du jour est hors de la période du réseau.'))
-    if(filter && !routePaths(filter).length)list.append(el('p','ttNote','Horaires disponibles sans tracé sur le plan.'))
+    if(filter)explainTrace(filter)
     const [day,hm]=(when.value||'').split('T')
     const instant=day && hm ? parisInstant(day,hm) : undefined
     if(instant===undefined||day<source.from||day>source.to){

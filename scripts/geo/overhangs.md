@@ -2,9 +2,9 @@
 
 ## Résultat livré
 
-Les 594 tuiles de `src/map/overhangs.js` contiennent 1 527 rives et 19 petits balcons sur six façades. Ces deux ajouts concernent en tout 1 349 bâtiments CityGML ordinaires, à proximité de la caméra. Le fichier pèse 58 190 octets avant compression. Les tuiles lointaines, monuments dédiés et contours OSM gardent leur géométrie. Aucune image, grille d'altitude ou réponse du géoservice n'est distribuée.
+Les 601 tuiles de `src/map/overhangs.js` contiennent 1 547 rives et 66 petits balcons dans 23 relevés de façade. Ces deux ajouts concernent en tout 1 383 bâtiments CityGML ordinaires, à proximité de la caméra. Le fichier pèse 60 278 octets avant compression. Les tuiles lointaines, monuments dédiés et contours OSM gardent leur géométrie. Aucune image, grille d'altitude ou réponse du géoservice n'est distribuée.
 
-Les 16 788,56 m de rives correspondent à des débords dont le dessous existe déjà après recul de la façade. Une pièce de rive profilée, en retrait du contour, leur donne une épaisseur visible. La longueur, le sens et l'enveloppe viennent des mesures. Le profil de 11,5 à 16 cm, ses teintes et la ferronnerie des balcons sont des choix de rendu. Ils ne décrivent pas des matériaux ou des garde-corps relevés individuellement.
+Les 17 218,87 m de rives correspondent à des débords dont le dessous existe déjà après recul de la façade. Une pièce de rive profilée, en retrait du contour, leur donne une épaisseur visible. La longueur, le sens et l'enveloppe viennent des mesures. Le profil de 11,5 à 16 cm, ses teintes et la ferronnerie des balcons sont des choix de rendu. Ils ne décrivent pas des matériaux ou des garde-corps relevés individuellement.
 
 ## Sources et limites
 
@@ -22,17 +22,17 @@ Les données de la Métropole de Lyon et du CRAIG sont utilisées sous Licence O
 
 ## Sélection et contrôles
 
-Sur 794 785 arêtes d'égout potentielles, le masque des toits secondaires en écarte 25 336. Parmi 12 044 lectures de recul CityGML, 7 023 ont un pied de mur PCRS assez documenté, au moins 30 cm de saillie aux deux extrémités et une surface verticale suffisante. Pour 4 375 murs, le toit de 2018 coïncide sur plus de 74 % de la largeur à moins de 11,5 cm en plan et 14 cm en altitude. La normale doit pointer vers l'extérieur du toit.
+Sur 794 785 arêtes d'égout potentielles, le masque des toits secondaires en écarte 25 336. Parmi 13 496 lectures de recul CityGML, 7 236 ont un pied de mur PCRS assez documenté, au moins 30 cm de saillie aux deux extrémités et une surface verticale suffisante. Pour 4 441 murs, le toit de 2018 coïncide sur plus de 74 % de la largeur à moins de 11,5 cm en plan et 14 cm en altitude. La normale doit pointer vers l'extérieur du toit.
 
 Les retours LiDAR doivent suivre le pan à 33 et 65 cm en retrait, avec une cassure vers le bas de 1,6 m ou plus à l'extérieur. La grille fine exclut le sol. On exige une cote réellement inférieure dans le MNS complet à 1,25 m du bord. Une donnée absente seule ne peut jamais qualifier la cassure. Une majorité des retours à 14 cm du bord doit également suivre le pan.
 
-Les stations sont espacées d'environ 25 cm. Une sur cinq reste hors du calcul d'acceptation. Pour les 2 436 rives candidates avant contrôle dans le moteur, 20 411 des 21 488 stations réservées confirment conjointement toit et rupture, soit 95,0 %. Sur les 1 527 rives finalement distribuées, cette confirmation porte sur **12 566 des 13 246 stations réservées, soit 94,9 %**. Il s'agit d'une cohérence locale sur un même levé. Des stations voisines peuvent partager une cellule du MNS à 1 m. Ce pourcentage n'est pas un taux de précision des bâtiments ou des balcons.
+Les stations sont espacées d'environ 25 cm. Une sur cinq reste hors du calcul d'acceptation. Pour les 2 488 rives candidates avant contrôle dans le moteur, 21 058 des 22 152 stations réservées confirment conjointement toit et rupture, soit 95,1 %. Sur les 1 547 rives finalement distribuées, cette confirmation porte sur **12 907 des 13 588 stations réservées, soit 95,0 %**. Il s'agit d'une cohérence locale sur un même levé. Des stations voisines peuvent partager une cellule du MNS à 1 m. Ce pourcentage n'est pas un taux de précision des bâtiments ou des balcons.
 
-Le contrôle conserve la grille de projection initiale par tuile. En recalculant la transformation affine de Lambert-93 sur la seule emprise filtrée, les cellules voisines sélectionnées changent occasionnellement. Dans cet essai de sensibilité, 1 524 des 1 527 rives restent au-dessus de tous les seuils.
+Le contrôle conserve la grille de projection initiale par tuile. En recalculant la transformation affine de Lambert-93 sur la seule emprise filtrée, les cellules voisines sélectionnées changent occasionnellement.
 
-Pour les balcons, 7 970 façades disposent d'un repère photographique utilisable. On cherche une saillie compacte de 48 à 135 cm par rapport aux retours situés 1,25 m au-dessus et au-dessous, avec retour au mur des deux côtés. Des 524 reliefs identifiés, 147 passent les contrôles de baie haute, de position et d'absence de conflit. Seuls 19 se répètent sur un étage voisin ou une baie voisine avec des dimensions compatibles. Leur fonction de balcon reste une interprétation de ces observations. Aucune baie ni aucun étage supplémentaire n'est créé.
+Pour les balcons, 17 152 façades disposent d'un repère photographique utilisable. On cherche une saillie compacte de 48 à 135 cm par rapport aux retours situés 1,25 m au-dessus et au-dessous, avec retour au mur des deux côtés. Des 1 106 reliefs identifiés, 326 passent les contrôles de baie haute, de position et d'absence de conflit. Seuls 68 se répètent sur un étage voisin ou une baie voisine avec des dimensions compatibles. Le contrôle final en conserve 66. Leur fonction de balcon reste une interprétation de ces observations. Aucune baie ni aucun étage supplémentaire n'est créé.
 
-Le rejeu du moteur sur 727 tuiles retire les 909 rives qui ne sont pas réellement posées. Il impose le succès du recul, un bord horizontal continu sur les triangles supérieurs et le dégagement routier, y compris les tunnels. Les balcons passent par le support et les contrôles de gabarit existants de la façade. Le nouvel élément s'ajoute à la copie locale du relevé de baies pour éviter les doubles garde-corps. La forme de rive tient dans le débord existant, au-dessus du passage, sans second dessous ni nouvelle collision.
+Le rejeu du moteur sur 730 tuiles retire les 941 rives qui ne sont pas réellement posées. Il impose le succès du recul, un bord horizontal continu sur les triangles supérieurs et le dégagement routier, y compris les tunnels. Les balcons passent par le support et les contrôles de gabarit existants de la façade. Le nouvel élément s'ajoute à la copie locale du relevé de baies pour éviter les doubles garde-corps. La forme de rive tient dans le débord existant, au-dessus du passage, sans second dessous ni nouvelle collision.
 
 ## Régénération hors ligne
 

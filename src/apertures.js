@@ -84,6 +84,16 @@ function readFace({data,view,u16},pos) {
     recent:!!(flags&64),side:flags&128?1:-1,commercial}
 }
 
+// Summary for provenance in the compiled tile. Inspect only the flags in
+// each indexed header, without materialising all windows a second time.
+export function observationCounts(survey,id) {
+  const entry=survey?.lookup.get(id)
+  if(!entry)return [0,0,0]
+  let recent=0
+  for(const position of entry.slots.values())if(survey.data[position+12]&64)recent++
+  return [entry.count,entry.slots.size,recent]
+}
+
 export function readings(tile) {
   const cached=index.get(tile)
   if(cached)return cached

@@ -97,6 +97,10 @@ https://www.data.gouv.fr/datasets/points-darret-du-reseau-transports-en-commun-l
 https://www.data.gouv.fr/datasets/lignes-de-bus-du-reseau-transports-en-commun-lyonnais
 https://www.data.gouv.fr/datasets/lignes-de-tramway-du-reseau-transports-en-commun-lyonnais
 
+Tracés complémentaires 66, RX, T7 et TS du plan · © contributeurs OpenStreetMap, ODbL 1.0.
+Les relations et les empreintes des sources sont indiquées dans src/map/timetable-paths.js.
+https://www.openstreetmap.org/copyright
+
 Option locale hors archive · données de positions TCL, SYTRAL Mobilités via data.grandlyon.com
 https://data.grandlyon.com/siri-lite/2.0/vehicle-monitoring.json
 Le serveur local rapproche les positions des géométries publiées et le jeu interpole les mouvements.

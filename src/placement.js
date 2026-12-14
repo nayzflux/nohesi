@@ -428,6 +428,27 @@ export function placement(tile) {
         const pick=attempt(x,z,p?.yaw??0,side)
         if(pick)return pick
       }
+      // A central bus platform may be narrower than the car lanes in
+      // the fitted road model. Only if the platform is unusable, resolve
+      // a marker on the surveyed outer sidewalk of the SAME carriageway.
+      // Never cross to the other direction of travel or across a junction.
+      if(kind!=='bus_stop'||!p?.segment.one||side>0||p.distance>=width(p.s)||
+         p.segment.fast||p.segment.private||!(p.segment.section?.[1]>0))return
+      for(const shift of [0,-.8,.8,-1.7,1.7,-2.8,2.8]){
+        const s=wrap(p.s+shift), q=segmentAt(s)
+        if(q.id!==p.segment.id||!q.one||q.tunnel||q.bridge!==p.segment.bridge||
+            !(q.section?.[1]>0)||Math.cos(q.yaw-p.yaw)<.96)continue
+        const walk=walkWidth(q,1,(s-q.s)/q.len)
+        if(walk<.76)continue
+        for(const gap of [.51,.92,1.38,1.88]){
+          if(gap>walk-.19)break
+          const a=road(s,width(s)+gap)
+          if(Math.hypot(a.x-originalX,a.z-originalZ)>8.5||Math.abs(a.y-base)>1.2||
+              inWater(a.x,a.z)||blockedByFence(a.x,a.z,a.y,q.yaw,w,d,h))continue
+          const pick=attempt(a.x,a.z,q.yaw,1)
+          if(pick)return pick
+        }
+      }
     }
     if(!p)return fallback()
     const edge=width(p.s)

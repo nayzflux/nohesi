@@ -9,6 +9,7 @@ import { road, axis, nearest, segmentAt } from '../src/road.js'
 import { roadAt } from '../src/surface.js'
 import { terrain } from '../src/terrain.js'
 import { fixtures, inBuilding } from '../src/placement.js'
+import { createGame, setWorksites } from '../src/game.js'
 import { guide, itinerary } from '../src/gps.js'
 import { volume, obstructs } from '../src/clearance.js'
 
@@ -78,6 +79,22 @@ test('CRITER only sends recent, current N reports and only slows the measured di
   assert.equal(reverse.closed(s,1,16),false)
   assert.equal(reverse.closed(s,-1,16),true)
   assert.equal(matchWorksites([{...sites[0],name:'rue inconnue'}]),null)
+})
+
+test('A closure arriving during load clears the initial fleet but leaves live and shared drivers alone',()=>{
+  const works=matchWorksites(sites)
+  const game=createGame(0,{density:1},lane.start)
+  const inside=t=>works.closed(t.s,t.direction,25)
+  const seeded=game.traffic.slice()
+  assert.ok(seeded.some(inside),'The start must exercise the initial seeded vehicles')
+  assert.equal(setWorksites(game,works),true)
+  assert.ok(game.traffic.length>0 && !game.traffic.some(inside))
+  assert.ok(seeded.filter(t=>!inside(t)).every(t=>game.traffic.includes(t)))
+  for(const flags of [{elapsed:.01},{sharedTraffic:true}]){
+    const moving={...game,...flags,traffic:seeded}
+    assert.equal(setWorksites(moving,works),false)
+    assert.equal(moving.traffic,seeded)
+  }
 })
 
 test('An active closure changes the local route without stranding a destination or rewriting the base GPS graph',()=>{

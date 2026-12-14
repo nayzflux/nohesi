@@ -1,5 +1,7 @@
 import { capTopology, projectShell } from '../src/building-topology.js'
-import { footprintKey } from '../src/facades.js'
+import { footprintKey, wallLayout } from '../src/facades.js'
+import { readRepair, repairShell, missingFaces } from '../src/shells.js'
+import { terrain, evict } from '../src/terrain.js'
 // Run against the same zlib blocks a visitor receives. A mismatched frame,
 // stale content address or accidentally embedded raw table must fail the build.
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
@@ -8,10 +10,9 @@ import { strict as assert } from 'node:assert'
 import { hasTile, unpack } from '../src/lyon.js'
 import { decodeBlock } from '../src/building-data.js'
 import { readings, observedBuilding } from '../src/apertures.js'
-import { buildingPacks } from './building-packs.mjs'
+import { buildingPacks, buildingTile } from './building-packs.mjs'
 import municipal from '../src/map/municipal.js'
 import { stock } from '../src/municipal.js'
-import tiles from '../src/map/tiles.js'
 import apertures from '../src/map/apertures.js'
 import roofs from '../src/map/roof.js'
 import recesses from '../src/map/recess.js'
@@ -19,7 +20,7 @@ import monuments, { locations } from '../src/map/landmark.js'
 
 const publish = process.argv.includes('--publish')
 const {index,files} = buildingPacks()
-const stats = {hulls:0,capTriangles:0,capRings:0,sourced:0,tiles:0, bytes:0, median:0, p95:0, max:0, roofs:0, recesses:0, monuments:0,
+const stats = {panelFaces:0,panelGroups:0,patches:0,retired:0,roofRecords:0,recessRecords:0,hulls:0,capTriangles:0,capRings:0,sourced:0,tiles:0, bytes:0, median:0, p95:0, max:0, roofs:0, recesses:0, monuments:0,
   municipal:0, outlines:0, buildings:0, walls:0, recent:0, windows:0, doors:0, shops:0, inferred:0, profiles:0, arches:0, balconies:0, canopies:0, loggias:0}
 const sizes = [], seen = new Set()
 const keys = new Map(Object.entries(index).map(([key,hash])=>[hash,+key]))
@@ -45,8 +46,23 @@ for (const {fileName,source} of files) {
   seen.add(tileKey)
   const block = decodeBlock(bytes,tileKey)
   if(block.shape) {
-    const {hulls,caps,confidence}=block.shape
-    const {models,footprints,first}=stock({key:tileKey,buildings:unpack(tiles[tileKey])[3]})
+    assert.equal(block.shape.schema,2)
+    const {hulls,caps,panels,confidence,observations}=block.shape
+    // Reconstruct from the actual game inventory. A mismatch in active OSM
+    // outlines (renewals, replacements) invalidates all caps on the tile.
+    const u=Math.round(tileKey/1000),v=tileKey-u*1000
+    evict(u*240,v*240)
+    const live=terrain(u*240,v*240)
+    const {models,footprints,first}=stock(live)
+    const packed=stock({...buildingTile(tileKey),block})
+    assert.equal(packed.hulls?.length,models.length,'Unusable shape on '+tileKey)
+    assert.equal(observations.length,confidence.length)
+    for(const [id,[total,measured,recent,flags]] of observations.entries()){
+      assert.ok(recent<=measured && measured<=total && Number.isInteger(flags) && flags>=0 && flags<=3)
+      assert.equal(Boolean(measured),Boolean(confidence[id]&4))
+      if(flags&1)stats.roofRecords++
+      if(flags&2)stats.recessRecords++
+    }
     assert.equal(hulls.length,models.length)
     assert.equal(caps.length,footprints?.length??0)
     assert.equal(confidence.length,hulls.length+caps.length)
@@ -54,7 +70,26 @@ for (const {fileName,source} of files) {
     for(const [id,[bridge,xyz,indices]] of models.entries()){
       assert.equal(confidence[id]&3,id<first?1:2)
       assert.deepEqual(hulls[id],bridge?null:projectShell(xyz,indices))
+      assert.deepEqual(packed.hulls[id],hulls[id])
       if(hulls[id])stats.hulls++
+      if(bridge){assert.equal(panels[id],null);continue}
+      const record=packed.panels[id],points=[]
+      assert.ok(record,'Stale model '+tileKey+'/'+id)
+      let low=Infinity
+      for(let i=0;i<xyz.length;i+=3){
+        points.push([xyz[i]/10,xyz[i+1]/10,xyz[i+2]/10])
+        low=Math.min(low,xyz[i+1]/10)
+      }
+      const layout=wallLayout(points,indices,record[1])
+      assert.deepEqual(layout,wallLayout(points,indices),'Wall grouping '+tileKey+'/'+id)
+      stats.panelFaces+=record[1].filter(Boolean).length
+      stats.panelGroups+=layout.groups.size
+      const replay=readRepair(points,indices,record[2])
+      const fresh=repairShell(points,indices,low,missingFaces)
+      assert.deepEqual(replay.patches,fresh.patches,'Repairs '+tileKey+'/'+id)
+      assert.deepEqual(replay.skip,fresh.skip)
+      stats.patches+=replay.patches.length/3
+      stats.retired+=replay.skip?.reduce((a,b)=>a+b,0)??0
     }
     for(const [i,[key,faces]] of caps.entries()){
       const rings=footprints[i][3]
@@ -70,7 +105,7 @@ for (const {fileName,source} of files) {
   assert.equal(block.municipal,municipal[tileKey])
   if(block.municipal) {
     const [,base,owners,meshes]=unpack(block.municipal)
-    const inventory=stock({key:tileKey,buildings:unpack(tiles[tileKey])[3]})
+    const inventory=stock(buildingTile(tileKey))
     assert.equal(inventory.first,base)
     assert.equal(inventory.models.length,base+meshes.length,'stale municipal block '+tileKey)
     assert.equal(new Set(owners.map(([i])=>i)).size,owners.length)
@@ -124,6 +159,7 @@ stats.median=sizes[Math.floor(.5*sizes.length)]
 stats.p95=sizes[Math.floor(.95*sizes.length)]
 stats.max=sizes.at(-1)
 assert.equal(stats.monuments,Object.keys(monuments).length)
+assert.ok(stats.panelGroups && stats.panelFaces && stats.patches && stats.roofRecords && stats.recessRecords)
 assert.ok(stats.hulls && stats.capTriangles && stats.walls && stats.recesses && stats.monuments && stats.roofs)
 console.log(stats)
 mkdirSync('.geo',{recursive:true})

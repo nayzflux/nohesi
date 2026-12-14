@@ -222,6 +222,7 @@ export function shopLocations(tile,includeCommerce=true) {
       if(obstructs(volume(x-dz*side*.5,y+1.5,z+dx*side*.5,half*2,3.3,1,yaw),.055,-.13,3.7))continue
       if(Math.abs(walkHeight(x-dz*side*.66,z+dx*side*.66,y)-y)>.6)continue
       best = { x, z, y, yaw, half, text, type, trade, score, wall, owner, aligned, opening, streetMatch,
+        named:!!(full || name),
         number:streetMatch?number:'', cuisine, terrace:!!(flags&2), noATM:!!(flags&4) }
     }
     if (best) {

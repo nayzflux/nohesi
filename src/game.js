@@ -157,6 +157,20 @@ function* spawnPoints(game, chunk, spacing) {
   }
 }
 
+// Initial traffic is seeded before the local feed arrives. Clear only
+// parked-in-time spawn positions. Once a driver is moving, let it leave
+// the zone at the reduced speed instead of popping it out of existence.
+export function setWorksites(game,sites) {
+  game.worksites=sites
+  if(game.sharedTraffic||game.elapsed!==0||!sites?.closures)return false
+  const clear=game.traffic.filter(t=>!sites.closed(t.s,t.direction,25))
+  if(clear.length===game.traffic.length)return false
+  game.traffic=clear
+  populate(game,true)
+  game.planning=0
+  return true
+}
+
 // Apply a menu change even when the player hasn't moved far enough to
 // stream in new streets. Keep the nearest cars and their current manoeuvres.
 export function setTrafficDensity(game, density) {

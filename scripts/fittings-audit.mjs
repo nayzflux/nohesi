@@ -1,6 +1,9 @@
 // Check live placements in the entire packed layer. --sample checks only
 // one tile every twenty. --borders also builds the high-detail gutters.
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {unpackStreets} from '../src/street-pack.js'
+import {streetVersion} from './street-version.mjs'
 import { points,panels } from '../src/map/fittings.js'
 import { tileId,size,unpack } from '../src/lyon.js'
 import { terrain,streetBorders,evict } from '../src/terrain.js'
@@ -11,6 +14,7 @@ import { fixtureContact } from '../src/impacts.js'
 
 const ids=new Set(),stats={},sample=process.argv.includes('--sample'),borders=process.argv.includes('--borders')
 const seams=process.argv.includes('--seams')
+const baked=process.argv.includes('--baked')?'dist/streets/'+streetVersion()+'/':null
 const tiles=[...new Set(Object.keys({...points,...panels}).map(Number))].sort((a,b)=>a-b)
 let done=0
 for(const key of tiles){
@@ -22,7 +26,15 @@ for(const key of tiles){
   if(sample||done%6===0)evict(u*size,v*size)
   const tile=terrain(u*size,v*size)
   assert.ok(tile)
-  if(borders)streetBorders(tile)
+  if(baked){
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const n=terrain((u+i)*size,(v+j)*size)
+      if(!n||n.borders)continue
+      const {borders,tin}=unpackStreets(readFileSync(baked+n.key+'.bin'),n.key)
+      n.borders=borders
+      n.tin=tin
+    }
+  }else if(borders)streetBorders(tile)
   const planned=fixtures(tile)
   const found=new Map(planned.map(a=>[a.id,a]))
   for(const p of tile.points){
@@ -63,3 +75,7 @@ for(const key of tiles){
   }
 }
 console.table(stats)
+if(!sample&&!seams)for(const kind of [1,2]){
+  const {selected,placed,fallback}=stats[kind]
+  assert.equal(placed+fallback,selected,'A surveyed stop has neither shelter nor post')
+}

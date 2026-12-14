@@ -9,10 +9,31 @@ import { unpack, size, tileId } from '../src/lyon.js'
 import { fixtureContact } from '../src/impacts.js'
 import { volume,obstructs } from '../src/clearance.js'
 import { fixtures } from '../src/placement.js'
+import { nearest, walkWidth, width } from '../src/road.js'
 import { enclosures,enclosureContact } from '../src/enclosures.js'
 import { terrain,walkHeight,streetBorders } from '../src/terrain.js'
 import { resolveDamage } from '../scripts/damage.mjs'
 import squares from '../src/map/squares.js'
+
+test('A squeezed median gets a safe post on the same one-way carriageway, including after street bake',()=>{
+  for(const [x,z] of [[6158.4,5923.8],[6091.6,5850.9],[6487.6,6192.9]]){
+    const t=terrain(x,z),axis=nearest(x,z,-1,18)
+    assert.ok(axis.segment.one && axis.offset<0 && axis.distance<width(axis.s))
+    for(const baked of [false,true]){
+      if(baked)streetBorders(t)
+      const a=fixtures(t).find(f=>f.id==='bus_stop:'+Math.round(x*10)+','+Math.round(z*10))
+      assert.ok(a?.compact)
+      // A narrower service lane can be closer to the same pavement.
+      const p=nearest(a.x,a.z,-1,18,axis.segment.id)
+      assert.ok(Math.cos(p.yaw-a.yaw)>.99 && a.side===1)
+      assert.ok(p.offset>width(p.s))
+      assert.ok(p.offset-width(p.s)<walkWidth(p.segment,1,(p.s-p.segment.s)/p.segment.len))
+      assert.ok(!obstructs(volume(a.x,a.y+1.505,a.z,.26,3.01,.81,a.yaw),.16,-.32,4.2))
+      assert.ok(Math.hypot(a.x-x,a.z-z)<8.5)
+      assert.ok(fixtureContact({x:a.x,y:a.y,z:a.z,yaw:a.yaw},a))
+    }
+  }
+})
 
 function tileFor(key) {
   const x=Math.round(key/1000)

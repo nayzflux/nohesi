@@ -33,4 +33,6 @@ Le serveur interroge deux URL fixes, sans compte ni clef. Les requêtes simultan
 
 Exécuter `node --test test/worksites.test.js` à la racine du dépôt. Les tests injectent des données synthétiques, notamment une coupure sur la rue Condorcet. Ils vérifient le détour puis la restitution du trajet initial, les horaires, le retrait hors ligne, les réponses tardives, le cache serveur et l’absence de panneau sur la chaussée.
 
+Avec un serveur de prévisualisation sur le port 4178, lancer `npm run test:city -- 4178`. Chrome reçoit une fermeture simulée rue Condorcet. Le test vérifie la zone rouge, le détour, le retour au trajet direct quand on coupe le trafic et la restitution du détour après réactivation. Il vérifie aussi la recherche d’une devanture et les quatre lignes de transport complétées avec OSM. Les captures restent dans `.tests/`.
+
 Lors de la vérification du 14 décembre 2026 à 1 h 36, heure de Lyon, 234 emprises PVO et 721 dossiers LYVIA intersectaient la zone de requête. Le serveur a retenu 29 emprises dont deux explicitement validées. Le réseau du jeu en a reconnu 27 par nom et position. Aucune coupure n’était suffisamment confirmée à cette heure. Les résultats évoluent avec les flux. Ces chiffres ne sont pas des objectifs de couverture.

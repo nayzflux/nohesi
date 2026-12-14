@@ -1,10 +1,12 @@
 """Clip SYTRAL's published vector routes to the game bounds for the 2D plan.
 
-Traces are independent of the GTFS and only used for display. A route may have
+The map prioritises official paths and validates OSM backups against GTFS. A route may have
 several valid paths. No line between stop coordinates is ever synthesised.
 """
 from argparse import ArgumentParser
 import json
+from base64 import b64decode
+import zlib
 from pathlib import Path
 import sys
 from tcl_schedule import CACHE, ROOT, javascript, local, pack, read_source
@@ -59,13 +61,17 @@ def paths(geo):
         if len(path)<2:
             continue
         line = LineString([local(p[0],p[1]) for p in path])
-        for piece in fragments(line.intersection(BOUNDS)):
-            points = encode(piece)
-            if len(points)>=4:
-                yield points
+        yield from project_path(line)
 
 
-def compile_traces(work, target, check=False):
+def project_path(line):
+    for piece in fragments(line.intersection(BOUNDS)):
+        points = encode(piece)
+        if len(points)>=4:
+            yield points
+
+
+def compile_traces(work, target, check=False, pbf=ROOT/'.geo/lyon.osm.pbf', schedule=ROOT/'src/map/timetable.js'):
     data = {}
     meta = {}
     for mode,catalogue in DATASETS.items():
@@ -97,11 +103,25 @@ def compile_traces(work, target, check=False):
         source.update({'versions':sorted(versions),'catalogue':BASE+catalogue})
         meta[mode] = source
         print(mode, status)
-    summary = {'publisher':'SYTRAL Mobilités','licence':'Licence Ouverte 2.0',
+    from tcl_osm import alternatives
+    # The OGC extent may include lines that never stop in this GTFS extract.
+    # Only pack lines that can actually be selected on the plan.
+    text = schedule.read_text('utf8')
+    metadata, payload = text.split('export const directory = ')
+    src = json.loads(metadata.split('export const source = ')[1])
+    encoded = json.loads(payload.splitlines()[0])
+    active = {r[0] for r in json.loads(zlib.decompress(b64decode(encoded)))[0]}
+    data = {k:v for k,v in data.items() if k in active}
+    official = len(data)
+    backup = alternatives(work,data,project_path,pbf,active)
+    if src['sha256']!=backup['gtfs']:
+        raise ValueError('Rebuild the timetable from the same GTFS first')
+    print('GTFS-validated OSM:',backup['relations'])
+    summary = {'official':official,'fallback':backup,'publisher':'SYTRAL Mobilités','licence':'Licence Ouverte 2.0',
                'terms':'https://www.data.gouv.fr/pages/legal/licences/etalab-2-0',
                'sources':meta,'lines':len(data), 'simplifiedMetres':TOLERANCE, 'gridMetres':.5}
     groups = {k:pack(v) for k,v in sorted(data.items())}
-    javascript(target, 'SYTRAL Mobilités · Licence Ouverte 2.0 · scripts/geo/tcl_paths.py',
+    javascript(target, 'SYTRAL Mobilités · Licence Ouverte 2.0, © OpenStreetMap contributors · ODbL 1.0 · scripts/geo/tcl_paths.py',
                summary,{'traces':groups},check)
 
 
@@ -110,5 +130,7 @@ if __name__ == '__main__':
     parser.add_argument('--check',action='store_true')
     parser.add_argument('--cache',type=Path,default=CACHE)
     parser.add_argument('--output',type=Path,default=ROOT/'src/map/timetable-paths.js')
+    parser.add_argument('--osm',type=Path,default=ROOT/'.geo/lyon.osm.pbf')
+    parser.add_argument('--schedule',type=Path,default=ROOT/'src/map/timetable.js')
     args=parser.parse_args()
-    compile_traces(args.cache,args.output,args.check)
+    compile_traces(args.cache,args.output,args.check,args.osm,args.schedule)

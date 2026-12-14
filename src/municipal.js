@@ -3,7 +3,7 @@ import { municipalFallback, replacedOSM } from './map/landmark-extra.js'
 import { municipalData } from './building-data.js'
 import { unpack } from './lyon.js'
 import { footprintKey } from './facades.js'
-import { attachCaps } from './building-topology.js'
+import { attachCaps, meshStamp } from './building-topology.js'
 
 // A replacement is atomic. If the supplement did not arrive, or the tile
 // changed since it was compiled, keep the old buildings and collisions.
@@ -40,9 +40,18 @@ export function stock(tile) {
   value.base=base
   value.block=tile.block
   const shape=tile.block?.shape
-  if(shape?.schema===1 && shape.hulls.length===value.models.length &&
+  if(shape?.schema===2 && shape.hulls.length===value.models.length &&
+     shape.panels.length===value.models.length &&
      shape.caps.length===(value.footprints?.length??0)) {
-    value.hulls=shape.hulls
+    // Don't silently apply a curtain wall or a collision projection to a
+    // different mesh after reordering, even when its dimensions still fit.
+    value.panels=shape.panels.map((plan,id)=>{
+      if(!plan)return null
+      const [bridge,xyz,indices]=value.models[id]
+      return !bridge && plan[1].length*3===indices.length &&
+        plan[0]===meshStamp(xyz,indices)?plan:null
+    })
+    value.hulls=shape.hulls.map((hull,id)=>value.panels[id]?hull:null)
     for(const [i,[key,faces]] of shape.caps.entries()) {
       const rings=value.footprints[i][3]
       if(key===footprintKey(rings))attachCaps(rings,faces)

@@ -28,6 +28,17 @@ export default {
  ],
  "3002": [
   [
+   742.13,
+   685.62,
+   "Rue Jangot",
+   "13",
+   "restaurant",
+   "LE COURT CIRCUIT",
+   1,
+   742.9,
+   686.88
+  ],
+  [
    939.05,
    710.52,
    "Avenue Jean Jaurès",
@@ -87,6 +98,19 @@ export default {
    688.4
   ]
  ],
+ "6007": [
+  [
+   1658.62,
+   1848.48,
+   "Avenue Berthelot",
+   "199",
+   "electronics",
+   "MAISON TEDD",
+   1,
+   1658.01,
+   1849.17
+  ]
+ ],
  "6022": [
   [
    1559.89,
@@ -109,8 +133,8 @@ export default {
    "hairdresser",
    "BARBER GROUND",
    1,
-   1695.43,
-   -1032.52
+   1704.06,
+   -1033.6
   ],
   [
    1826.51,
@@ -122,17 +146,6 @@ export default {
    1,
    1825.95,
    -1154.69
-  ],
-  [
-   1879.88,
-   -1194.31,
-   "Rue Bossuet",
-   "117",
-   "pastry",
-   "MEDALIN CHOC",
-   1,
-   1874.9,
-   -1193.99
   ]
  ],
  "7023": [
@@ -209,8 +222,8 @@ export default {
    "restaurant",
    "CLUB 121",
    1,
-   2608.23,
-   -795.24
+   2608.05,
+   -788.24
   ]
  ],
  "9997": [
@@ -222,8 +235,8 @@ export default {
    "restaurant",
    "MAISON SAVEUR",
    1,
-   2592.74,
-   -700.99
+   2592.52,
+   -695.95
   ]
  ],
  "11009": [
@@ -330,6 +343,17 @@ export default {
  ],
  "-18008": [
   [
+   -4278.46,
+   -1824.92,
+   "Avenue du Docteur Terver",
+   "2",
+   "hairdresser",
+   "CAMILLE ALBANE",
+   2,
+   -4279.14,
+   -1822.35
+  ],
+  [
    -4187.66,
    -1842.15,
    "Avenue Raymond de Veyssière",
@@ -415,8 +439,8 @@ export default {
    "hairdresser",
    "5EME HAIR",
    0,
-   -1934.7,
-   720.84
+   -1934.72,
+   720.69
   ]
  ],
  "-7981": [
@@ -430,19 +454,6 @@ export default {
    2,
    -1895.76,
    4676.21
-  ]
- ],
- "-3994": [
-  [
-   -875.25,
-   1660.99,
-   "Rue Smith",
-   "46",
-   "convenience",
-   "AU BONHEUR DES SAISONS",
-   0,
-   -873.44,
-   1657.7
   ]
  ],
  "-3976": [
@@ -471,6 +482,19 @@ export default {
    -1849.1
   ]
  ],
+ "-3000": [
+  [
+   -686.43,
+   36.9,
+   "Rue Saint Georges",
+   "52",
+   "bar",
+   "CAFE NOUSCH",
+   0,
+   -686.43,
+   36.55
+  ]
+ ],
  "-2006": [
   [
    -289.96,
@@ -480,8 +504,8 @@ export default {
    "hairdresser",
    "R ZEN COIFFURE",
    1,
-   -287.9,
-   -1323.62
+   -291,
+   -1323.68
   ]
  ],
  "-2005": [

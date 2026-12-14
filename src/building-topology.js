@@ -1,5 +1,13 @@
 import { ShapeUtils, Vector2 } from 'three'
 
+// Same fingerprint as the roof survey, computed before projecting the
+// integer decimetres back to metres. Triangle order is part of the key.
+export function meshStamp(xyz,indices) {
+  let n=2166136261
+  for(const a of [xyz,indices])for(const v of a)n=Math.imul(n^(v&65535),16777619)
+  return n
+}
+
 // Keep the triangle numbers of the original CityGML shell. The points stay
 // in the original mesh, including courtyard edges and overhanging wings.
 export function projectShell(xyz, indices) {

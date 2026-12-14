@@ -41,6 +41,13 @@ function rgb(colour) {
   return ((r<<3 | r>>2)<<16) | ((g<<2 | g>>4)<<8) | (b<<3 | b>>2)
 }
 
+// Presence of a roof record is only evidence for the corresponding
+// version of the model. A roof record can include colour without ridges.
+export function hasRoofSurvey(tile,key,stamp) {
+  const data=survey(tile), at=data?.offset.get(key)
+  return at!==undefined && (typeof key==='string' || stamp===(data.u16(at-4)|data.u16(at-2)<<16))
+}
+
 export function distantRoof(tile, key) {
   const data = survey(tile), at = data?.offset.get(key)
   if (at !== undefined) return rgb(data.u16(at))

@@ -549,28 +549,49 @@ export function facade(kind,variant=0) {
   return mat
 }
 
-export function wallLayout(points,indices) {
+// A frame stores a signed 1-based reference to the first face in the
+// plane. Negative faces share texture coordinates but cannot support trim.
+// Rebuild fresh wall objects each time, as the survey mutates them.
+export function wallPlan(points,indices) {
+  const out=new Array(indices.length/3).fill(0)
+  wallLayout(points,indices,null,out)
+  return out
+}
+
+export function wallLayout(points,indices,plan,write) {
   const groups=new Map(), faces=[]
+  const first=write && new Map()
+  if(plan?.length!==indices.length/3)plan=null
   for(let i=0;i<indices.length;i+=3) {
+    const index=i/3, code=plan?.[index]
+    if(code===0)continue
     const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
-    const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2]
-    const acx=c[0]-a[0],acy=c[1]-a[1],acz=c[2]-a[2]
-    const nx=aby*acz-abz*acy,ny=abz*acx-abx*acz,nz=abx*acy-aby*acx
-    const h=Math.hypot(nx,nz)
-    if(Math.abs(ny)>=h*.38)continue
-    // Canonical plane equation independent of face winding.
-    const sign=(Math.abs(nx)>Math.abs(nz)?nx:nz)<0?-1:1
-    const dx=nz/h*sign,dz=-nx/h*sign
-    const plane=a[2]*dx-a[0]*dz
-    const key=Math.round(dx*200)+'/'+Math.round(dz*200)+'/'+Math.round(plane*4)
-    if(!groups.has(key))groups.set(key,{dx,dz,plane,left:Infinity,right:-Infinity,base:Infinity,top:-Infinity})
-    const wall=groups.get(key)
-    // The survey rounds coordinates to a decimetre. Check the actual
-    // distance to this plane as well as the normal before hanging geometry.
-    if (Math.abs(ny) < h * 0.012 && [a,b,c].every(p =>
-      Math.abs(p[2]*wall.dx-p[0]*wall.dz-wall.plane)<.075)) {
+    let wall=code && faces[Math.abs(code)-1]
+    let upright=code>0
+    if(!wall){
+      const abx=b[0]-a[0],aby=b[1]-a[1],abz=b[2]-a[2]
+      const acx=c[0]-a[0],acy=c[1]-a[1],acz=c[2]-a[2]
+      const nx=aby*acz-abz*acy,ny=abz*acx-abx*acz,nz=abx*acy-aby*acx
+      const h=Math.hypot(nx,nz)
+      if(Math.abs(ny)>=h*.38)continue
+      // Canonical plane equation independent of face winding.
+      const sign=(Math.abs(nx)>Math.abs(nz)?nx:nz)<0?-1:1
+      const dx=nz/h*sign,dz=-nx/h*sign
+      const plane=a[2]*dx-a[0]*dz
+      const key=Math.round(dx*200)+'/'+Math.round(dz*200)+'/'+Math.round(plane*4)
+      if(!groups.has(key)){
+        groups.set(key,{dx,dz,plane,left:Infinity,right:-Infinity,base:Infinity,top:-Infinity})
+        first?.set(groups.get(key),index+1)
+      }
+      wall=groups.get(key)
+      // Quantisation can put inclined faces into the same group.
+      if(!plan)upright=Math.abs(ny)<h*.012 && [a,b,c].every(p=>
+        Math.abs(p[2]*wall.dx-p[0]*wall.dz-wall.plane)<.075)
+      if(write)write[index]=first.get(wall)*(upright?1:-1)
+    }
+    if(upright){
       wall.triangles ??= []
-      wall.triangles.push([a, b, c])
+      wall.triangles.push([a,b,c])
     } else wall.inclined=true
     for(const p of [a,b,c]){
       const u=p[0]*wall.dx+p[2]*wall.dz

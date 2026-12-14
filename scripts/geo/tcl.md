@@ -19,10 +19,12 @@ Les tracés proviennent des collections OGC de [SYTRAL Mobilités](https://www.d
 | Courses datées, après retrait de 180 doublons | 1 512 617 |
 | Passages datés, arrivées seules comprises | 24 093 868 |
 | Lignes avec un tracé officiel exploitable | 287 |
+| Lignes complémentaires avec des variantes OpenStreetMap | 4 |
+| Lignes disposant d’un tracé sur le plan | 291 |
 | `src/map/timetable.js` | 462 049 octets |
-| `src/map/timetable-paths.js` | 271 506 octets |
+| `src/map/timetable-paths.js` | 271 454 octets |
 
-Les métros A, B, C et D et les funiculaires F1 et F2 ont des horaires et un tracé. Navigône conserve le mode fluvial. Le GTFS reçu ne contient pas de `shapes.txt`. Les géométries OGC sont sélectionnées selon leur date de validité au téléchargement, puis associées par code de ligne. Pour **66, RX, T7 et TS**, la carte affiche les horaires sans dessiner de ligne de substitution. Une ligne nominale reste une indication cartographique et ne décrit pas nécessairement chaque course ou déviation.
+Les métros A, B, C et D et les funiculaires F1 et F2 ont des horaires et un tracé. Navigône conserve le mode fluvial. Le GTFS reçu ne contient pas de `shapes.txt`. Les géométries OGC sont sélectionnées selon leur date de validité au téléchargement, puis associées par code de ligne. Pour **66, RX, T7 et TS**, aucun tracé OGC ne satisfait cette condition. Le jeu indique donc explicitement la provenance [OpenStreetMap](https://www.openstreetmap.org/copyright) sur le plan. Le compilateur suit les chemins connectés des relations, dans leur ordre, y compris les arcs de giratoires. Il vérifie les deux terminus et l’ordre des arrêts dans le GTFS complet avant découpage aux limites du jeu. Les deux branches TN190 et TN191 figurent sous TS. Le tracé n’est jamais prolongé entre deux points éloignés. Ces compléments ne pilotent aucun véhicule. Une ligne nominale reste une indication cartographique et ne décrit pas nécessairement chaque course ou déviation.
 
 ## Mise à jour depuis la racine du dépôt
 
@@ -36,7 +38,7 @@ python -B -X utf8 scripts/geo/tcl_paths.py
 node --test test/timetable.test.js
 ```
 
-Utiliser Python 3.10+ avec Shapely 2 pour les lignes. Le compilateur donne priorité aux dépendances de `.geo/lib`. Les scripts Python contrôlent les empreintes des fichiers locaux avant de créer les tables. Les deux commandes suivantes reproduisent les tables en mémoire et échouent en cas d’écart, sans réécrire les fichiers.
+Utiliser Python 3.10+ avec Shapely 2 et pyosmium pour les lignes. Fournir l’extrait local `.geo/lyon.osm.pbf` ou indiquer son chemin avec `--osm`. Le compilateur donne priorité aux dépendances de `.geo/lib`. Les scripts Python contrôlent les empreintes des fichiers locaux avant de créer les tables. Les deux commandes suivantes reproduisent les tables en mémoire et échouent en cas d’écart, sans réécrire les fichiers.
 
 ```powershell
 python -B -X utf8 scripts/geo/tcl_schedule.py --check

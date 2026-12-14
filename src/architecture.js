@@ -5,9 +5,9 @@ import { drawParilly, isParillyFootprint } from './parilly.js'
 import { fourviereTower, fourviereWalk, towerTile } from './fourviere.js'
 import { drawGardens } from './gardens.js'
 import { drawSquares } from './squares.js'
-import { ShapeUtils, Vector2 } from 'three'
+import { stock } from './municipal.js'
 import { registerFronts } from './storefronts.js'
-import { buildings as cityModels, footprints, shellMask } from './placement.js'
+import { footprints, shellMask } from './placement.js'
 import { duplicateDeck, matchDeck } from './deck-match.js'
 import monuments from './map/monuments.js'
 import extra from './map/landmark-extra.js'
@@ -22,7 +22,8 @@ import { applyRecess, resetRecesses, returns, setback, wallPoint } from './reces
 import { attachOverhangs, drawRim } from './overhangs.js'
 import { stitchWalls, stitchTextureFrames } from './elevations.js'
 import { mount, observedBuilding } from './apertures.js'
-import { repairShell } from './shells.js'
+import { repairShell, missingFaces, readRepair } from './shells.js'
+export { missingFaces } from './shells.js'
 import { roofModel, roofFootprint } from './roof.js'
 import { roofTop } from './roof-level.js'
 import { campusLinks } from './campus-links.js'
@@ -76,101 +77,6 @@ function finishFor(x, z, seed, modern, materials) {
     material: materials.stone[peninsula ? seed % 2 + 1 : seed % 4],
     tint: peninsula ? limestone[seed % 4] : stone[seed % stone.length]
   }
-}
-
-// Project a candidate seam onto a horizontal or vertical plane. At a missing face a ray
-// through its centre meets the opposite skin of the building. A courtyard
-// has no floor underneath and a through-opening has no opposing wall.
-function oppositeSkin(points, indices, tri, axis) {
-  const u=(axis+1)%3, v=(axis+2)%3
-  const centre=k=>(tri[0][k]+tri[1][k]+tri[2][k])/3
-  const x=centre(u), y=centre(v), depth=centre(axis)
-  const hits=[]
-  let front=false, back=false
-  for(let i=0;i<indices.length;i+=3) {
-    const a=points[indices[i]],b=points[indices[i+1]],c=points[indices[i+2]]
-    const bx=b[u]-a[u], by=b[v]-a[v], cx=c[u]-a[u], cy=c[v]-a[v]
-    const det=bx*cy-by*cx
-    if(Math.abs(det)<1e-8)continue
-    const s=((x-a[u])*cy-(y-a[v])*cx)/det
-    const t=((y-a[v])*bx-(x-a[u])*by)/det
-    if(s< -1e-8||t< -1e-8||s+t>1+1e-8)continue
-    const delta=a[axis]+s*(b[axis]-a[axis])+t*(c[axis]-a[axis])-depth
-    if(Math.abs(delta)<.01)return false // already covered by a coplanar face
-    // At a shared diagonal the ray hits both triangles of the same surface.
-    if(hits.some(d=>Math.abs(delta-d)<1e-6))continue
-    hits.push(delta)
-    if(delta>0)front=!front
-    else back=!back
-  }
-  return axis===1 ? back && !front : back!==front
-}
-
-// Imported CityGML solids sometimes omit triangles along roof ridges or
-// gables. Only stitch simple, locally planar boundary loops of this solid.
-// Never touch the survey's vertex order, wall IDs or the road cuts made later.
-export function missingFaces(points,indices,base) {
-  const vertices=new Map(), edges=new Map()
-  const ids=points.map(([x,y,z],i)=>{
-    // The source is quantised to decimetres and may repeat the same vertex.
-    const key=(Math.round(x*10)*131072+Math.round(z*10))*8192+Math.round(y*10)
-    if(!vertices.has(key))vertices.set(key,i)
-    return vertices.get(key)
-  })
-  for(let i=0;i<indices.length;i+=3) {
-    const a=ids[indices[i]],b=ids[indices[i+1]],c=ids[indices[i+2]]
-    if(a===b||b===c||a===c)continue
-    count(a,b);count(b,c);count(c,a)
-  }
-  function count(a,b) {
-    const key=Math.min(a,b)*65536+Math.max(a,b)
-    edges.set(key,(edges.get(key)??0)+1)
-  }
-  const boundary=new Map(), patches=[]
-  function link(a,b) {
-    if(!boundary.has(a))boundary.set(a,[])
-    boundary.get(a).push(b)
-  }
-  for(const [key,n] of edges)if(n===1) {
-    const a=Math.floor(key/65536), b=key%65536
-    link(a,b);link(b,a)
-  }
-  // Two missing triangles can meet at a single corner. Start there and
-  // follow each unambiguous chain separately. Never guess which turn to
-  // take if the chain reaches another branch.
-  const starts=[...boundary.keys()].sort((a,b)=>boundary.get(b).length-boundary.get(a).length)
-  for(const start of starts)for(const first of boundary.get(start)??[]) {
-    const ring=[points[start]]
-    let prev=start,at=first
-    while(at!==start) {
-      const neighbours=boundary.get(at)
-      if(neighbours?.length!==2)break
-      boundary.delete(at)
-      ring.push(points[at])
-      const next=neighbours[0]===prev ? neighbours[1] : neighbours[0]
-      prev=at
-      at=next
-    }
-    if(at!==start||ring.length<3||ring.length>12||ring.every(p=>p[1]===base))continue
-    const normal=[0,0,0]
-    for(let i=0;i<ring.length;i++) {
-      const a=ring[i], b=ring[(i+1)%ring.length]
-      for(let j=0;j<3;j++) {
-        const u=(j+1)%3,v=(j+2)%3
-        normal[j]+=(a[u]-b[u])*(a[v]+b[v])
-      }
-    }
-    const area2=Math.hypot(...normal)
-    if(area2<.001||ring.some(p=>Math.abs(normal.reduce((s,n,j)=>s+n*(p[j]-ring[0][j]),0))>.12*area2))continue
-    const mag=normal.map(Math.abs)
-    const wall=mag[1]<Math.hypot(mag[0],mag[2])*.38
-    const axis=wall ? (mag[0]>mag[2]?0:2) : 1
-    const contour=ring.map(p=>new Vector2(p[(axis+1)%3],p[(axis+2)%3]))
-    const triangles=ShapeUtils.triangulateShape(contour,[]).map(t=>t.map(i=>ring[i]))
-    if(triangles.length!==ring.length-2||!triangles.every(tri=>oppositeSkin(points,indices,tri,axis)))continue
-    for(const triangle of triangles)patches.push(...triangle)
-  }
-  return patches
 }
 
 // Surveyed floor slabs are level, the rendered pavement can slope or have
@@ -451,7 +357,7 @@ export function* architectureSteps(tile,batch,materials,far=false) {
   }
   // CityGML triangles: project the facade texture in metres along each wall.
   // All triangles in a plane share the same UV origin, including cut-out walls.
-  const buildings = cityModels(tile)
+  const { models:buildings, panels, first } = stock(tile)
   for (const [id, [bridge, xyz, indices]] of buildings.entries()) {
     yield
     const excluded=shellMask(tile,id,xyz,indices)
@@ -480,7 +386,8 @@ export function* architectureSteps(tile,batch,materials,far=false) {
     const modern=top-base>40 || x>1320 && x<2250 && z>-740 && z<400 || z>1390 && x<-860
     const seed=hash(x,z)
     const finish = finishFor(x, z, seed, modern, materials)
-    const layout=far||bridge?null:wallLayout(points,indices)
+    const prepared=panels?.[id]
+    const layout=far||bridge?null:wallLayout(points,indices,prepared?.[1])
     // Keep the original survey slots on buildings sharing a source mesh
     // with the station, but don't leave its old cornices floating mid-air.
     if(layout && excluded)for(let k=0;k<excluded.length;k++)
@@ -525,7 +432,9 @@ export function* architectureSteps(tile,batch,materials,far=false) {
     const roof=surveyed?.roof ?? (modern?0x8795a1:tiles[seed%tiles.length])
     // Keep repaired walls separate so they can be clad and clipped normally
     // without shifting any index in the original facade survey.
-    const {patches,skip}=bridge||excluded ? {patches:[]} : repairShell(points,indices,base,missingFaces,tile.key,id)
+    const {patches,skip}=bridge||excluded ? {patches:[]} :
+      prepared ? readRepair(points,indices,prepared[2]) :
+      repairShell(points,indices,base,missingFaces,tile.key,id<first?id:undefined)
     const cover=far||bridge||excluded ? null : roofModel(tile,id,points,indices)
     const extra=layout && patches.length ? wallLayout(patches,patches.map((_,i)=>i)) : null
     if(layout)walls.model(points,indices,base)

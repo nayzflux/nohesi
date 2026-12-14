@@ -22,7 +22,8 @@
     "review:map": "node scripts/map-review.mjs",
     "survey:walls": "node scripts/facade-walls.mjs",
     "test:race": "node scripts/test-race.mjs",
-    "test:browser": "node scripts/browser-test.mjs"
+    "test:browser": "node scripts/browser-test.mjs",
+    "test:city": "node scripts/test-city.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "5.2.6",

@@ -49,10 +49,10 @@ enveloppes végétales est de 1,4 m, y compris entre deux tuiles. Chaque
 massif de cinq octets produit deux à quatre instances, sans collision
 solide supplémentaire. La limite est de 59 massifs par tuile de 240 m.
 
-Le calcul du 14 décembre 2026 a examiné 749 dalles laser et retenu 84 764
-massifs sur 2 759 tuiles. Il y a 22 777 touffes herbacées, 5 995 buissons
-bas et 55 992 arbustes. Parmi eux, 36 146 sont en lisière ombragée et
-24 444 disposent d’un axe privilégié. Les deux fichiers supplémentaires
+Le calcul du 14 décembre 2026 a examiné 749 dalles laser et retenu 84 349
+massifs sur 2 759 tuiles. Il y a 22 771 touffes herbacées, 5 899 buissons
+bas et 55 679 arbustes. Parmi eux, 36 121 sont en lisière ombragée et
+24 211 disposent d’un axe privilégié. Les deux fichiers supplémentaires
 de la carte occupent ensemble environ 720 Kio après compression gzip.
 
 ## Régénération

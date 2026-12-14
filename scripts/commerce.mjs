@@ -25,7 +25,8 @@ const approved = new Set([
   '5EME HAIR','BARBER GROUND','LE MAJESTIC','PEOPLE COIFF','R ZEN COIFFURE',
   "SALON DE L'HORLOGE",'JEEVEE.TECH','KRYS','VISION UNIK','MEDALIN CHOC',
   'A LA BELLE EPOQUE','CLUB 121',"L'AVANT-SCENE",'LA RAFFINERIE','MAISON SAVEUR',
-  'NINKASI','PORTUGALIA','LA DEMI LUNE'
+  'NINKASI','PORTUGALIA','LA DEMI LUNE',
+  'LE COURT CIRCUIT','MAISON TEDD','CAMILLE ALBANE','CAFE NOUSCH'
 ])
 const review = process.argv.includes('--review')
 const candidates = JSON.parse(readFileSync(join(folder,'candidates.json')))

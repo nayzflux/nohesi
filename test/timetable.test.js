@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { timetable, journeys, routePaths, source, serves, departures,
+import { timetable, journeys, routePaths, source, lineSource, serves, departures,
   findStops, localTime, parisInstant, serviceStart } from '../src/timetable.js'
 
 const {routes,stations,platforms}=timetable()
@@ -105,6 +105,32 @@ test('Published traces never bridge separate runs and have no coordinates outsid
     }
   }
   assert.ok(fitted>routes.length*.9)
+  if(snapshot)assert.equal(fitted,routes.length)
   for(const id of ['A','B','C','D','F1','F2'])assert.ok(routePaths(line(id)).length>0)
   assert.deepEqual(routePaths({id:'missing'}),[])
+})
+
+test('GTFS-validated OSM alternatives retain both senses, source IDs and station access',()=>{
+  const fallback=lineSource.fallback
+  assert.equal(fallback.gtfs,source.sha256)
+  assert.equal(lineSource.official+Object.keys(fallback.relations).length,lineSource.lines)
+  if(snapshot)assert.deepEqual(Object.keys(fallback.relations).sort(),['66','RX','T7','TS'])
+  for(const [id,refs] of Object.entries(fallback.relations)){
+    const r=line(id), parts=routePaths(r)
+    assert.deepEqual(parts.map(p=>p.id),refs)
+    assert.ok(parts.every(p=>p.kind==='OSM'&&p.paths.length&&/^osm:\d+$/.test(p.id)))
+    assert.deepEqual(new Set(parts.map(p=>p.direction)),new Set([0,1]))
+    for(const pattern of journeys(r)){
+      const paths=parts.filter(p=>p.direction===pattern.direction).flatMap(p=>p.paths)
+      for(const {platform:{x,z,name}} of pattern.stops){
+        let distance=Infinity
+        for(const a of paths)for(let i=2;i<a.length;i+=2){
+          const u=a[i-2],v=a[i-1],dx=a[i]-u,dz=a[i+1]-v
+          const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz)))
+          distance=Math.min(distance,Math.hypot(x-u-t*dx,z-v-t*dz))
+        }
+        assert.ok(distance<81,id+' · '+name+' · '+distance+' m')
+      }
+    }
+  }
 })

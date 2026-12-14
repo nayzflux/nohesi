@@ -1,3 +1,4 @@
+import { searchShops } from './shop-search.js'
 import { searchAddresses } from './commerce-addresses.js'
 import { unpack, tileId, size } from './lyon.js'
 import water from './map/water.js'
@@ -303,16 +304,20 @@ export function bindMap(currentGame, start, onPick) {
     const filtering=Boolean(text)
     const car=currentGame().car
     const found=filtering?matches(text,car):[]
+    const shops=filtering?searchShops(text,car):[]
+    let addresses=[]
     if(filtering&&/\d/.test(text)) {
       // Only a numbered query loads the public entrance index. Never let
       // an old response select a previous search when Enter is pressed.
       departures.hidden=true
       results.hidden=false
       results.textContent='Recherche de l’adresse…'
-      const addresses=await searchAddresses(text).catch(()=>[])
+      addresses=await searchAddresses(text).catch(()=>[])
       if(request!==id||input.value.trim()!==text)return
-      const entries=[]
-      for(const {label,x,z,street} of addresses){
+    }
+    if(addresses.length||shops.length){
+      const entries=[], businesses=[]
+      for(const {label,x,z,street,exact} of [...addresses,...shops]){
         const same=roads.get(street)
         let at, gap=Infinity
         for(const q of same??[]){
@@ -321,11 +326,17 @@ export function bindMap(currentGame, start, onPick) {
           const away=Math.hypot(x-q.a.x-d*q.dx,z-q.a.z-d*q.dz)
           if(away<gap){gap=away;at=q.s+d}
         }
-        const target=gap<55?{s:at}:pick(x,z)
+        const shop=exact!==undefined
+        const target=gap<55?{s:at}:shop?null:pick(x,z)
         if(!target||target.distance>160)continue
-        entries.push({label,s:target.s,distance:Math.hypot(car.x-x,car.z-z)})
+        const item={label,s:target.s,distance:Math.hypot(car.x-x,car.z-z),shop}
+        if(!shop||exact)entries.push(item)
+        else businesses.push(item)
       }
       found.unshift(...entries)
+      // Keep street matches ahead of partial business names, but surface
+      // some storefronts even when a neighbourhood has many similar roads.
+      found.splice(Math.min(found.length,entries.length+4),0,...businesses)
       if(entries.length)found.length=Math.min(10,found.length)
     }
     departures.hidden=filtering
@@ -338,6 +349,7 @@ export function bindMap(currentGame, start, onPick) {
     for(const spot of found) {
       const row=document.createElement('button')
       row.textContent=spot.label
+      if(spot.shop){row.dataset.shop='true';row.title=spot.label}
       const note=document.createElement('span')
       note.textContent=spot.distance===undefined?'Repère':metres(spot.distance)
       row.append(note)

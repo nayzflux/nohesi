@@ -21,7 +21,7 @@ for(const [id,rows] of Object.entries(survey)){
     assert.ok(p)
     assert.equal(p[8].heading,angle/1000)
     assert.equal(p[8].dir,dir)
-    const rec=counts[kind]??={matched:0,attached:0,oppositeFallback:0,wrongSideRemoved:0}
+    const rec=counts[kind]??={matched:0,attached:0,viaOneWay:0,oppositeFallback:0,wrongSideRemoved:0}
     rec.matched++
     const name=X+','+Z
     if(kind==='add'){
@@ -35,13 +35,19 @@ for(const [id,rows] of Object.entries(survey)){
         if(!hit?.segment.one||Math.cos(hit.yaw-fixture.yaw)>-.94)rec.oppositeFallback++
       }
       rec.attached++
-    }else if(dir&&kind!=='sign'&&heads.has(name)){
+    }else if(kind!=='sign'&&heads.has(name)){
       const rule=heads.get(name)
       const hit=nearest(X/10,Z/10,-1,16,-1,undefined,q=>!q.private&&!q.tunnel)
       const rules=controls.get(hit.segment.id).filter(r=>r.name===name)
-      if(controlApproaches(kind,hit,X/10,Z/10).some(a=>a.dir===-dir))rec.wrongSideRemoved++
-      if(rule.dir!==dir)rec.oppositeFallback++
-      else assert.ok(rules.every(r=>r.dir===dir))
+      assert.ok(rules.length,name)
+      if(!dir){
+        // A rotation without an explicit approach may still identify a
+        // working rule on a single-direction road. Check both invariants.
+        assert.ok(hit.segment.one && Math.cos(angle/1000-hit.yaw)>.94,name)
+        rec.viaOneWay++
+      }else if(controlApproaches(kind,hit,X/10,Z/10).some(a=>a.dir===-dir))rec.wrongSideRemoved++
+      if(rule.dir!==(dir||1))rec.oppositeFallback++
+      else assert.ok(rules.every(r=>r.dir===(dir||1)))
       rec.attached++
     }
   }
@@ -50,4 +56,4 @@ for(const [id,rows] of Object.entries(survey)){
 }
 console.table(counts)
 for(const rec of Object.values(counts))assert.equal(rec.oppositeFallback,0)
-assert.equal(counts.add.matched,counts.add.attached)
+for(const kind of ['add','traffic_signals','stop','give_way'])assert.equal(counts[kind].matched,counts[kind].attached,kind)

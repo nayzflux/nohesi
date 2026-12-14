@@ -599,6 +599,14 @@ dialog.wide {
 }
 #departures .selected::before { color: var(--ink); background: var(--acid) }
 #streetResults button { padding: 11px 7px; justify-content: space-between }
+#streetResults [data-shop]::before {
+  content: "";
+  flex: 0 0 16px;
+  height: 16px;
+  background: #9fb3d1;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M4 13v8h16v-8M2 9l2-6h16l2 6c0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0 0 4-5 4-5 0ZM9 21v-6h6v6'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+#streetResults [data-shop] span { margin-left: auto }
 #streetResults span { font-size: 12px; color: var(--acid); white-space: nowrap }
 #mapActions {
   display: flex;

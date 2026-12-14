@@ -1,7 +1,7 @@
 import { welcome } from './welcome.js'
 import { competition } from './competition.js'
 import { bindMap, overview, previewRoute, showRoute } from './atlas.js'
-import { createGame, advance, recover, setTrafficDensity } from './game.js'
+import { createGame, advance, recover, setTrafficDensity, setWorksites } from './game.js'
 import { controls } from './input.js'
 import { createView } from './view.js'
 import { engine } from './audio.js'
@@ -320,7 +320,7 @@ function routeDetails() {
     const distance = details.remaining ?? details.total
     info.textContent = metres(distance) + ' · ' + estimate(details.duration) +
       (preview?.shifted ? ' · Voie opposée' : route && !chosen ? ' · Guidage actif' : '')
-  } else info.textContent = chosen ? 'Aucun itinéraire accessible' : 'Clique sur la carte ou recherche une rue.'
+  } else info.textContent = chosen ? 'Aucun itinéraire accessible' : 'Clique sur la carte ou recherche une adresse ou un commerce.'
 }
 function positionOnRoute() {
   const {x,y,z}=game.car
@@ -392,9 +392,11 @@ function liveInfo(real) {
   const { weather, air, traffic } = live.state, parts = []
   if (weather) parts.push(weather.label + ', ' + weather.temperature + ' °C')
   if (air) parts.push('air ' + airScale[airLevel(air.now)].name + ', ' + airScale[airLevel(air.tomorrow)].name + ' demain')
-  if (traffic?.length) parts.push('trafic ' + trafficName(jamAt(traffic, game.car.x, game.car.z)) + ' autour de la voiture')
+  if (settings.liveTraffic && traffic?.length) parts.push('trafic ' + trafficName(jamAt(traffic, game.car.x, game.car.z)) + ' autour de la voiture')
   else if (settings.liveTraffic) parts.push('trafic estimé pour cette heure')
-  if (game.worksites?.count) parts.push(game.worksites.count + ' chantiers')
+  const sites=game.worksites
+  if (sites?.count) parts.push(sites.count+(sites.count===1?' chantier':' chantiers'))
+  if (sites?.closures) parts.push(sites.closures+(sites.closures===1?' coupure':' coupures'))
   get('liveInfo').textContent = parts.length ? 'Lyon en ce moment : ' + parts.join(' · ') + '.' :
     'Sans connexion au serveur du jeu, le trafic suit la charge habituelle de l’heure et la météo reste celle choisie.'
 }
@@ -449,7 +451,7 @@ function frame(now) {
   const race=races.tick(now,elapsed,menu.open||orbit,view.render.ready)
   const sites=works.refresh(settings.liveTraffic&&!races.connected&&!races.racing&&!races.pending&&!race, live.state.traffic?.closures)
   if(game.worksites!==sites){
-    game.worksites=sites
+    if(setWorksites(game,sites))timeline.reset(game)
     dirty=true
     if(!race&&!races.racing&&!races.connected){
       if(chosen)pickSpot(chosen)
