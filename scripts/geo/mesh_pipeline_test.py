@@ -52,6 +52,18 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(Path(calls[-1][-1]), Path(state['directory'])/'apertures.js')
         self.assertIn('coverage', state['completed'])
 
+    def test_city_uses_one_shared_cache_and_distinct_output(self):
+        plan = dict(worker.steps('plan','cuda',self.root,True))['plan']
+        self.assertNotIn('--fetch',plan)
+        self.assertEqual(set(plan[2:12]),set(worker.LYON))
+        self.assertEqual(len(worker.LYON),10)
+        cmds = dict(worker.steps('fetch','cuda',self.root,True))
+        scan = cmds['acquire']
+        self.assertEqual(scan[:len(plan)],plan)
+        self.assertGreater(int(scan[scan.index('--requests')+1]),97013)
+        self.assertEqual(Path(scan[scan.index('--progress-file')+1]).parent,self.root)
+        self.assertEqual(Path(cmds['compile'][-1]).parent,self.root)
+
     def test_pause_between_complete_observations(self):
         def pause(cmd, **kwargs):
             if '--fetch' in cmd:

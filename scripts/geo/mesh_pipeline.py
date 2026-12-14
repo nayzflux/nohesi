@@ -55,8 +55,12 @@ def save(path, record):
     partial.replace(path)
 
 
-def steps(mode, device, destination):
-    scan = ['mesh_stream.py', '--districts', '69381', '69385', '69382', '69386',
+CENTRE = ('69381','69385','69382','69386')
+LYON = (*(str(69380+i) for i in range(1,10)), '69266')
+
+
+def steps(mode, device, destination, whole_city=False):
+    scan = ['mesh_stream.py', '--districts', *(LYON if whole_city else CENTRE),
             '--heritage', '--min-extent', '.65', '--municipal', '--include-local']
     if mode == 'plan':
         yield 'plan', scan
@@ -71,9 +75,13 @@ def steps(mode, device, destination):
         if mode == 'detect':
             return
         yield 'acquire', scan + [
-            '--fetch', '--requests', '55000', '--megabytes', '32200',
-            '--output-mb', '6500', '--memory-mb', '1200', '--interval', '.25',
-            '--reserve-gb', '13', '--pause-file', str(destination / 'pause.flag')]
+            '--fetch', '--requests', '110000' if whole_city else '55000',
+            '--megabytes', '70000' if whole_city else '32200',
+            '--output-mb', '8000' if whole_city else '6500',
+            '--archive-mb', '14000' if whole_city else '10000',
+            '--memory-mb', '1200', '--interval', '.25', '--reserve-gb', '13',
+            '--progress-file', str(destination / 'acquisition.json'),
+            '--pause-file', str(destination / 'pause.flag')]
     yield 'masks', ['mesh_review.py']
     yield 'municipal', ['mesh_municipal.py', '--verify']
     yield 'coverage', ['mesh_coverage.py', '--current', '--heritage']
@@ -86,13 +94,14 @@ def steps(mode, device, destination):
                       '--output', str(destination / 'apertures.js')]
 
 
-def run(mode, device, jobs=JOBS):
+def run(mode, device, jobs=JOBS, whole_city=False):
     jobs.mkdir(exist_ok=True, parents=True)
     with exclusive(jobs / 'worker.lock'):
         directory = jobs / str(time.time_ns())
         directory.mkdir()
         state = dict(pid=os.getpid(), mode=mode, device=device, started=timestamp(),
-                     directory=str(directory), completed=[], result='running')
+                     directory=str(directory), completed=[], result='running',
+                     area='lyon-villeurbanne' if whole_city else 'centre')
         log = directory / 'run.log'
         env = os.environ.copy()
         env.update(TEMP=str(directory), TMP=str(directory), TMPDIR=str(directory),
@@ -116,7 +125,7 @@ def run(mode, device, jobs=JOBS):
                     if not p.exists():
                         raise FileNotFoundError(p)
             with log.open('ab', buffering=0) as out:
-                for step, args in steps(mode, device, directory):
+                for step, args in steps(mode, device, directory, whole_city):
                     if (directory / 'pause.flag').exists():
                         update(result='paused')
                         return
@@ -156,6 +165,9 @@ def inspect_worker(pause=False, jobs=JOBS):
             if pause:
                 (folder / 'pause.flag').touch()
                 print('Pause requested.')
+    progress = folder / 'acquisition.json'
+    if progress.is_file():
+        state['acquisition'] = json.loads(progress.read_text(encoding='utf8'))
     print(json.dumps(state, indent=2))
     if (folder / 'run.log').exists():
         with (folder / 'run.log').open('rb') as log:
@@ -170,8 +182,10 @@ if __name__ == '__main__':
     for name in ('plan', 'fetch', 'finish', 'detect', 'status', 'pause'):
         task.add_argument('--'+name, dest='mode', action='store_const', const=name)
     parser.add_argument('--device', choices=('auto','cuda','cpu'), default='auto')
+    parser.add_argument('--whole-city', action='store_true',
+                        help='All nine Lyon districts and Villeurbanne, plus heritage buffers')
     args = parser.parse_args()
     if args.mode in ('status','pause'):
         inspect_worker(args.mode == 'pause')
     else:
-        run(args.mode or 'plan', args.device)
+        run(args.mode or 'plan', args.device, whole_city=args.whole_city)

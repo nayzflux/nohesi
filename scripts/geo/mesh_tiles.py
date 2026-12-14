@@ -5,6 +5,7 @@ https://geodesie.ign.fr/grilles-de-conversion (IGN, RAF20)
 A small purpose-built reader for this dataset's b3dm + binary glTF 1 layout.
 Never contact the service without --fetch. Everything is cached on LYON_MESH.
 """
+from email.utils import parsedate_to_datetime
 from functools import lru_cache
 from hashlib import sha256
 import json
@@ -33,6 +34,21 @@ LIMIT = 40_000_000_000
 
 class BudgetExhausted(RuntimeError):
     """The next complete public leaf would exceed the offline survey budget."""
+
+
+def retry_wait(value, attempt):
+    # A public server's Retry-After wins over the local backoff. Never
+    # shorten a long wait. Stop cleanly instead of retrying too early.
+    wait = (30,90,300,900)[min(attempt,3)]
+    if value:
+        try:
+            delay = int(value) if value.isdigit() else parsedate_to_datetime(value).timestamp()-time.time()
+            wait = max(wait,delay)
+        except (ValueError,TypeError,OverflowError):
+            pass
+    if wait>3600:
+        raise RuntimeError('Source unavailable for over an hour. Resume the survey later.')
+    return wait
 
 
 class Store:
@@ -67,7 +83,8 @@ class Store:
         if not self.fetch:
             raise FileNotFoundError(file)
         url = RAF if name=='RAF20.tac' else URL+('tileset.json' if name=='root.json' else name)
-        for attempt in range(3):
+        attempts = 3 if persist else 5
+        for attempt in range(attempts):
             if self.calls >= self.limit:
                 raise BudgetExhausted(f'Request budget of {self.limit} reached')
             self.calls += 1
@@ -80,8 +97,14 @@ class Store:
             self.last = time.monotonic()
             try:
                 with self.session.get(url, timeout=(10,60), stream=True) as resp:
-                    if resp.status_code in (429,503):
-                        raise RuntimeError(f'Service busy ({resp.status_code}), retry later')
+                    if resp.status_code in (429,500,502,503,504):
+                        if persist or attempt+1==attempts:
+                            raise RuntimeError(f'Service busy ({resp.status_code}), retry later')
+                        delay=retry_wait(resp.headers.get('Retry-After'),attempt)
+                        print(f'Source busy ({resp.status_code}), retry in {delay:.0f}s',flush=True)
+                        resp.close()
+                        time.sleep(delay)
+                        continue
                     resp.raise_for_status()
                     limit = min(32_000_000, self.max_download - self.downloaded)
                     if persist:
@@ -93,9 +116,9 @@ class Store:
                         raw.extend(block)
                         if len(raw)>limit: raise BudgetExhausted('Source exceeds budget')
                     break
-            except (requests.Timeout, requests.ConnectionError):
-                if attempt==2: raise
-                time.sleep(2**(attempt+1))
+            except (requests.Timeout, requests.ConnectionError, requests.exceptions.ChunkedEncodingError):
+                if attempt+1==attempts: raise
+                time.sleep(2**(attempt+1) if persist else retry_wait(None,attempt))
         if name.endswith('.json'):
             json.loads(raw)
         if name.endswith('.b3dm'):

@@ -227,6 +227,18 @@ def project(city, by_tile, uses, log, args):
     start=time.monotonic()
     count=saved=good=cost=0
     pause=getattr(args,'pause_file',None)
+    progress=getattr(args,'progress_file',None)
+    limit=getattr(args,'archive_mb',PHOTO_LIMIT/1e6)*1e6
+    target=sum(len(queue) for queue in by_tile.values())
+    def publish():
+        if progress is None: return
+        state=dict(planned_walls=target, projected=count, saved=saved, visible55=good,
+                   planned_leaves=len(uses), requests=store.calls, transferred=store.downloaded,
+                   output=cost, seconds=round(time.monotonic()-start), updated=int(time.time()))
+        temp=progress.with_suffix('.partial')
+        temp.write_text(json.dumps(state,indent=2),encoding='utf8')
+        temp.replace(progress)
+    publish()
     for (tile,extra),queue in by_tile.items():
         out,depths=folders[extra]
         minimum=.30 if extra else .12
@@ -257,7 +269,7 @@ def project(city, by_tile, uses, log, args):
                 if not used or valid<minimum*mask.size: continue
                 shot,mm=encode_observation(image,mask,used,depth)
                 size=len(shot[0])+len(mm)+sum(len(s)+16 for s in used)+1024
-                if cost+size>args.output_mb*1e6 or total+cost+size>PHOTO_LIMIT:
+                if cost+size>args.output_mb*1e6 or total+cost+size>limit:
                     raise BudgetExhausted('Output allocation would be exceeded')
                 cost+=size
                 views[key],depth_data[key]=shot,mm
@@ -268,12 +280,14 @@ def project(city, by_tile, uses, log, args):
                     write_cache(depth_path,depth_data)
                     write_cache(path,views)
                     log.flush()
+                    publish()
                     changed=False
         finally:
             if changed:
                 write_cache(depth_path,depth_data)
                 write_cache(path,views)
             log.flush()
+            publish()
             label='municipal' if extra else 'original'
             print(f'{tile} {label} total {count} projected, {saved} saved incl. {good} with >=55% visible, '
                   f'{store.calls} requests, {store.downloaded/1e6:.1f} MB, '
@@ -297,6 +311,8 @@ def main():
     parser.add_argument('--requests',type=int,default=150)
     parser.add_argument('--megabytes',type=int,default=100)
     parser.add_argument('--output-mb',type=int,default=300)
+    parser.add_argument('--archive-mb',type=int,default=int(PHOTO_LIMIT/1e6))
+    parser.add_argument('--progress-file',type=Path)
     parser.add_argument('--memory-mb',type=int,default=1200)
     parser.add_argument('--reserve-gb',type=float,default=10)
     parser.add_argument('--pause-file',type=Path,

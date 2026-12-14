@@ -216,6 +216,21 @@ class TestProjection(unittest.TestCase):
             self.assertFalse(list(store.path.iterdir()))
             with self.assertRaises(BudgetExhausted): store.read('Tile-1/m-2.b3dm',persist=False)
 
+    def test_stream_waits_for_public_source_and_does_not_charge_a_cached_leaf_twice(self):
+        with tempfile.TemporaryDirectory() as folder, patch('mesh_tiles.time.sleep') as wait:
+            store=Store(folder,True,requests_limit=2)
+            busy=MagicMock(status_code=429,headers={'Retry-After':'60'})
+            data=b'b3dm'+(1).to_bytes(4,'little')+(12).to_bytes(4,'little')
+            ok=MagicMock(status_code=200,headers={'Content-Length':len(data)})
+            ok.iter_content.return_value=[data]
+            store.session=MagicMock()
+            store.session.get.return_value.__enter__.side_effect=[busy,ok]
+            self.assertEqual(store.read('Tile-1/m-1.b3dm',persist=False),data)
+            wait.assert_any_call(60)
+            self.assertEqual(store.calls,2)
+            self.assertEqual(store.downloaded,len(data))
+            self.assertEqual(store.size,0)
+
     def test_occluded_mask(self):
         main=wall('main',0,(10,35,90))
         object_in_front=wall('blocker',2,(20,100,80),1,3)

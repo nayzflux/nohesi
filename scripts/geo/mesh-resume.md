@@ -1,5 +1,32 @@
 # Reprendre le relevé des façades 2023
 
+## Extension à Lyon et Villeurbanne
+
+Le relevé nocturne du 14 décembre 2026 a terminé ses onze étapes. Les 46 079 feuilles du photomaillage ont permis d'examiner 64 243 murs et de retenir 25 153 vues supplémentaires dont 13 459 avec au moins 55 % du mur visible. La compilation qui suit le relevé peut choisir une vue plus ancienne si elle est mieux documentée. Le jeu ne distribue aucune photo.
+
+La sélection élargie couvre les neuf arrondissements, Villeurbanne et les abords du patrimoine. Le plan du 14 décembre compte **117 229 murs candidats** dans 1 138 lots et **97 013 feuilles manquantes** après déduction des vues et rejets complets de la campagne précédente. Les quantités changent en cas de reprise. Les façades sans support, sans repère exploitable ou masquées ne sont pas garanties.
+
+Pour reprendre sur la machine de préparation après une pause ou un redémarrage, lire le statut avant de relancer. Le processus reste autonome une fois lancé. Le PC doit rester éveillé et connecté. La commande de pause laisse finir le mur ou l'étape en cours.
+
+```powershell
+python -B scripts/geo/mesh_pipeline.py --status
+python -B scripts/geo/mesh_pipeline.py --pause
+```
+
+Lancement ou reprise depuis le dépôt, une seule fois après l'arrêt de l'instance précédente.
+
+```powershell
+$python = (Get-Command python.exe).Source
+Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -WindowStyle Hidden -ArgumentList @('-B','-u','-X','utf8','scripts/geo/mesh_pipeline.py','--fetch','--whole-city','--device','cuda') -PassThru
+```
+
+- Pour lire le plan sans réseau et sans changer le pointeur du dernier calcul, appeler `mesh_stream.py` sans `--fetch` et avec les mêmes filtres de secteur, de patrimoine, de modèles municipaux et d'emprise.
+- Les limites de la campagne élargie sont de 110 000 requêtes, 70 Go transférés, 8 Go de nouvelles observations et 14 Go d'observations cumulées. Le débit est limité à quatre requêtes par seconde, avec temporisation sur erreur transitoire et respect du délai indiqué par le serveur. Les feuilles brutes restent en mémoire uniquement, avec une limite de 1,2 Go pour leurs tampons. Le lanceur conserve au moins 13 Go de marge avant de commencer une étape, avec contrôles tous les vingt murs lors de l'acquisition.
+- Le statut inclut `acquisition.json` dans le dossier du calcul. Les compteurs `projected` et `saved` désignent respectivement les murs examinés et les vues retenues. `requests` inclut les réessais. Le fichier est actualisé par lot ou par groupe de 30 nouvelles vues, sans dépendance au serveur du jeu. Le verrou est libéré à l'arrêt du processus.
+- Pour cette extension, les 382 fichiers GML du projet ont été compressés sur place par NTFS. Les SHA-256 avant et après compression sont identiques. Le gain mesuré sur F est de 9,77 Go. Le LiDAR source, les archives portables et les observations précédentes sont conservés.
+
+## Historique du premier relevé
+
 Pause le 14 décembre 2026 à 02 h 02 à Paris. Les images et les profondeurs
 restent sur `F:/lyon-work`. Le jeu ne doit embarquer que les paramètres dérivés.
 Source [Photomaillage 3D de la Métropole de Lyon](https://www.data.gouv.fr/datasets/photomaillage-3d-de-la-metropole-de-lyon),
@@ -16,7 +43,7 @@ La simulation de reprise hors ligne sélectionne **64 243 murs candidats**
 et **46 079 feuilles** pour les quatre arrondissements et les abords du
 patrimoine. Une façade occultée peut ne produire aucune vue exploitable.
 
-## Exécution autonome
+## Exécution autonome de la sélection centrale
 
 Le lanceur `mesh_pipeline.py` s’exécute sur la machine de préparation de la carte. Il ne fait appel à aucun agent. Il réutilise les cadres existants, les paires couleur/profondeur, les propositions 2018 dans `F:/lyon-work/vision/paired`, les bibliothèques de vision du disque de travail et les poids versionnés `scripts/geo/labels/lyon.safetensors`. Le jeu distribué n’a aucune de ces dépendances. Les caches pickle doivent provenir de nos propres scripts.
 
@@ -35,7 +62,7 @@ Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -WindowSty
 ```
 
 - Sans option ou avec `--plan`, la sélection est calculée hors ligne. Seul `--fetch` autorise le téléchargement. Il couvre ici les 1er, 2e, 5e et 6e arrondissements et les abords du patrimoine recensé, y compris les extensions municipales. Le relevé du 14 décembre indique 46 079 feuilles manquantes. À quatre requêtes par seconde, compter au minimum 3 h 12, auxquelles s’ajoutent le calcul et les contrôles.
-- Les limites par lancement sont de 55 000 requêtes, 32,2 Go de transfert, 1,2 Go de buffers de données brutes en mémoire et 6,5 Go de nouvelles observations. Le programme conserve 13 Go de réserve sur le disque. Sur une erreur serveur, une incohérence de contrôle ou un dépassement de budget, il s’arrête en inscrivant l’étape en défaut. Consulter le journal avant de relancer.
+- Les limites de la sélection centrale par lancement sont de 55 000 requêtes, 32,2 Go de transfert, 1,2 Go de buffers de données brutes en mémoire et 6,5 Go de nouvelles observations. Le programme conserve 13 Go de réserve sur le disque. Sur une erreur serveur, une incohérence de contrôle ou un dépassement de budget, il s’arrête en inscrivant l’étape en défaut. Consulter le journal avant de relancer.
 - Le téléchargement, le décodage, la projection et la mesure des retraits utilisent le CPU. PyTorch utilise CUDA pour localiser les ouvertures sur les murs redressés, avec deux orientations de lecture. `--detect --device cuda` effectue uniquement cette étape hors ligne. `--device auto` permet de choisir le CPU sur une autre machine.
 - Après acquisition, les contrôles des masques, des communes et des empreintes précèdent le calcul des retraits, la seconde passe de vision et la compilation stricte. `--finish --device cuda` permet de reprendre cette chaîne sans nouvelle requête. Chaque programme doit terminer avec un code de sortie nul.
 - Le suivi se trouve dans `F:/lyon-work/mesh-2023/worker/latest.json`. Le dossier indiqué contient `run.log` et `state.json`. Le statut `ready` indique qu’un candidat `apertures.js` est disponible. Les statuts `done` des modes plan et détection ne produisent pas de carte.
