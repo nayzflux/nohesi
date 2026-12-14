@@ -215,7 +215,7 @@ export async function loadWorld(){
   return {trafficFrame:traffic.trafficFrame,resolveDamage:damage.resolveDamage}
 }
 
-export function raceHandler({publicOrigin,world,lazy=false}={}) {
+export function raceHandler({publicOrigin,world,lazy=false,load=loadWorld}={}) {
   let lobby=lazy?null:raceLobby(Date.now,world), loading
   const windows=new Map()
   function limit(key,max){
@@ -252,7 +252,10 @@ export function raceHandler({publicOrigin,world,lazy=false}={}) {
       if(request?.action==='create'||request?.action==='join')
         check(limit('join:'+source,12),429,'rate','Patiente avant de réessayer.')
       if(!lobby) {
-        loading??=loadWorld().then(world=>raceLobby(Date.now,world))
+        loading??=load().then(world=>raceLobby(Date.now,world)).catch(error=>{
+          loading=undefined
+          throw error
+        })
         lobby=await loading
       }
       send(200, lobby(request))

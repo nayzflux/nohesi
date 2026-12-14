@@ -2,6 +2,7 @@
 import './furniture.test.js'
 import './flip.test.js'
 import './police.test.js'
+import './local-server.test.js'
 import './streetview.test.js'
 import './campus-volumes.test.js'
 import './canopy.test.js'

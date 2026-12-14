@@ -26,7 +26,9 @@ try {
     }
     Object.defineProperty(navigator, 'getGamepads', { value: () => [window.pad] })
   })
-  await page.goto(pathToFileURL('dist/index.html').href)
+  const port=Number(process.argv[2]??0)
+  assert.ok(Number.isInteger(port)&&port>=0&&port<65536)
+  await page.goto(port?'http://127.0.0.1:'+port+'/':pathToFileURL('dist/index.html').href)
   const ready = () => page.locator('#loading').waitFor({ state: 'hidden', timeout: 30000 })
   await ready()
   await page.locator('#welcome [data-choice=ride]').click()

@@ -36,9 +36,10 @@ export function positions(payload) {
   return {time:Date.parse(service?.ResponseTimestamp)||Date.now(),vehicles:Array.from(latest.values(),v=>v.vehicle)}
 }
 
-export async function fetchTcl() {
-  const config=join(homedir(),'.config','tui_map','transit_auth.json')
-  const {username,password}=JSON.parse(await readFile(config,'utf8'))
+export const transitConfig=join(homedir(),'.config','tui_map','transit_auth.json')
+
+export async function fetchTcl(auth) {
+  const {username,password}=auth??JSON.parse(await readFile(transitConfig,'utf8'))
   if(!username||!password)throw Error('Missing local TCL configuration')
   const token=Buffer.from(username+':'+password).toString('base64')
   const response=await fetch(url,{
@@ -49,37 +50,44 @@ export async function fetchTcl() {
   return positions(await response.json())
 }
 
-// The preview server alone has access to the account. No credentials in dist.
-export function liveTransit(){
+// Share the short-lived cache across game tabs. No account data leaves the
+// server apart from the authenticated request to the fixed SYTRAL URL.
+export function tclHandler({frame=fetchTcl,traces=fetchLines,clock=Date.now}={}){
   let next=0,pending,lines,refresh=0
   const previous=new Map()
+  return async (req,res)=>{
+    const host='127.0.0.1:'+req.socket.localPort
+    if(req.method!=='GET'||req.socket.remoteAddress!=='127.0.0.1'||
+       req.headers.host!==host||req.headers['x-rhone']!=='1'||
+       (req.headers.origin && req.headers.origin!=='http://'+host)||
+       (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site']!=='same-origin')){
+      return res.writeHead(403).end()
+    }
+    const now=clock()
+    if(!pending||now>=next){
+      next=now+15000
+      if(!lines||now>=refresh){
+        refresh=now+6*3600000
+        lines=Promise.resolve().then(traces).catch(()=>{refresh=clock()+60000;return null})
+      }
+      pending=Promise.all([Promise.resolve().then(frame),lines]).then(([data,index])=>{
+        if(index)for(const v of data.vehicles)v.trace=matchLine(index,v,previous.get(v.id))
+        previous.clear()
+        for(const v of data.vehicles)previous.set(v.id,v)
+        return data
+      }).catch(()=>null)
+    }
+    const data=await pending
+    res.writeHead(data?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'})
+    res.end(JSON.stringify(data))
+  }
+}
+
+export function liveTransit(){
   return {
     name:'local-tcl',
     configurePreviewServer(server){
-      if(server.config.mode!=='tcl')return
-      server.middlewares.use('/tcl.json',async(req,res)=>{
-        if(req.method!=='GET'||req.headers.host!=='127.0.0.1:4178'||
-           req.headers['sec-fetch-site']==='cross-site'||req.headers['x-rhone']!=='1'){
-          res.writeHead(403).end()
-          return
-        }
-        if(Date.now()>next){
-          next=Date.now()+15000
-          if(Date.now()>refresh){
-            refresh=Date.now()+6*3600000
-            lines=fetchLines().catch(()=>{refresh=Date.now()+60000;return null})
-          }
-          pending=Promise.all([fetchTcl(),lines]).then(([frame,index])=>{
-            if(index)for(const v of frame.vehicles)v.trace=matchLine(index,v,previous.get(v.id))
-            previous.clear()
-            for(const v of frame.vehicles)previous.set(v.id,v)
-            return frame
-          }).catch(()=>null)
-        }
-        const data=await pending
-        res.writeHead(data?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'})
-        res.end(JSON.stringify(data))
-      })
+      if(server.config.mode==='tcl')server.middlewares.use('/tcl.json',tclHandler())
     }
   }
 }

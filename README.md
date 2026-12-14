@@ -4,7 +4,15 @@ Jeu de conduite solo et multijoueur en salon privé sur une carte de Lyon et des
 
 ## Jouer
 
-Ouvrir `dist/index.html` dans un navigateur PC compatible WebGL 2 en gardant le dossier `assets` à côté. Avec l’archive ZIP, extraire tout le dossier avant d’ouvrir le fichier.
+### Archive Windows avec serveur local
+
+1. Installer Node.js 22 ou plus récent s’il manque, puis extraire **tout** le ZIP.
+2. Pour les positions TCL en direct, ouvrir **Configurer TCL.cmd** une fois sur ce PC avec un compte Data Grand Lyon autorisé. Le mot de passe est protégé par Windows dans `%LOCALAPPDATA%\\RhoneRush\\tcl.xml`. Si ce fichier est absent, le lanceur reconnaît aussi la configuration locale de tui_map.
+3. Double-cliquer sur **Jouer.cmd** et laisser la console ouverte. Le navigateur ouvre le jeu sur `127.0.0.1`, port 4178 ou un port libre. Fermer la console pour arrêter le serveur.
+
+Les cartes, le jeu et le serveur multijoueur sont compilés. Aucun paquet npm ni relevé géographique à récupérer sur le PC de jeu. Les horaires sont intégrés. Les services en direct nécessitent Internet. Le serveur public et le mode réseau ne servent jamais les données du compte TCL local.
+
+Pour créer cette archive à partir des sources, exécuter `npm ci`, `npm run build` puis `npm run package:windows -- chemin/vers/Rhone-Rush.zip`. Choisir un fichier de destination neuf dans un dossier existant. Le double-clic direct sur `dist/index.html` est réservé au build séparé `npm run build:offline`.
 
 | Action | Clavier | Manette standard |
 | --- | --- | --- |
