@@ -1,6 +1,7 @@
 // At an abutment the deck edge stops at the bridge joint, but the skirt of
 // the embankment is cut away over the lower carriageway. Close the exposed
 // bank along the lower sidewalk, only under the approach to the bridge.
+import { bankProfile, walkNear } from './walk-openings.js'
 import { nearbySegments, network } from './road.js'
 import { frame, sample, surfaceY } from './surface.js'
 import packed from './map/banks.js'
@@ -94,6 +95,7 @@ export function bankWalls(key,walls) {
     const a=shoulder(q,side,0,.065),b=shoulder(q,side,1,.065)
     const clear=reserve({face:(a,b,c,d)=>panel(walls,q,side,a,b,c,d,true,median)},
       {margin:.31,bottom:.01,top:4.28,tunnelTop:6.1})
+    const paths=median?[]:walkNear((a[0]+b[0])/2,(a[2]+b[2])/2,q.len*.5+5)
     for(let i=1;i<levels.length;i++) {
       const [s0,h0]=levels[i-1],[s1,h1]=levels[i]
       const left=Math.max(start,s0),right=Math.min(start+q.len,s1)
@@ -102,10 +104,13 @@ export function bankWalls(key,walls) {
         const t=(s-start)/q.len
         const [x,y,z]=a.map((v,k)=>v+(b[k]-v)*t)
         const crest=h0+(h1-h0)*(s-s0)/(s1-s0)
-        return [[x,y-2.2,z],[x,median?y+crest:Math.max(y+.13,crest),z]]
+        return [x,y-2.2,z,median?y+crest:Math.max(y+.13,crest)]
       }
-      const [lo,hi]=section(left),[end,top]=section(right)
-      clear.face(lo,end,top,hi)
+      const stations=bankProfile(section(left),section(right),paths)
+      for(let j=1;j<stations.length;j++){
+        const [x,y,z,h]=stations[j-1],[u,v,w,k]=stations[j]
+        clear.face([x,y,z],[u,v,w],[u,k,w],[x,h,z])
+      }
     }
   }
 }

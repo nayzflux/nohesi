@@ -5,8 +5,8 @@ import { size } from '../src/lyon.js'
 import { vergeHeight } from '../src/verge.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { unpackStreets } from '../src/street-pack.js'
-import { streetVersion } from './street-version.mjs'
-const cache = '.geo/streets/' + streetVersion() + '/'
+import { streetVersion, streetCache } from './street-version.mjs'
+const cache = streetCache(streetVersion()) + '/'
 import assert from 'node:assert/strict'
 
 // Sample the actual triangles, including lateral positions and tile boundaries.

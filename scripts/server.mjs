@@ -10,7 +10,7 @@ const mime = {
   css:'text/css; charset=utf-8', txt:'text/plain; charset=utf-8',
   woff:'font/woff', woff2:'font/woff2', bin:'application/octet-stream'
 }
-const immutable = /^\/(?:assets\/[\w.-]+\.(?:css|js|woff2?)|streets\/[a-f0-9]{16}\/-?\d+\.bin)$/
+const immutable = /^\/(?:assets\/[\w.-]+\.(?:css|js|woff2?)|(?:buildings|panorama)\/[a-f0-9]{20}\.bin|streets\/[a-f0-9]{16}\/-?\d+\.bin)$/
 
 // Only serve the built game. No source maps, raw data, TCL endpoint or .env.
 // TLS terminates at the reverse proxy, which must preserve Host and Origin.

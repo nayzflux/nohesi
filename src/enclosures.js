@@ -1,4 +1,13 @@
+import { drawWalkPanels, walkPanels } from './walk-contact.js'
+import { quatreVentsRails } from './fourviere.js'
+import { gardenPanels, isGardenMasonry } from './gardens.js'
+import { replacedSportsWall } from './sports.js'
+import { isLugdunumFence } from './lugdunum.js'
+import { squareContact } from './squares.js'
+import { isRhonePoolFence } from './rhone-pool.js'
+import { decodeSurveyWalls, drawSurveyWall, hasSurveyWalls } from './survey-walls.js'
 import records from './map/enclosures.js'
+import wallHeights from './map/wall-heights.js'
 import { unpack, size } from './lyon.js'
 import { terrain, landHeight, walkHeight } from './terrain.js'
 import { nearbySegments } from './road.js'
@@ -20,12 +29,16 @@ const podium=(x,z)=>Math.abs(x-leCheval.x)<16 && Math.abs(z-leCheval.z)<16
 // Preserve both pieces when a driveway passes through the middle. Include the
 // cap and foundations in the road envelope. The fourth coordinate tracks how
 // far along this wall each cut is, including the intersection on a slope.
-export function openSpans(a, b, height, radius, roads, foot=-.42) {
+export function openSpans(a, b, height, radius, roads, foot=-.42, measured=false) {
   const corner = (p, h, t) => [p[0], p[1]+h, p[2], t]
   const face = [corner(a,foot,0),corner(b,foot,1),corner(b,height+.15,1),corner(a,height+.15,0)]
   const blocked = []
   for (const q of roads) {
-    const cut = prism(face,q,radius+.28,-.35,q.tunnel ? 6.1 : 4.25)
+    // Narrow a theoretical verge only along a confirmed parallel face,
+    // never through the mouth of an entrance, a tunnel or a bridge.
+    const parallel=measured&&!q.fast&&!q.bridge&&!q.tunnel&&
+      Math.abs((b[0]-a[0])*q.dx+(b[2]-a[2])*q.dz)>.94*Math.hypot(b[0]-a[0],b[2]-a[2])
+    const cut = prism(face,q,radius+(parallel?.135:.28),-.35,q.tunnel ? 6.1 : 4.25)
     if (!cut) continue
     const t = cut.map(v=>v[3])
     blocked.push([Math.min(...t),Math.max(...t)])
@@ -60,14 +73,21 @@ function foundation(a,b,dx,dz,len,radius) {
 
 function* survey(tile,result) {
   let processed=0
-  for (const record of unpack(records[tile.key])) {
+  for (const panel of decodeSurveyWalls(tile.key)) {
+    if(replacedSportsWall(panel))continue
+    result.push(panel)
+    if(++processed%80===0)yield
+  }
+  if(!records[tile.key])return
+  const measured=wallHeights[tile.key]
+  for (const [index,record] of unpack(records[tile.key]).entries()) {
     const [style,h,u,v] = record
     const radius=widths[style]
     const variation=Math.abs(u*17+v*7)%4
     let x=tile.x0+u/10, z=tile.z0+v/10
     // The four L-shaped edges of the podium (OSM 387504425/426/429/430)
     // have no tagged height. Draw their stone copings at sitting height.
-    const height=style===0 && podium(x,z) ? .48 : h/10
+    const nominal=style===0 && podium(x,z) ? .48 : h/10
     let a=[x,walkHeight(x,z),z]
     for (let i=4; i<record.length; i+=2) {
       const dx=record[i]/10, dz=record[i+1]/10
@@ -81,16 +101,27 @@ function* survey(tile,result) {
         const start=a
         a=b
         if (Math.abs(b[1]-start[1])>length/n*.68+.2) continue
-        const at=t=>start.map((c,m)=>c+(b[m]-c)*t)
-        const foot=foundation(start,b,dx/length,dz/length,length/n,radius)
+        const cap=measured?.[index+'/'+(i/2-2)+'/'+(k-1)]
+        const da=cap?.[0]/20-start[1],db=cap?.[1]/20-b[1]
+        const raised=cap && Math.min(da,db)>nominal && Math.max(da,db)<10 &&
+          Math.abs(cap[1]-cap[0])/20<length/n*.58+.45
+        // Keep the measured coping in NGF, even above a locally recut
+        // verge. Sink the shorter end of the base into the terrain.
+        const height=raised?Math.max(da,db):nominal
+        const p0=raised?[start[0],cap[0]/20-height,start[2]]:start
+        const p1=raised?[X,cap[1]/20-height,Z]:b
+        const at=t=>p0.map((c,m)=>c+(p1[m]-c)*t)
+        const foot=foundation(p0,p1,dx/length,dz/length,length/n,radius)
         if(foot< -2.6)continue
-        for (const [lo,hi] of openSpans(start,b,height,radius,roads,foot)) {
+        for (const [lo,hi] of openSpans(p0,p1,height,radius,roads,foot,raised)) {
           const len=length*(hi-lo)/n
           if (len<.32) continue
           const p=at(lo), r=at(hi)
           const [mx,y,mz]=at((lo+hi)/2)
+          if(isRhonePoolFence(mx,mz,style))continue
+          if(isLugdunumFence(mx,mz,style)||isGardenMasonry(mx,mz,style))continue
           if (inBuilding(mx,mz,y,radius*.7,height)) continue
-          result.push({p,r,style,height,radius,len,foot,variation,dx:dx/length,dz:dz/length,
+          result.push({p,r,style,height,raised,radius,len,foot,variation,dx:dx/length,dz:dz/length,
             start:lo>0||k===1,end:hi<1||k===n&&i===record.length-2})
         }
       }
@@ -103,7 +134,7 @@ function* survey(tile,result) {
 // Stream the neighbourhood in batches. If the car reaches a new sector
 // mid-build (e.g. after a teleport), finish the same job for collision.
 function* read(tile) {
-  if (!tile || !records[tile.key])return empty
+  if (!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)))return empty
   let job=cached.get(tile)
   if(!job) {
     const panels=[]
@@ -118,7 +149,7 @@ function* read(tile) {
 export function enclosures(tile) {
   const job=tile && cached.get(tile)
   if(job && !job.steps)return job.panels
-  if(!tile || !records[tile.key])return empty
+  if(!tile || (!records[tile.key]&&!hasSurveyWalls(tile.key)))return empty
   const iter=read(tile)
   let step=iter.next()
   while(!step.done)step=iter.next()
@@ -186,9 +217,10 @@ function panel(w,batch) {
   band(h-.09,h,half+.028,0xb5a58f)
   strip(-half-.028,h,half+.028,h,cap)
   for(const t of [0,1]) {
-    if(!(t?w.end:w.start))continue
+    const terminal=t?w.end:w.start
+    if(!terminal&&!w.raised)continue
     end(t,h,half,body)
-    if(style===3 || len<.75) continue
+    if(!terminal || style===3 || len<.75) continue
     post(t,half*2+.055,foot,h+.04,body)
     post(t,half*2+.128,h+.04,h+.12,cap)
   }
@@ -227,11 +259,13 @@ function parvis(batch) {
 }
 
 export function* enclosureSteps(tile,batch) {
+  drawWalkPanels(tile,batch)
   if(tile.key===-1000)parvis(batch)
   let n=0
   const panels=yield* read(tile)
   for(const w of panels) {
-    panel(w,batch)
+    if(w.survey)drawSurveyWall(w,batch)
+    else panel(w,batch)
     if(++n%40===0)yield
   }
 }
@@ -244,7 +278,8 @@ export function enclosureContact(car,w) {
   const along=x*dx+z*dz, across=z*dx-x*dz
   if(Math.abs(across)>radius+3 || along< -3 || along>len+3)return
   const y=p[1]+(w.r[1]-p[1])*clamp(along/len,0,1)
-  if(car.y+.12>y+height || car.y+1.12<y+foot)return
+  const base=foot+((w.footEnd??foot)-foot)*clamp(along/len,0,1)
+  if(car.y+.12>y+height || car.y+1.12<y+base)return
   const c=Math.cos(car.yaw),s=Math.sin(car.yaw)
   const u=x-dx*len/2,v=z-dz*len/2
   let depth=Infinity,nx,nz
@@ -266,16 +301,11 @@ export function enclosureContact(car,w) {
 export function hitEnclosures(car,strike) {
   // At most 12 m between a stored midpoint and either endpoint, plus the
   // car's diagonal. A collision can happen in the neighbouring tile.
-  let best
-  if(podium(car.x,car.z)){
-    const {x,z,yaw}=leCheval,dx=Math.cos(yaw),dz=Math.sin(yaw)
-    const base=walkHeight(x,z)
-    best=enclosureContact(car,{p:[x-5*dx,base,z-5*dz],r:[x+5*dx,base,z+5*dz],
-      height:5.7,foot:-.6,len:10,radius:3.58,dx,dz})
-  }
+  let best=squareContact(car)
   for(let i=Math.floor((car.x-16)/size);i<=Math.floor((car.x+16)/size);i++)
     for(let j=Math.floor((car.z-16)/size);j<=Math.floor((car.z+16)/size);j++) {
-      for(const w of enclosures(terrain(i*size,j*size))) {
+      const tile=terrain(i*size,j*size)
+      for(const set of [enclosures(tile),gardenPanels(tile),quatreVentsRails(tile),walkPanels(tile)])for(const w of set) {
         const hit=enclosureContact(car,w)
         if(hit && (!best || hit.depth>best.depth))best=hit
       }
@@ -299,7 +329,8 @@ export function blockedByFence(x,z,y,yaw,width,depth,height) {
         const d=u*dx+v*dz
         if(d< -1.5 || d>len+1.5)continue
         const level=p[1]+(w.r[1]-p[1])*clamp(d/len,0,1)
-        if(level+w.height<y || level+w.foot>y+height)continue
+        const low=w.foot+((w.footEnd??w.foot)-w.foot)*clamp(d/len,0,1)
+        if(level+w.height<y || level+low>y+height)continue
         const along=Math.abs(dx*c+dz*s),across=Math.abs(dx*s-dz*c)
         if(Math.abs(v*dx-u*dz)>radius+.055+(across*width+along*depth)/2)continue
         if(Math.abs(d-len/2)<len/2+.055+(along*width+across*depth)/2)return true

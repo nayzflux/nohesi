@@ -4,6 +4,7 @@ import { treeProfile } from '../src/tree.js'
 import { guardPanels } from '../src/guards.js'
 import { roadTiles } from '../src/road.js'
 import { size } from '../src/lyon.js'
+import { inventoryShape } from '../src/inventory.js'
 
 // Clients send a tile and a stable object ID, never a mesh, billboard,
 // position or tree dimensions. Look up the canonical object on the map.
@@ -25,6 +26,7 @@ export function resolveDamage(id,key,pose){
   streetBorders(tile)
   const item=fixtures(tile).find(f=>f.id===id)
   if(!item||item.platform||item.kind==='drinking_water'||item.kind==='bus_stop'&&!item.compact)return
+  if(inventoryShape(item.point)?.[3]===Infinity)return
   const {kind,y,yaw,point}=item
   const tree=kind==='tree'||kind==='wood'?treeProfile(point):undefined
   return {id,key,kind,x:item.x,y,z:item.z,yaw,tree}

@@ -1,28 +1,67 @@
+import { addSportsSolids, sportsFootprint } from './sports.js'
+import { addLugdunumSolids, isLugdunumFootprint } from './lugdunum.js'
+import { squareOccupied } from './squares.js'
+import { isRhonePoolModel, addRhonePoolSolids } from './rhone-pool.js'
+import { isParillyFootprint, addParillySolids } from './parilly.js'
+import { addFourviereSolids } from './fourviere.js'
+import { fitTree } from './tree-clearance.js'
+import { landmarkMask, originalBlocks } from './landmark-cuts.js'
+import { landmarkBlocks } from './map/landmark-extra.js'
+import { recessedContact } from './recess.js'
 import { nearbySegments, nearest, road, width, walkWidth, segmentAt, wrap } from './road.js'
-import { terrain, landHeight, walkHeight, ground } from './terrain.js'
+import { terrain, landHeight, walkHeight, ground, inWater } from './terrain.js'
+import { inventoryProfile, inventoryYaw, inventoryFits } from './inventory.js'
 import { volume, obstructs } from './clearance.js'
-import { size, unpack } from './lyon.js'
-import models from './map/models.js'
-import bearings from './map/benches.js'
+import { size } from './lyon.js'
+import { addCampusSolids, isCampusModel, isCampusShell, campusOccupied } from './campus.js'
+import { addCampusLinkSolids, campusLinkOccupied } from './campus-links.js'
+import { addCampusGroundSolids, insideCourt } from './campus-grounds.js'
+import { addStationSolids, stationMask, stationFootprint } from './railway-stations.js'
+import { stock } from './municipal.js'
+import official from './map/benches.js'
+import garden from './map/squares-garden.js'
+import { roofTop } from './roof-level.js'
+import { volumeProfile } from './volume-profile.js'
 import { blockedByFence } from './enclosures.js'
-import { entryDirection } from './signals.js'
+import { entryDirection, signalFor } from './signals.js'
 import { signage } from './signs.js'
 import { stationTracks, crossesTrack, onPlatform, tramPlatform, tramMarker,
   coveredPlatform, platformSurvey, stopAxis } from './stations.js'
 
 // Use the same coordinates as the visible buildings, including courtyard
 // holes. Index the projected triangles, not the convex hull of a large block.
+const bearings={...garden.bearings,...official}
 const cell=16
 const cache=new WeakMap()
 export function buildings(tile) {
-  if(!models[tile.key])return []
-  return tile.models??=unpack(models[tile.key])
+  return stock(tile).models
+}
+
+// Preserve the indices of every surviving triangle for the photo survey.
+// A single CityGML block can contain a landmark and ordinary neighbours.
+export function shellMask(tile,id,xyz,indices) {
+  if(isCampusShell(tile,id,xyz)||isRhonePoolModel(tile,xyz))return true
+  const landmark=landmarkMask(tile,id,xyz,indices)
+  if(landmark===true)return true
+  const station=stationMask(tile,id,xyz,indices)
+  if(!station||!landmark)return station||landmark
+  return landmark.map((bit,i)=>bit|station[i])
+}
+
+export function visibleShell(tile,id,xyz,indices) {
+  const hidden=shellMask(tile,id,xyz,indices)
+  return hidden===true?[]:hidden?indices.filter((_,i)=>!hidden[Math.floor(i/3)]):indices
+}
+
+export function footprints(tile) {
+  return stock(tile).footprints
 }
 
 function solids(tile) {
-  if(cache.has(tile))return cache.get(tile)
+  const owner=stock(tile)
+  if(cache.has(owner))return cache.get(owner)
   const grid=new Map()
-  function add(rings,base,top) {
+  function add(rings,base,top,owner=rings) {
     const ring=rings[0]
     let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity
     for(let i=0;i<ring.length;i+=2){
@@ -30,7 +69,7 @@ function solids(tile) {
       c=Math.max(c,ring[i]);d=Math.max(d,ring[i+1])
     }
     if(c-a<.25||d-b<.25)return
-    const block={rings,base,top,a,b,c,d}
+    const block={rings,base,top,a,b,c,d,owner}
     for(let i=Math.floor(a/(10*cell));i<=Math.floor(c/(10*cell));i++)
       for(let j=Math.floor(b/(10*cell));j<=Math.floor(d/(10*cell));j++){
         const key=i*4096+j
@@ -38,23 +77,52 @@ function solids(tile) {
         grid.get(key).push(block)
       }
   }
-  for(const [h,,,rings,,clearance=0,piers] of tile.buildings){
+  for(const [h,,,rings,,clearance=0,piers] of footprints(tile)){
+    if(isCampusModel(tile,rings)||isParillyFootprint(tile,rings)||sportsFootprint(tile,rings)||stationFootprint(tile,rings)||isLugdunumFootprint(tile,rings))continue
     const base=ground(rings[0][0]/10,rings[0][1]/10)
-    add(rings,base+clearance/10-(clearance?0:3),base+h/10)
+    const stepped=!clearance && volumeProfile(tile,rings,null,h/10)
+    if(stepped) {
+      let floor=stepped.top
+      add(rings,Math.min(base,stepped.base)-3,floor)
+      for(const [dm,parts,,crown] of stepped.levels) {
+        const roof=crown?stepped.peak:dm/10
+        for(const part of parts)add(part,floor,roof)
+        floor=roof
+      }
+    } else {
+      const top=clearance?base+h/10:roofTop(tile,rings,base+h/10)
+      add(rings,base+clearance/10-(clearance?0:3),top)
+    }
     for(const part of piers??[])add(part,base-3,base+clearance/10)
   }
-  for(const [bridge,xyz,indices] of buildings(tile)){
-    if(bridge) continue
+  for(const [id,[bridge,xyz,all]] of buildings(tile).entries()){
+    if(bridge)continue
+    const indices=visibleShell(tile,id,xyz,all)
+    if(!indices.length)continue
     let low=Infinity,high=-Infinity
-    for(let i=1;i<xyz.length;i+=3){low=Math.min(low,xyz[i]);high=Math.max(high,xyz[i])}
+    for(const idx of indices){
+      const y=xyz[3*idx+1]
+      low=Math.min(low,y);high=Math.max(high,y)
+    }
     for(let i=0;i<indices.length;i+=3){
       const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
       const twiceArea=(xyz[b]-xyz[a])*(xyz[c+2]-xyz[a+2])-(xyz[b+2]-xyz[a+2])*(xyz[c]-xyz[a])
       if(Math.abs(twiceArea)<15)continue
-      add([[xyz[a],xyz[a+2],xyz[b],xyz[b+2],xyz[c],xyz[c+2]]],low/10-.45,high/10)
+      add([[xyz[a],xyz[a+2],xyz[b],xyz[b+2],xyz[c],xyz[c+2]]],low/10-.45,high/10,xyz)
     }
   }
-  cache.set(tile,grid)
+  for(const [rings,base,top] of landmarkBlocks[tile.key]??[])add(rings,base,top)
+  addRhonePoolSolids(tile,add)
+  addCampusSolids(tile,add)
+  addSportsSolids(tile,add)
+  addCampusGroundSolids(tile,add)
+  addCampusLinkSolids(tile,add)
+  addStationSolids(tile,add)
+  addLugdunumSolids(tile,add)
+  addFourviereSolids(tile,add)
+  addParillySolids(tile,add)
+  for(const [rings,base,top] of originalBlocks[tile.key]??[])add(rings,base,top)
+  cache.set(owner,grid)
   return grid
 }
 
@@ -141,13 +209,15 @@ function contact(grid,x,z,y,radius,height,best) {
         const depth=(inside?R+d:R-d)/10
         if(best && best.depth>=depth)continue
         const sign=inside?-1:1,n=d||1
-        best={nx:sign*px/n,nz:sign*pz/n,depth}
+        const hit=recessedContact(block.owner,x,z,y,radius,height,{nx:sign*px/n,nz:sign*pz/n,depth})
+        if(hit && (!best || hit.depth>best.depth))best=hit
       }
     }
   return best
 }
 
 const sizes={
+  fire_hydrant:[.48,.95,.48],
   tree:[.58,4.4,.58],wood:[.56,4.5,.56],bench:[.62,1,1.98],waste_basket:[.52,1,.52],
   bicycle_parking:[.97,1.45,1.68],bus_stop:[1.5,3.02,3.35],tram_stop:[.26,3.02,.81],
   subway_entrance:[.8,3,.6],traffic_signals:[.54,3.6,.64],street_lamp:[.36,6.8,.36],
@@ -224,12 +294,23 @@ export function placement(tile) {
     tile.points.filter(p=>transit(p)&&p[0]!=='tram_stop'),tile.points.filter(p=>!transit(p)))
   function place(point,compact=false) {
     const [kind,X,Z,extra]=point
-    if(!sizes[kind] && kind!=='drinking_water')return
+    if(!transit(point)) {
+      const margin=kind==='tree'||kind==='wood'?2:0
+      if(campusOccupied(X/10,Z/10,margin)||campusLinkOccupied(X/10,Z/10,margin))return
+    }
+    if((kind==='drinking_water'||kind==='bench') && squareOccupied(X/10,Z/10))return
+    if(kind==='wood' && insideCourt(X/10,Z/10))return
+    const light=kind==='traffic_signals'?signalFor(X,Z):undefined
+    if(kind==='traffic_signals' && !light)return
+    const approach=light && road(light.s)
+    const profile=inventoryProfile(point)
+    const rental=kind==='velov' && point[7]?.station
+    if(!sizes[kind] && kind!=='drinking_water' && !profile)return
     if((kind==='stop' && extra) || (kind==='sign' && !signage(extra).length))return
-    const originalX=X/10,originalZ=Z/10
+    const originalX=profile?.[3]??X/10,originalZ=profile?.[4]??Z/10
     const id=kind+':'+X+','+Z
     const stop=kind==='tram_stop'||kind==='bus_stop'
-    if(stop)tracks??=stationTracks(tile)
+    if(stop||profile)tracks??=stationTracks(tile)
     if(kind==='tram_stop'){
       // The surface map omits tram tracks inside buildings. Never put
       // their totems on a roof or on the next road (Perrache).
@@ -244,7 +325,7 @@ export function placement(tile) {
     const tree=kind==='tree'||kind==='wood'
     const sign=kind==='traffic_signals'||kind==='stop'||kind==='give_way'||kind==='sign'
     if(!compact&&transit(point)&&point[5]===0)compact=true
-    const [w,h,d]=compact?[.26,3.01,.81]:sizes[kind]??[.6,1.13,.6]
+    const [w,h,d]=compact?[.26,3.01,.81]:profile??sizes[kind]??[.6,1.13,.6]
     const radius=tree?Math.max(.23,(Number(extra)||8)*.015+.1):Math.max(w,d)/2
     const base=ground(originalX,originalZ)
     const p=nearest(originalX,originalZ,-1,18,-1,undefined,q=>!q.tunnel &&
@@ -256,32 +337,56 @@ export function placement(tile) {
       // Markers projected onto the road centreline are snapped to the
       // approach curb. Keep poles, furniture and the entire shelter clear.
       const y=walkHeight(x,z,base)
+      if(approach) {
+        // The surveyed pole can be nearer a crossing street. Face the
+        // direction that actually receives this light, on the same deck.
+        if(Math.abs(y-approach.y)>1.65)return
+        yaw=approach.yaw+(light.dir<0?Math.PI:0)
+        side=Math.sign((x-approach.x)*Math.cos(yaw)+(z-approach.z)*Math.sin(yaw))||side
+      }
       if(facing!==undefined){yaw=facing;side=1}
+      if(profile) {
+        if(kind!=='bench'||bearings[X+','+Z]===undefined)yaw=inventoryYaw(point,yaw,side)
+        side=1
+      }
       if(Math.abs(y-base)>3.2 || !Number.isFinite(y))return
       if(platforms.some(a=>onPlatform(a,x,z,radius+.1)))return
-      if(claimed.some(a=>!a.platform && (a.x-x)**2+(a.z-z)**2 < (radius+a.radius+.1)**2))return
+      // The baked dock row is a rigid assembly. Its individual thin
+      // upright hitboxes fit closer than the bounding circles of the bikes.
+      if(claimed.some(a=>!a.platform && !(rental && a.point?.[7]?.station===rental)
+        && (a.x-x)**2+(a.z-z)**2 < (radius+(rental&&a.kind==='bicycle_parking'?1.27:a.radius)+.1)**2))return
       const box=volume(x,y+h/2,z,tree?2*radius:w,h,tree?2*radius:d,yaw)
-      if(obstructs(box,.16,-.32,4.2) || stop&&crossesTrack(box,tracks))return
+      if(obstructs(box,.16,-.32,4.2) || (stop||profile)&&crossesTrack(box,tracks))return
       if(inBuilding(x,z,y,tree?radius+.18:w*.51,h))return
-      if(kind==='bench' && blockedByFence(x,z,y,yaw,w,d,h))return
-      if(d>1.3)for(const dir of [-1,1]) {
+      if((kind==='bench'||profile) && blockedByFence(x,z,y,yaw,w,d,h))return
+      if(profile && (inWater(x,z)||!inventoryFits(point,x,y,z,yaw,walkHeight,inBuilding)))return
+      if(!profile&&d>1.3)for(const dir of [-1,1]) {
         const a=x+Math.sin(yaw)*d*.46*dir,b=z-Math.cos(yaw)*d*.46*dir
         if(inBuilding(a,b,y,w*.47,h) || Math.abs(walkHeight(a,b)-y)>.29)return
       }
       if(tree && landHeight(x,z)<y-1.6 && !p)return
       const noEntry=kind==='sign' && /^(?:fr:)?(?:b1|no_entry)(?:[,;(]|$)/i.test(extra) && entryDirection(p)
-      if(noEntry ? noEntry<0 : sign && side<0 && !p?.segment.one){yaw+=Math.PI;side=-side}
+      if(noEntry ? noEntry<0 : sign && !light && side<0 && !p?.segment.one){yaw+=Math.PI;side=-side}
       const anchor={x,z,radius,y,kind,compact,yaw,side,point,id,key:tile.key}
+      if(tree&&!fitTree(anchor,tile))return
       claimed.push(anchor)
       return anchor
     }
     const side=p?.offset<0?-1:1
+    if((kind==='traffic_signals'||kind==='street_lamp'||kind==='fire_hydrant') && point[6]){
+      const [x,z,face]=point[6]
+      const surveyed=attempt(x,z,p?.yaw??0,face||side)
+      if(surveyed)return surveyed
+    }
     if(kind==='tram_stop'){
       const marker=tramMarker(originalX,originalZ,tracks,attempt)
       if(marker)return marker
     }
+    // Never detach a dock from a missing terminal or move part of a row
+    // to the opposite kerb when the latest terrain no longer fits.
+    if(rental && point[7].role && !claimed.some(a=>a.point?.[7]?.station===rental))return
     const keep=attempt(originalX,originalZ,p?.yaw??0,side)
-    if(keep || kind==='wood')return keep
+    if(keep || kind==='wood' || rental)return keep
     if(kind==='bench') {
       // Slight survey offsets can put the seat through the park railings.
       // Keep its bearing and try the grass side first, away from the road.
@@ -329,10 +434,15 @@ export function placement(tile) {
 
 // The renderer and simulation use one set of anchors. Keep broken objects
 // in this plan so removing one never relocates anything next to it.
-export function fixtures(tile) {
-  if(tile.claimed && tile.fixtureBorders===tile.borders)return tile.claimed
+// In small steps, so the furniture of a tile can be placed over several frames.
+export function* fixtureSteps(tile) {
+  if(tile.claimed && tile.fixtureBorders===tile.borders && tile.fixtureStock===stock(tile))return tile.claimed
   const {place,claimed,ordered}=placement(tile)
-  for(const point of ordered)place(point)
+  let placed=0
+  for(const point of ordered){
+    place(point)
+    yield
+  }
   const controls=tile.points.filter(([kind])=>kind==='traffic_signals'||kind==='stop'||kind==='give_way')
   for(const [kind,X,Z] of tile.points) {
     if(kind!=='crossing'||(X+Z)%2)continue
@@ -341,6 +451,15 @@ export function fixtures(tile) {
     if(q&&!q.fast&&!q.private&&q.lanes>=2)place(['sign',X,Z,'C20a'])
   }
   tile.fixtureBorders=tile.borders
+  tile.fixtureStock=stock(tile)
   tile.claimed=claimed
   return claimed
+}
+
+export function fixtures(tile) {
+  const steps=fixtureSteps(tile)
+  let step
+  do step=steps.next()
+  while(!step.done)
+  return step.value
 }

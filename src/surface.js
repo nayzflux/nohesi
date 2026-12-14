@@ -4,15 +4,14 @@
 // pavement, past a dead end), so the result is continuous wherever streets
 // meet, whatever their widths, angles or gradients. Streets on another level
 // (a bridge, a trémie) are left out by their height, not by a hand-made list.
-import { nearbySegments, walkWidth, axis } from './road.js'
+import { nearbySegments, walkWidth, axis, junctions } from './road.js'
 
 const mix = (a, b, t) => a + (b - a) * t
 export const kerb = 0.13
-const margin = 1.2
 const apart = 1.6, joined = 0.6
 // Streets that join close by are given more room before they count as two
 // levels: the survey often has a slip road a metre off the road it enters.
-const wideApart = 2.2, wideJoined = 1.2
+const wideApart = 3.2, wideJoined = 1.2
 
 // Local frame of a section of road between its two cross-sections. A mitred
 // cross-section is shared with the neighbouring section, so a point of the
@@ -25,14 +24,16 @@ export function frame(q) {
     wa, wb,
     nax: a.nx ?? -dz, naz: a.nz ?? dx,
     nbx: b.nx ?? -dz, nbz: b.nz ?? dx,
-    // Past a rounded end the street keeps its level and fades out.
-    openA: !!(a.cap || a.previous), openB: !!(b.cap || b.previous),
+    // Fade beyond both round and square ends. Only round caps carry tyres.
+    openA: !!(a.cap || a.previous || a.terminal), openB: !!(b.cap || b.previous || b.terminal),
+    // A motorway has no pavement to spread a merging slip road over.
+    margin: q.fast ? 2.8 : 1.2,
     // The far cross-section belongs to the next section when they share it.
     shared: b.nx !== undefined && !b.previous && !b.cap && !b.terminal,
     walk: [[walkWidth(q, -1, 0), walkWidth(q, -1, 1)], [walkWidth(q, 1, 0), walkWidth(q, 1, 1)]]
   }
-  f.reachA = wa + Math.max(f.walk[0][0], f.walk[1][0]) + margin
-  f.reachB = wb + Math.max(f.walk[0][1], f.walk[1][1]) + margin
+  f.reachA = wa + Math.max(f.walk[0][0], f.walk[1][0]) + f.margin
+  f.reachB = wb + Math.max(f.walk[0][1], f.walk[1][1]) + f.margin
   q.frame = f
   return f
 }
@@ -52,16 +53,18 @@ export function sample(q, x, z, result = out, own = true) {
   const span = sa + sb
   const t = span > 1e-6 ? Math.max(0, Math.min(1, sa / span)) : sa > 0 ? 1 : 0
   let along = 1
-  const slack = own ? 1e-6 : 0
+  // Clipping the same cross-section from opposite sides introduces tiny
+  // rounding errors. Use a half-open interval for all external queries.
+  const slack = own ? 1e-6 : 1e-8
   if (sa < -slack) along = f.openA ? Math.max(0, 1 + sa / f.reachA) : 0
   else if (sb < -slack) along = f.openB ? Math.max(0, 1 + sb / f.reachB) : 0
-  else if (!own && f.shared && sb <= 0) along = 0
+  else if (!own && f.shared && sb <= slack) along = 0
   const half = mix(f.wa, f.wb, t)
   const side = c < 0 ? 0 : 1
   const beyond = Math.abs(c) - half
   let across = 1
   if (beyond > 0) {
-    const fade = mix(f.walk[side][0], f.walk[side][1], t) + margin
+    const fade = mix(f.walk[side][0], f.walk[side][1], t) + f.margin
     across = beyond >= fade ? 0 : 1 - beyond / fade
   }
   result.t = t
@@ -126,7 +129,7 @@ function around(q) {
   const f = frame(q)
   const { a, b } = q
   const area = reach(q)
-  const low = Math.min(a.y, b.y) - wideApart - 1, high = Math.max(a.y, b.y) + wideApart + 1
+  const low = Math.min(a.y, b.y) - wideApart, high = Math.max(a.y, b.y) + wideApart
   const partners = [], adjacent = []
   const radius = q.len / 2 + Math.max(f.reachA, f.reachB) * 2 + 14
   for (const other of nearbySegments((a.x + b.x) / 2, (a.z + b.z) / 2, radius)) {
@@ -174,15 +177,11 @@ export function linked(q, other) {
   return tied
 }
 
-// Layer order is only local: at the end of a bridge the ramp and the
-// street really do meet. Away from the joint, use the fitted height at the
-// query point, not the height of the nearest vertex or the ground raster.
-// In particular an intermediate ramp must never pull two decks together.
-export function separateLevels(q,other,gap) {
-  const d=Math.abs(gap)
-  if(d>=wideApart)return true
-  if(d<apart || q.order===other.order)return false
-  return !linked(q,other)
+// Hard exclusions. A road crossing in plan cannot borrow the extra
+// blending range of a nearby junction unless the two axes actually meet.
+export function separateLevels(q, other, gap) {
+  const d = Math.abs(gap)
+  return d >= wideApart || (d >= apart && !linked(q, other))
 }
 
 // Sorted physical surfaces under a point. Only coincident strips belonging
@@ -209,54 +208,123 @@ export function roadLevels(roads,x,z,margin=0) {
   return layers
 }
 
-const probe = { t: 0, c: 0, w: 0, y: 0, inside: false }
-const weights = [], levels = [], near = [], far = [], present = []
+function fade(d, lo, hi) {
+  const t = Math.max(0, Math.min(1, (hi - d) / (hi - lo)))
+  return t * t * (3 - 2 * t)
+}
 
-// Height of the common surface at (x, z), seen from section q. Streets within
-// reach pull the surface towards their own profile; one that is clearly on
-// another level does not. The estimate is refined from its own result, so two
-// streets that share a point settle on the same height whichever asks.
+// Distance along both axes to a confirmed same-level junction. Using
+// stations rather than the beginning of each segment keeps the weight
+// continuous across mitres, including at the end of the search radius.
+function mergeWeight(q, r, s, t) {
+  if (q.id === r.id) return 1
+  let weight = 0
+  const other = junctionsNear(r)
+  for (const key of junctionsNear(q)) {
+    if (!other.has(key)) continue
+    const entries = junctions.get(key)
+    for (const a of entries) {
+      if (a.id !== q.id || Math.abs(a.s - s) >= 70) continue
+      for (const b of entries) {
+        if (b.id !== r.id || Math.abs(a.y - b.y) > .3) continue
+        const d = Math.max(Math.abs(a.s - s), Math.abs(b.s - t))
+        weight = Math.max(weight, fade(d, 60, 70) + fade(d, 22, 36))
+      }
+    }
+  }
+  return weight
+}
+
+const probe = { t: 0, c: 0, w: 0, y: 0, inside: false }
+const stations = [], weights = [], levels = [], direct = [], present = []
+
+// Pairwise, symmetric weights. Close to a junction two clipped streets
+// may differ by 2 m at the overlap centre and more at either end. Allow
+// this extra tolerance only as the actual merge approaches.
+function affinity(i, j) {
+  const d = Math.abs(levels[i] - levels[j])
+  if (d <= wideJoined) return 1
+  const a = present[i], b = present[j]
+  if (separateLevels(a, b, d)) return 0
+  const join = linked(a, b) ? mergeWeight(a, b, stations[i], stations[j]) : 0
+  const approach = fade(d, 2, 2.85)
+  return join < 1 ? mix(fade(d, wideJoined, apart), approach, join)
+    : mix(approach, fade(d, 2.3, wideApart), join - 1)
+}
+
+// Height of the common surface at (x, z), seen from section q.
 export function surfaceY(q, x, z) {
-  const own = sample(q, x, z, probe)
+  let own = sample(q, x, z, probe)
+  // Polygon clipping may run a few millimetres past the mitre. The point
+  // then belongs to the neighbouring section, which was deliberately
+  // excluded from this section's partner list to avoid double counting.
+  if (!own.inside && !own.w && Math.abs(own.c) < own.half + .05) {
+    for (const other of adjacent(q)) {
+      const p = sample(other, x, z, probe)
+      if (p.inside && Math.abs(p.c) <= p.half + .05) {
+        q = other
+        break
+      }
+    }
+    own = sample(q, x, z, probe)
+  }
   const base = own.y
+  const beyond = Math.abs(own.c) - own.half
   const list = partners(q)
   if (!list.length) return base
   let count = 1
   weights[0] = Math.max(own.w, 1e-3)
   levels[0] = base
+  stations[0] = q.s + q.len * own.t
   present[0] = q
   for (const other of list) {
     const p = sample(other, x, z, probe, false)
-    if (p.w <= 0 || separateLevels(q,other,p.y-base)) continue
-    weights[count] = p.w
+    if (p.w <= 0 || Math.abs(p.y - base) >= wideApart) continue
+    let weight = p.w
+    // A terminal ramp has an open-ended influence rectangle, sometimes
+    // extending six metres past its end. At the outer edge of a parallel
+    // pavement its weight would swamp the pavement's own small weight,
+    // digging the lip down to the lower driveway. Fade that extrapolation
+    // only off the carriageway, never on a real ramp, cap or crossing.
+    if (!p.inside && beyond > .25 && base-p.y > wideJoined) {
+      const start = p.along < 0
+      const end = start ? other.a : other.b
+      const parallel = Math.abs(q.dx*other.dx + q.dz*other.dz)
+      if (end.terminal && !end.cap && parallel > .75) {
+        const f = other.frame
+        const past = start ? -p.along : (x-end.x)*f.nbz - (z-end.z)*f.nbx
+        const keep = 1 - (1-fade(base-p.y,wideJoined,apart)) * (1-fade(parallel,.75,.94)) *
+          (1-fade(beyond,.25,2)) * Math.min(1,Math.max(0,past/2.75))
+        // Ease the relative contribution, not the raw weight. Otherwise
+        // a wide pavement drops almost vertically at the end of the fade.
+        weight *= keep * weights[0] / (weights[0]+(1-keep)*weight)
+        if (weight <= 0) continue
+      }
+    }
+    weights[count] = weight
+    stations[count] = other.s + other.len * p.t
     present[count] = other
     levels[count++] = p.y
   }
   if (count === 1) return base
-  // How far apart two profiles may be and still be one road depends only on
-  // the streets present, never on which of them is asking.
-  for (let i = 0; i < count; i++) {
-    let close = false
-    for (let j = 0; j < count && !close; j++) close = i !== j && linked(present[i], present[j])
-    near[i] = close ? wideJoined : joined
-    far[i] = close ? wideApart : apart
-  }
-  let y = base
-  for (let pass = 0; pass < 8; pass++) {
-    let total = 0, sum = 0
-    for (let i = 0; i < count; i++) {
-      const gap = Math.abs(levels[i] - y)
-      if (gap >= far[i]) continue
-      const w = gap <= near[i] ? weights[i] : weights[i] * (far[i] - gap) / (far[i] - near[i])
-      total += w
-      sum += w * levels[i]
+  for (let i = 1; i < count; i++) direct[i] = affinity(0, i)
+  let total = weights[0], sum = 0
+  for (let i = 1; i < count; i++) {
+    // At a fork two arms may share a third street but not each other.
+    // Relay at most once and only through a near-duplicate profile, so
+    // an intermediate ramp cannot pull two separate decks together.
+    let strength = direct[i]
+    for (let j = 1; strength < 1 && j < count; j++) {
+      const relay = Math.min(1, weights[j] * 2) * direct[j]
+      if (relay <= strength) continue
+      if (Math.abs(base - levels[j]) > joined && Math.abs(levels[i] - levels[j]) > joined) continue
+      strength = Math.max(strength, relay * affinity(i, j))
     }
-    if (!total) return base
-    const next = sum / total
-    if (Math.abs(next - y) < 5e-4) return next
-    y = next
+    const w = strength * weights[i]
+    sum += w * (levels[i] - base)
+    total += w
   }
-  return y
+  return base + sum / total
 }
 
 // Streets are drawn in a fixed order of precedence where they overlap. A
@@ -277,30 +345,39 @@ export function roadAt(x, z, level, rise = 0.35, drop = 60) {
   let lane, laneY = -Infinity, walk, walkY = -Infinity
   for (const q of nearbySegments(x, z, 9)) {
     const p = sample(q, x, z, probe)
-    if (level !== undefined && (p.y > level + rise || p.y < level - drop)) continue
+    if (p.w <= 0) continue
     const beyond = Math.abs(p.c) - p.half
-    if (p.inside) {
-      if (beyond <= 0) {
-        if (p.y > laneY + 1 || (p.y > laneY - 1 && before(q, lane))) {
-          laneY = Math.max(laneY, p.y)
-          lane = q
-        }
-      } else {
-        const f = q.frame, side = p.c < 0 ? 0 : 1
-        const width = mix(f.walk[side][0], f.walk[side][1], p.t)
-        if (width >= 0.2 && beyond <= width && p.y > walkY) {
-          walk = q
-          walkY = p.y
-        }
-      }
-    } else if (p.w > 0) {
+    const pavement = p.inside && beyond > 0
+    if (pavement) {
+      const f = q.frame, side = p.c < 0 ? 0 : 1
+      const width = mix(f.walk[side][0], f.walk[side][1], p.t)
+      if (width < .2 || beyond > width) continue
+    } else if (!p.inside) {
       const n = p.along < 0 ? q.a : q.b
-      if (n.cap && Math.hypot(x - n.x, z - n.z) <= p.half && (p.y > laneY + 1 || (p.y > laneY - 1 && before(q, lane)))) {
-        laneY = Math.max(laneY, p.y)
-        lane = q
-      }
+      if (!n.cap || Math.hypot(x - n.x, z - n.z) > p.half) continue
     }
+    // Test the deck the wheel actually touches. The raw survey of a ramp
+    // can still be over a metre above the common surface at a merge.
+    const y = surfaceY(q, x, z)
+    if (level !== undefined && (y > level + rise || y < level - drop)) continue
+    if (pavement) {
+      if (y > walkY) {
+        walk = q
+        walkY = y
+      }
+      continue
+    }
+    // Paint priority only breaks ties on one surface. Where the roof of
+    // an emerging tunnel and the adjoining street still overlap, keep
+    // the tyre on its own level until the two profiles actually meet.
+    if (lane && Math.abs(y - laneY) < .03) {
+      if (!before(q, lane)) continue
+    } else if (lane && level !== undefined && Math.min(Math.abs(y - level), Math.abs(laneY - level)) < .12) {
+      if (Math.abs(y - level) >= Math.abs(laneY - level)) continue
+    } else if (y <= laneY) continue
+    laneY = y
+    lane = q
   }
-  if (lane && laneY > walkY - 1) return { q: lane, y: surfaceY(lane, x, z), walk: false }
-  if (walk) return { q: walk, y: surfaceY(walk, x, z) + kerb, walk: true }
+  if (lane && laneY > walkY - 1) return { q: lane, y: laneY, walk: false }
+  if (walk) return { q: walk, y: walkY + kerb, walk: true }
 }

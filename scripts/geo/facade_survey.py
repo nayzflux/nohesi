@@ -269,7 +269,7 @@ def fit(r, d, height):
     return float(both / max(1, drawn.sum())), float((drawn & d['opening']).sum() / max(1, d['opening'].sum()))
 
 
-def models(tile, keep=False):
+def models(tile, keep=False, measure=True):
     out = []
     for model in tile['models']:
         walls = []
@@ -277,12 +277,12 @@ def models(tile, keep=False):
             walls.append({'origin': (left * dx - plane * dz, left * dz + plane * dx), 'direction': (dx, dz),
                           'width': right - left, 'base': base, 'top': top, 'facing': 1 if signed > 0 else -1,
                           'reach': 0.9, 'street': max(base, street), 'covered': covered})
-        common = building(walls, keep)
+        common = building(walls, keep) if measure else {}
         out.append({'id': model['id'], 'common': common, 'walls': walls, 'centre': (model['x'], model['z'])})
     return out
 
 
-def footprints(tile, keep=False):
+def footprints(tile, keep=False, measure=True):
     out = []
     for item in tile['footprints']:
         areas = defaultdict(float)
@@ -296,7 +296,7 @@ def footprints(tile, keep=False):
             walls.append({'origin': (ax, az), 'direction': ((bx - ax) / (length or 1), (bz - az) / (length or 1)),
                           'width': length, 'base': item['base'], 'top': item['eave'], 'facing': facing,
                           'reach': 2.5, 'street': max(item['base'], street) if not item['clearance'] else item['base']})
-        common = building(walls, keep)
+        common = building(walls, keep) if measure else {}
         centre = np.mean([w['origin'] for w in walls], axis=0) if walls else (0, 0)
         out.append({'key': item['key'], 'common': common, 'walls': walls, 'centre': tuple(centre)})
     return out

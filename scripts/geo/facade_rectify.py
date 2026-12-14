@@ -18,7 +18,7 @@ SCALE = 8
 
 
 class City:
-    """Wall and roof rings of the nine districts, indexed on a 24 m grid."""
+    """Wall and roof rings of the selected communes, indexed on a 24 m grid."""
 
     def __init__(self, districts=DISTRICTS):
         self.rings, self.uv, self.sheet, self.owner, self.roof = [], [], [], [], []
@@ -38,17 +38,25 @@ class City:
         self.centre = np.zeros((n, 3))
         self.low = np.zeros((n, 3))
         self.high = np.zeros((n, 3))
-        for i, ring in enumerate(self.rings):
-            nxt = np.roll(ring, -1, axis=0)
-            # Newell's method: rings run anticlockwise seen from outside.
-            normal = np.array([
-                ((ring[:, 1] - nxt[:, 1]) * (ring[:, 2] + nxt[:, 2])).sum(),
-                ((ring[:, 2] - nxt[:, 2]) * (ring[:, 0] + nxt[:, 0])).sum(),
-                ((ring[:, 0] - nxt[:, 0]) * (ring[:, 1] + nxt[:, 1])).sum()])
-            self.normal[i] = normal / (np.linalg.norm(normal) or 1)
-            self.centre[i] = ring.mean(axis=0)
-            self.low[i] = ring.min(axis=0)
-            self.high[i] = ring.max(axis=0)
+        # Newell normals in bounded vector batches. Keep every ring's seam,
+        # including the closing edge, independent of the next wall.
+        for first in range(0,n,24000):
+            rings=self.rings[first:first+24000]
+            counts=np.fromiter(map(len,rings),np.int64)
+            starts=counts.cumsum()-counts
+            section=slice(first,first+len(rings))
+            p=np.concatenate(rings)
+            following=np.roll(p,-1,axis=0)
+            following[starts+counts-1]=p[starts]
+            delta=p-following
+            sides=p+following
+            terms=np.column_stack([delta[:,i]*sides[:,(i+1)%3] for i in [1,2,0]])
+            normal=np.add.reduceat(terms,starts,axis=0)
+            lengths=np.linalg.norm(normal,axis=1)
+            self.normal[section]=normal/np.where(lengths>0,lengths,1)[:,None]
+            self.centre[section]=np.add.reduceat(p,starts,axis=0)/counts[:,None]
+            self.low[section]=np.minimum.reduceat(p,starts,axis=0)
+            self.high[section]=np.maximum.reduceat(p,starts,axis=0)
         self.roof = np.array(self.roof)
         self.owner = np.array(self.owner)
         self.grid = defaultdict(list)
@@ -78,7 +86,7 @@ class City:
         return np.unique(np.concatenate(found)) if found else np.zeros(0, dtype=int)
 
 
-def rectify(city, origin, direction, width, base, top, facing=0, reach=0.9, scale=SCALE):
+def rectify(city, origin, direction, width, base, top, facing=0, reach=0.9, scale=SCALE, *, owners=None):
     """origin: (x, z) of the left end. direction: unit (dx, dz) towards the right end.
     facing: +1 when the wall looks towards (-dz, dx), -1 the other way, 0 unknown."""
     dx, dz = direction
@@ -95,6 +103,8 @@ def rectify(city, origin, direction, width, base, top, facing=0, reach=0.9, scal
     centre = city.centre[ids]
     depth = (centre[:, 0] - x0) * -dz + (centre[:, 2] - z0) * dx
     keep = (np.abs(across) > 0.97) & (np.abs(depth) < reach) & (np.abs(normal[:, 1]) < 0.3)
+    if owners is not None:
+        keep &= np.isin(city.owner[ids],owners)
     if facing:
         keep &= across * facing > 0
     keep &= (city.high[ids, 1] > base + 0.5) & (city.low[ids, 1] < top - 0.5)

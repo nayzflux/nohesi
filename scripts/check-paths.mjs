@@ -24,7 +24,13 @@ for (const key of keys) {
     const details=report[kind]??={pieces:0,metres:0,steep:0,vertical:0}
     const builder={
       face(a,b,c,d,ink,material,u,v,uv) {
-        assert.ok(!d)
+        // Bank shelves close vertically and are emitted as actual quads.
+        if(d){
+          assert.ok(!uv||uv.length===8)
+          this.face(a,b,c,null,ink,material,u,v,uv?.slice(0,6))
+          this.face(a,c,d,null,ink,material,u,v,uv&&[...uv.slice(0,2),...uv.slice(4)])
+          return
+        }
         assert.ok([a,b,c].every(p=>p.length===3&&p.every(Number.isFinite)))
         if (uv) assert.ok(uv.length===6 && uv.every(Number.isFinite))
         const x=b[0]-a[0], y=b[1]-a[1], z=b[2]-a[2]

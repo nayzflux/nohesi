@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { groundAt } from './ground.js'
 import { wreckage, wreckageLimit } from './wreckage.js'
+import { inventoryVariant } from './inventory.js'
 import { sharedCanopy } from './map-mesh.js'
 
 // Width, depth, thickness when at rest, colour and release height.
@@ -13,6 +14,7 @@ const bark=[.055,.46,.046,0x96673b,.6]
 const chips=[bark,bark,bark,[.18,.25,.07,0x6d913d,1.9],[.16,.33,.06,0x91aa52,2.1]]
 const fragments={
   tree:chips,wood:chips,
+  fire_hydrant:[[.22,.58,.22,0xb32c27,.4],[.26,.24,.1,0xd04131,.86],[.16,.11,.14,dark,.51],[.16,.11,.14,dark,.51]],
   guard:[[.14,.39,.09,zinc,.88],[.16,.52,.08,0x75818c,.72],[.14,.61,.16,dark,.49],leg],
   bench:[slat,slat,slat,[.12,.71,.05,wood,.7],leg,leg],
   waste_basket:[[.36,.51,.28,0x44633a,.31],[.41,.4,.06,dark,.89],leg],
@@ -25,6 +27,29 @@ const fragments={
   give_way:[post,board],sign:[post,board]
 }
 
+// Keep the material on the event, not the current tile: a flashback can
+// revisit a bench after it has left the streaming window.
+const eventParts=new WeakMap()
+function shards(hit) {
+  if(eventParts.has(hit))return eventParts.get(hit)
+  const code=inventoryVariant(hit)
+  let parts=fragments[hit.kind]??fragments.sign
+  if(code && code<20) {
+    const material=code%10
+    const stone=material===2 || material===4
+    const tint=stone?(material===4?0xc1ac8e:0xa7a49a):material===3?0x566367:wood
+    if(stone)parts=[[.4,.62,.12,tint,.4],[.38,.49,.13,tint,.4],[.39,.45,.11,tint,.4],[.32,.39,.14,tint,.2]]
+    else parts=parts.map(([w,d,h,color,y])=>[w,d,h,color===wood?tint:color,y])
+    if(code>=11)parts=parts.filter(p=>p[4]<.7)
+  } else if(code>=21) {
+    const tint=code===21||code===23?0x88aa80:0x494e51
+    parts=[[.36,.51,.28,tint,.53],[.41,.4,.06,dark,.89],leg]
+    if(code===23||code===24)parts=parts.concat(parts)
+  }
+  eventParts.set(hit,parts)
+  return parts
+}
+
 // Bounded, shared instance pool. Position, bounce and spin are pure functions
 // of the collision and the game clock so rewinding also reverses the debris.
 export function debris(scene) {
@@ -35,7 +60,7 @@ export function debris(scene) {
   mesh.castShadow=true
   scene.add(mesh)
   const part=new T.Object3D(), tint=new T.Color()
-  let trunks, crowns, metal
+  let trunks, crowns, metal, spray
   let trees, steel
   function pool(geometry,material,count) {
     const m=new T.InstancedMesh(geometry,material,count)
@@ -53,6 +78,38 @@ export function debris(scene) {
     m.instanceMatrix.needsUpdate=true
     if(m.instanceColor)m.instanceColor.needsUpdate=true
     m.computeBoundingSphere()
+  }
+
+  // Finite water pulse. Ballistic particles are reconstructed from the
+  // shared clock, with no simulation state, timers or extra network events.
+  const drops=24
+  function burst(hit,age,count) {
+    if(!spray) {
+      spray=pool(new T.IcosahedronGeometry(.5),new T.MeshBasicMaterial({
+        color:0xbfe9fc,transparent:true,opacity:.76,depthWrite:false
+      }),16*drops)
+      spray.castShadow=false
+    }
+    for(let i=0;i<drops;i++) {
+      const period=1.18+.16*Math.cos(i)
+      const phase=i*period/drops
+      if(age<phase)continue
+      const t=(age-phase)%period
+      const pressure=Math.min(1,(6-age+t)*.62)
+      if(pressure<=0)continue
+      const a=i*2.399+hit.yaw
+      const u=(.34+.67*(i%4)/3)*pressure
+      const vy=4.905*period*pressure
+      const height=t*(vy-4.905*t)
+      if(height<.015)continue
+      const width=.084+.04*Math.cos(i)*pressure
+      part.position.set(hit.x+u*t*Math.sin(a),hit.y+.025+height,hit.z+u*t*Math.cos(a))
+      part.rotation.set(Math.atan2(u,vy-9.81*t),a,0,'YXZ')
+      part.scale.set(width,.12+.033*Math.abs(vy-9.81*t),width)
+      part.updateMatrix()
+      spray.setMatrixAt(count++,part.matrix)
+    }
+    return count
   }
 
   // Local Y runs along the shaft. Once the fall ends, the renderer and
@@ -144,7 +201,7 @@ export function debris(scene) {
     }
     resting=settled
     lastTime=time
-    let n=0
+    let n=0,droplets=0
     for (const hit of hits) {
       const age=time-hit.time
       if(age>=7)continue
@@ -152,7 +209,8 @@ export function debris(scene) {
       if(age<0)continue
       const speed=Math.hypot(hit.vx,hit.vz)||1
       const energy=Math.min(1,speed/24)
-      const parts=fragments[hit.kind]??fragments.sign
+      if(hit.kind==='fire_hydrant')droplets=burst(hit,age,droplets)
+      const parts=shards(hit)
       for(let i=0;i<parts.length;i++){
         const [w,d,h,color,y]=parts[i]
         const angle=i*2.4+hit.yaw
@@ -176,6 +234,7 @@ export function debris(scene) {
         mesh.setColorAt(n++,tint.setHex(color))
       }
     }
+    update(spray,droplets)
     mesh.visible=n>0
     mesh.count=n
     if(n) {

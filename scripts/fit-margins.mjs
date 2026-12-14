@@ -8,6 +8,7 @@ const { network,nearbySegments } = await import('../src/road.js')
 const { shapes } = await import('../src/pavement.js')
 const { sample } = await import('../src/surface.js')
 const { prism } = await import('../src/clearance.js')
+const { cutaway } = await import('../src/structures.js')
 
 function clearance(upper,lower) {
   for(const {p} of shapes(upper).lane) {
@@ -36,10 +37,12 @@ for(const {segments} of network)for(const q of segments){
   const {a,b}=q
   const high=Math.max(a.y,b.y),low=Math.min(a.y,b.y)
   for(const other of nearbySegments((a.x+b.x)/2,(a.z+b.z)/2,q.len/2+q.width+12)){
-    // A bridge lip can overhang the shoulder on its approach. Protect
-    // tunnel mouths and separated fast-road merges from lateral changes.
-    if(q.order!==other.order && !(q.bridge&&!other.order&&!other.fast))continue
     if(high-Math.min(other.a.y,other.b.y)<1.42 || low-Math.max(other.a.y,other.b.y)>3.93)continue
+    // At an open cut the surface street runs beside the descending ramp
+    // until the roof starts. Yield both shoulders there, keeping covered
+    // bores, true crossings and separated fast-road merges untouched.
+    if(q.order!==other.order && !(q.bridge&&!other.order&&!other.fast) &&
+      !(other.tunnel&&!q.order&&!q.fast&&Math.abs(q.dx*other.dx+q.dz*other.dz)>.94&&cutaway(other)))continue
     if(q===other || q.a===other.b || q.b===other.a || clearance(q,other))continue
     // A minor road folding back onto itself may have the IGN default
     // two-way width on both legs despite room for only single-file travel.

@@ -3,6 +3,8 @@ import { clamp, playerHalfWidth, playerHalfLength, trafficHalfWidth, trafficHalf
 import { axis, bounds, crossing, locate, road, wrap, trafficPose, segmentAt, nearbySegments } from './road.js'
 import { guardPanels } from './guards.js'
 import { structure } from './structures.js'
+import { bridgePiers } from './bridge-piers.js'
+import { landHeight } from './terrain.js'
 import { transitNear } from './transit.js'
 
 // Work in the road's local frame: x across the lanes, z along the road.
@@ -94,7 +96,7 @@ const linings = new WeakMap()
 function lining(q) {
   if (linings.has(q)) return linings.get(q)
   const faces=[], piers=[]
-  structure(q, {
+  const collector={
     face(a,b,c,d) {
       const points=d ? [a,b,c,d] : [a,b,c]
       const low=Math.min(...points.map(p=>p[1])),high=Math.max(...points.map(p=>p[1]))
@@ -108,7 +110,9 @@ function lining(q) {
     prop(x,y,z,w,h,d,tint,yaw) {
       if (h>2 && w>.5 && d>.5) piers.push({x,y,z,w,h,d,yaw})
     }
-  })
+  }
+  if(q.bridge)bridgePiers(q,collector,(x,z)=>landHeight(x,z,false))
+  else structure(q,collector)
   const result={faces,piers}
   linings.set(q,result)
   return result
@@ -116,7 +120,9 @@ function lining(q) {
 
 function tunnelWalls(q,car,location,c,s,result,range=3) {
   const height=car.y+.58
-  if (height < Math.min(q.a.y,q.b.y)-.45 || height > Math.max(q.a.y,q.b.y)+6.1) return
+  if(q.bridge){
+    if(height>=Math.max(q.a.y,q.b.y)-.35)return
+  }else if(height < Math.min(q.a.y,q.b.y)-.45 || height > Math.max(q.a.y,q.b.y)+6.1)return
   const {faces,piers}=lining(q)
   function add(x,z,yaw,halfWidth,halfLength) {
     const u=x-car.x,v=z-car.z
@@ -159,7 +165,7 @@ export function tunnelReach(car, camera) {
   const roof={x:car.x,y:car.y+.94,z:car.z}
   const length=Math.hypot(dx,dz)
   for(const q of nearbySegments(car.x,car.z,length+15)){
-    if(q.tunnel && !q.bridge) tunnelWalls(q,roof,origin,1,0,walls,length+.4)
+    if(q.tunnel || q.bridge) tunnelWalls(q,roof,origin,1,0,walls,length+.4)
   }
   let reach=1
   for(const b of walls){
@@ -186,9 +192,9 @@ function nearbyGuards({car,location},range=4) {
   const c=Math.cos(location.yaw), s=Math.sin(location.yaw)
   const result=[]
   for(const q of nearbySegments(car.x,car.z,range+19)){
-    if(q.tunnel && !q.bridge) {
+    if(q.tunnel || q.bridge) {
       if(range===4) tunnelWalls(q,car,location,c,s,result)
-      continue
+      if(!q.bridge)continue
     }
     for(const panel of guardPanels(q)){
       const {p,r,dx,dz,len,yaw}=panel

@@ -161,6 +161,11 @@ class Pavement:
 
 
 if __name__=='__main__':
+    if '--breaklines' in sys.argv:
+        # Audit pre-kerb road heights independently of the weld pass.
+        from lyon_portal_observations import main
+        main()
+        sys.exit(0)
     source=folder/'road-section.f64'
     if '--before' in sys.argv:
         source=folder/'before-section.f64'

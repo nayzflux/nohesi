@@ -1,4 +1,8 @@
 import * as T from 'three'
+import { dressElevation } from './facade-relief.js'
+import { entranceProfiles, entranceFaces } from './opening-relief.js'
+import { bandTable } from './apertures.js'
+import { measuredShader } from './facade-pattern.js'
 import { texture } from './graphics.js'
 import { nearest, road } from './road.js'
 import { supportedSpans } from './storefronts.js'
@@ -8,13 +12,7 @@ import { inBuilding } from './placement.js'
 export const probe = {}
 // Walls large enough to carry at least one opening get a survey record.
 export const surveyable = wall => wall.right - wall.left >= 2 && wall.top - wall.base >= 2.5
-// Footprints are recognised by their outline, so a re-baked tile cannot
-// attach a record to another building.
-export function footprintKey(rings) {
-  let hash = 2166136261
-  for (const v of rings[0]) hash = Math.imul(hash ^ (v & 0xffff), 16777619)
-  return (hash >>> 4) & 0xffffff
-}
+export { footprintKey } from './volume-profile.js'
 
 // Surveyed facades are drawn by one shader from a few numbers per wall: the
 // real count and position of the bays and storeys, the size of the windows,
@@ -36,6 +34,7 @@ float facadeBox(vec2 p, vec2 extent) {
 vec4 surveyAt(highp sampler2D tableMap, int index) {
   return texelFetch(tableMap, ivec2(index % 1024,index / 1024),0);
 }
+${measuredShader(lin)}
 void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, highp sampler2D tableMap, inout vec3 colour, out vec3 glow) {
   glow = vec3(0.0);
   float pitch = max(fa.x, 0.05), first = fa.y, storey = max(fa.z, 0.05), sill = fa.w;
@@ -212,8 +211,8 @@ void facade(vec2 p, vec4 fa, vec4 fb, vec4 fc, vec4 fd, highp sampler2D tableMap
 `
 
 function compile(shader) {
-  shader.vertexShader = 'attribute vec2 photoUV;\nflat varying float facadeRow;\n' +
-    shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfacadeRow = photoUV.x;')
+  shader.vertexShader = 'attribute vec2 photoUV;\nflat varying float facadeMode;\nflat varying float facadeRow;\n' +
+    shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nfacadeRow = photoUV.x; facadeMode = photoUV.y;')
   shader.fragmentShader = facadeShader + shader.fragmentShader
     .replace('#include <map_fragment>', '')
     .replace('#include <color_fragment>', `
@@ -221,7 +220,11 @@ function compile(shader) {
       int facadeIndex = int(facadeRow + 0.5);
       ivec2 facadeAt = ivec2((facadeIndex % 256) * 4, facadeIndex / 256);
       vec3 facadeGlow;
-      facade(vMapUv, texelFetch(map, facadeAt, 0), texelFetch(map, facadeAt + ivec2(1, 0), 0),
+      if (facadeMode > .5) {
+        measuredFront(vMapUv,texelFetch(map,facadeAt,0),texelFetch(map,facadeAt+ivec2(1,0),0),
+          texelFetch(map,facadeAt+ivec2(2,0),0),texelFetch(map,facadeAt+ivec2(3,0),0),
+          map,vViewPosition,diffuseColor.rgb,facadeGlow);
+      } else facade(vMapUv, texelFetch(map, facadeAt, 0), texelFetch(map, facadeAt + ivec2(1, 0), 0),
         texelFetch(map, facadeAt + ivec2(2, 0), 0), texelFetch(map, facadeAt + ivec2(3, 0), 0),
         map, diffuseColor.rgb, facadeGlow);`)
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= facadeGlow;')
@@ -321,19 +324,25 @@ export function openingsFor(wall,record) {
 export function dress(batch, sheet, points, wall, record, street, fronts) {
   const { left, base, dx, dz } = wall
   if (wall.row === undefined) {
+    if(wall.bands)wall.entrances=entranceProfiles(wall,inBuilding)
     const seed = Math.abs(Math.round(left * 7 + base * 13 + wall.plane * 3)) % 997
-    const trim = new T.Color((record.style === 1 ? jalousies : blinds)[seed % 4])
+    const trim = new T.Color(record.scan?.trim ?? (record.style === 1 ? jalousies : blinds)[seed % 4])
     const ground = record.ground >= 2 ? (fronts ? 2 : 1) : record.ground
     wall.row = sheet.add([record.pitch, record.first, record.storey, record.sill,
-      record.ww, record.wh, record.n, record.m, Math.max(0, street - base), ground, record.style, seed,
-      trim.r, trim.g, trim.b, 0],openingsFor(wall,record))
+      record.ww, record.wh, record.n, wall.bands?.length??record.m, Math.max(0, street - base), ground, record.style, seed,
+      trim.r, trim.g, trim.b, 0],wall.bands?bandTable(wall.bands,wall.right-left,new T.Color(record.scan.plinth)):openingsFor(wall,record))
   }
-  const uv = [], row = []
-  for (const p of points) {
-    uv.push(p[0] * dx + p[2] * dz - left, p[1] - base)
-    row.push(wall.row, 0)
+  function surface(face) {
+    const uv = [], row = []
+    for (const p of face) {
+      uv.push(p[0] * dx + p[2] * dz - left, p[1] - base)
+      row.push(wall.row, wall.bands?record.era+1:0)
+    }
+    batch.face(face[0], face[1], face[2], face[3] ?? null, record.tint, sheet.material, 1, 1, uv, row)
   }
-  batch.face(points[0], points[1], points[2], points[3] ?? null, record.tint, sheet.material, 1, 1, uv, row)
+  if(wall.entrances?.length) {
+    entranceFaces(wall,points,surface,(a,b,c,d)=>batch.face(a,b,c,d,record.scan.trim))
+  } else surface(points)
 }
 
 // Scenery tells the facades when a tile enters or leaves the scene, so that
@@ -562,7 +571,7 @@ export function wallLayout(points,indices) {
       Math.abs(p[2]*wall.dx-p[0]*wall.dz-wall.plane)<.075)) {
       wall.triangles ??= []
       wall.triangles.push([a, b, c])
-    }
+    } else wall.inclined=true
     for(const p of [a,b,c]){
       const u=p[0]*wall.dx+p[2]*wall.dz
       wall.left=Math.min(wall.left,u)
@@ -629,6 +638,10 @@ const shade = (hex, gain, lift = 0) => {
 export function trim(batch, wall, seed, modern, material, record) {
   const {left,right,base,top,dx,dz}=wall
   const width=right-left,height=top-base
+  if(wall.bands) {
+    if(batch.decoration || batch.terrainMesh)dressElevation(batch,wall,frontage(wall))
+    return
+  }
   if(width<6 || width>75 || height<6 || height>44)return
   const front=frontage(wall)
   if(!front)return

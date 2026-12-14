@@ -1,5 +1,9 @@
+import { treePoints } from './tree-survey.js'
 import { unzlibSync, strFromU8 } from 'fflate'
 import tiles from './map/tiles.js'
+import { equipmentPoints } from './equipment.js'
+import { inventoryPoints } from './inventory.js'
+import { sportsPoints } from './map/sports.js'
 
 // The offline build embeds compressed strings. Decode scenery only near the car.
 export function unpack(encoded) {
@@ -19,6 +23,10 @@ export function raw(key) {
   let tile = decoded.get(key)
   if (!tile && tiles[key]) {
     tile = unpack(tiles[key])
+    // Surveyed pole IDs refer to the unmodified source indices. Merge
+    // municipal furniture only after those poles have been attached.
+    tile[5] = treePoints(key, inventoryPoints(key, equipmentPoints(key, tile[5])))
+    tile[5] = sportsPoints(key,tile[5])
     decoded.set(key, tile)
   }
   return tile

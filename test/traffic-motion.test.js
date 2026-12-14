@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createGame, moveTraffic, planTraffic, setTrafficDensity } from '../src/game.js'
-import { axis, delta, laneOffset, trafficPose } from '../src/road.js'
+import { axis, delta, laneOffset, trafficPose, road } from '../src/road.js'
+import { ahead, cycle, scan, state } from '../src/signals.js'
+import { terrain } from '../src/terrain.js'
+import { crosswalks } from '../src/pavement.js'
 import { trafficRow, receiveTraffic } from '../src/synced-traffic.js'
 
 function soloDriver(s, lane, speed) {
@@ -66,12 +69,30 @@ test('A lane change starts gently, stays within the lane centres and settles wit
   assert.equal(t.signal, 0)
 })
 
+// The exit of the hairpin is a controlled pedestrian crossing. Exercise
+// both phases explicitly, independent of the order in which tiles load.
+function leclercSignal(colour) {
+  const approach = road(698101396)
+  scan(approach.x, approach.z, 80)
+  const { rule } = ahead(698101396, 1, 25)
+  assert.equal(rule.kind, 'traffic_signals')
+  assert.ok(rule.pedestrian)
+  const tile = terrain(rule.x, rule.z)
+  assert.ok(crosswalks(tile).some(mark => mark.s === rule.s))
+  for (let time = 0; time < cycle; time += .25) {
+    if (state(rule, time) === colour && state(rule, time - .25) !== colour) return { rule, time }
+  }
+  assert.fail('Missing Leclerc signal phase')
+}
+
 test('Leclerc hairpin uses the outside lane, slows at the apex and accelerates out', () => {
   const { game, t } = soloDriver(698101340, 0, 10)
+  const { rule, time } = leclercSignal(0)
   let heading = trafficPose(t).yaw
   let corner = false
   for (let i = 0; i < 240; i++) {
-    game.elapsed = i * 0.05
+    game.elapsed = time + i * 0.05
+    assert.equal(state(rule, game.elapsed), 0)
     if (i % 2 === 0) planTraffic(game, [], [])
     moveTraffic(game, 0.05)
     const p = trafficPose(t)
@@ -85,6 +106,25 @@ test('Leclerc hairpin uses the outside lane, slows at the apex and accelerates o
     }
   }
   assert.ok(corner && t.speed > 5)
+})
+
+test('Leclerc hairpin stops before the pedestrian crossing on red, then clears it on green', () => {
+  const { game, t } = soloDriver(698101340, 0, 10)
+  const { rule, time } = leclercSignal(2)
+  const line = rule.s - rule.hold
+  let stopped = 0
+  for (let i = 0; i < 520; i++) {
+    game.elapsed = time + i * 0.05
+    if (i % 2 === 0) planTraffic(game, [], [])
+    moveTraffic(game, 0.05)
+    if (state(rule, game.elapsed) === 2) {
+      assert.ok(t.s <= line)
+      if (t.speed < .05 && t.s > line - 2.6) stopped++
+    }
+  }
+  assert.ok(stopped >= 20, 'held at the red light for at least one second')
+  assert.equal(state(rule, game.elapsed), 0)
+  assert.ok(t.s > rule.s + 4 && t.speed > 5)
 })
 
 test('Rue Smith turn follows the same arc in the room, even when stopped mid-turn', () => {

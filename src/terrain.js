@@ -1,13 +1,20 @@
+import { fitStadiumTerrain } from './sports-ground.js'
+import { fitLugdunumTerrain } from './lugdunum.js'
 import { raw, hasTile, release, tileId, size } from './lyon.js'
 import corrections from './map/relief.js'
+import renewals from './map/renewals.js'
+import { fitRhonePoolTerrain } from './rhone-pool-ground.js'
 import { unzlibSync } from 'fflate'
 import { nearest, roadTiles, nearbySegments, walkWidth, width as roadWidth } from './road.js'
 import { reserve, prism } from './clearance.js'
-import { streetSurface, crosswalks, paintCrosswalk } from './pavement.js'
+import { surfaceY } from './surface.js'
+import { shapes, streetSurface, crosswalks, paintCrosswalk } from './pavement.js'
 import { structure } from './structures.js'
 import { borders, vergeHeight } from './verge.js'
+import { borderSteps } from './verge.js'
 import { priorities, paint } from './markings.js'
 import { polygon } from './map-mesh.js'
+import { bankMesh, bankPatch, bankSample, bankHeight } from './quays.js'
 import * as T from 'three'
 
 export const water=new T.ShaderMaterial({
@@ -77,7 +84,10 @@ export function terrain(x,z) {
   const x0=Math.floor(x/size)*size,z0=Math.floor(z/size)*size
   let sum=0
   const heights=Float32Array.from(delta,d=>(sum+=d)/10)
-  const tile={key,step,n,heights,x0,z0,areas,buildings,paths,points,shore}
+  // Append measured infill only. Keep the source indices of the static
+  // block stable for all atlases, surveys and archived third-party tools.
+  const tile={key,step,n,heights,x0,z0,areas,paths,points,shore,
+    buildings:renewals[key]?buildings.concat(renewals[key]):buildings}
   if(corrections[key]){
     const bytes=unzlibSync(Uint8Array.from(atob(corrections[key]), c=>c.charCodeAt(0)))
     tile.correction=new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2)
@@ -121,6 +131,8 @@ function shoreCell(x,z) {
   return tile.banks.has(Math.floor((z-tile.z0)/4)*cells+Math.floor((x-tile.x0)/4))
 }
 function quay(x,z,stride) {
+  const support=bankSample(x,z)
+  if(support)return bankHeight(support)
   let level=-Infinity
   for(const u of [-stride,0])for(const v of [-stride,0]){
     const cx=x+u,cz=z+v
@@ -128,6 +140,28 @@ function quay(x,z,stride) {
     for(const a of [0,stride])for(const b of [0,stride])level=Math.max(level,ground(cx+a,cz+b))
   }
   return level
+}
+
+// A sample only influences its six incident terrain triangles. Their union
+// is a hexagon bounded by x, z and x-z, not a circle round the road axis.
+// Test both sets of separating axes, including the mitred ends and turn
+// fans. This lets a sunken driveway stop at its head wall without gouging
+// the neighbouring terrace, while still clearing every triangle it touches.
+export function reachesStreet(outlines,x,z,step) {
+  for(const {p,box:[l,r,t,b]} of outlines){
+    if(x+step<l||x-step>r||z+step<t||z-step>b)continue
+    let low=Infinity,high=-Infinity,apart=false
+    for(let i=0,j=p.length-1;i<p.length;j=i++){
+      const a=p[j],v=p[i],nx=a[1]-v[1],nz=v[0]-a[0]
+      const reach=step*Math.max(Math.abs(nx),Math.abs(nz),Math.abs(nx+nz))
+      if((x-a[0])*nx+(z-a[1])*nz < -reach){apart=true;break}
+      const d=v[0]-v[1]
+      low=Math.min(low,d)
+      high=Math.max(high,d)
+    }
+    if(!apart && x-z+step>=low && x-z-step<=high)return true
+  }
+  return false
 }
 
 function cut(tile,stride,count) {
@@ -172,14 +206,29 @@ function cut(tile,stride,count) {
         if(square>R*R)continue
         const y=a.y+grade*d
         const k=j*side+i
-        if(square>r*r){
-          const apart=Math.abs(h[k]-y)
-          const w=(1-(Math.sqrt(square)-r)/settle)**2*Math.max(0,Math.min(1,(4-apart)/2.6))
+        const rise=h[k]-y
+        if(square>r*r || (settle && rise>.42 &&
+            !reachesStreet(shapes(q).lane,x+a.x,z+a.z,stride+.04))){
+          // A separate higher shelf is a measured discontinuity. Reduce
+          // the smoothing radius there instead of erasing the upper path.
+          const gap=Math.max(0,Math.sqrt(square)-r)
+          const w=(1-gap/settle)**2*(rise>.42
+            ? Math.max(0,1-(rise-.42)/1.4)**2
+            : Math.max(0,Math.min(1,(4+rise)/2.6)))
           if(w>pull[k]){pull[k]=w;street[k]=y-.075}
           continue
         }
         if(q.tunnel && h[k]>y+6.6)continue
-        const cutY=y-((q.tunnel||q.bridge) ? .38 : .075)-Math.abs(grade)*stride*.76
+        let floor=y
+        if(q.tunnel){
+          // Parallel bores can share a shoulder. The final asphalt at
+          // its edge can be lower than either nominal profile sampled
+          // along the centreline. Reserve the blended surface as well.
+          const w=(a.half??width)*(1-d/len)+(b.half??width)*d/len
+          const c=Math.max(-w,Math.min(w,z*dx-x*dz))
+          floor=Math.min(y,surfaceY(q,a.x+d*dx-c*dz,a.z+d*dz+c*dx))
+        }
+        const cutY=floor-((q.tunnel||q.bridge) ? .38 : .075)-Math.abs(grade)*stride*.76
         ceiling[k]=Math.min(ceiling[k],cutY)
         // Backfill spurious troughs next to surface roads. Never fill the
         // bed of a river or the gap below an elevated approach.
@@ -239,6 +288,9 @@ function survey(x,z) {
 function relief(tile) {
   if (tile.tin) return tile.tin
   const {h,portals}=cut(tile,stride,count)
+  fitRhonePoolTerrain(tile,h,stride,count)
+  fitStadiumTerrain(tile,h,stride,count)
+  fitLugdunumTerrain(tile,h,stride,count)
   const openings=portalCuts(tile,stride,count,h,portals)
   tile.tin={h,openings,stride}
   return tile.tin
@@ -247,6 +299,16 @@ function relief(tile) {
 export function streetBorders(tile) {
   const {h,openings}=relief(tile)
   return tile.borders ??= borders(tile,h,openings,stride,count)
+}
+
+// The same cuts, worked out a few streets at a time while a tile is being
+// built. A call to streetBorders() in the meantime does the whole job at once
+// and this one gives up.
+export function* streetBorderSteps(tile) {
+  if(tile.borders)return
+  const {h,openings}=relief(tile)
+  const found=yield* borderSteps(tile,h,openings,stride,count,()=>!!tile.borders)
+  if(found)tile.borders??=found
 }
 
 // Same triangle diagonal as map-mesh.js. Bilinear interpolation of the
@@ -267,8 +329,8 @@ export function landHeight(x,z,trimmed=true) {
   return h[k]*(1-Math.max(a,b))+h[k+count+2]*Math.min(a,b)+(a>b?h[k+1]:h[k+count+1])*Math.abs(b-a)
 }
 
-export function walkHeight(x,z,level=ground(x,z)) {
-  const h=landHeight(x,z)
+export function walkHeight(x,z,level=ground(x,z),trimmed=true) {
+  const h=landHeight(x,z,trimmed)
   const p=nearest(x,z,-1,17,-1,undefined,q=>!q.tunnel && (!q.bridge||Math.abs(q.a.y-level)<1.9))
   if (!p || Math.abs(p.y-level)>3.2) return h
   const gap=p.distance-roadWidth(p.s)
@@ -310,8 +372,18 @@ export function inWater(x,z) {
   return tile.wet.has(Math.floor((z-tile.z0)/stride)*count+Math.floor((x-tile.x0)/stride))
 }
 
-function bank(tile,batch,land,hidden,waterways) {
-  const clipped=reserve(batch,{margin:.05,bottom:-.42})
+function bank(tile,batch,land,hidden,waterways,cuts) {
+  const clearance={margin:.05,bottom:-.42,tunnelTop:6.05}
+  const clipped=reserve(batch,clearance)
+  const mesh=batch.terrainMesh?bankMesh(tile,hidden,cuts,clearance):null
+  // Slope alone paints grass on vertical masonry, in alternating triangles
+  // along diagonal banks. Keep mapped parks and gardens untouched.
+  for(let k=0;k<land.length;k++){
+    if(land[k]!==0x98a26c && land[k]!==0x86975a)continue
+    const x=tile.x0+(k%count)*stride,z=tile.z0+Math.floor(k/count)*stride
+    if((bankSample(x,z)|bankSample(x+stride,z)|bankSample(x,z+stride)|bankSample(x+stride,z+stride))&32768)
+      land[k]=0xb9ae95
+  }
   const levelAt=(water,z)=>(water[2]+((water[3]??water[2])-water[2])*(z-tile.z0)/size)/10
   for(const entry of waterways){
     const point=p=>[p.x,levelAt(entry,p.y),p.y]
@@ -339,24 +411,18 @@ function bank(tile,batch,land,hidden,waterways) {
         if(d<distance){entry=w;distance=d}
       }
     }
-    const point=(x,z)=>[x,landHeight(x,z),z]
+    // Sample the original TIN independently of the neighbour's load order.
+    // The clipping stage always reserves the actual road volume.
+    const height=(x,z)=>landHeight(x,z,false)
     for(const rings of pieces) {
-      // Exact complement of the river polygon in each intersected cell.
-      // No overlap between consecutive strips, no artificial square coast.
-      polygon(rings,(a,b,c)=>clipped.face(point(a.x,a.y),point(b.x,b.y),point(c.x,c.y),null,land[j*count+i]||0xbbae92))
-      for(const r of rings)for(let k=0;k<r.length;k+=2) {
-        const l=(k+2)%r.length,x=r[k]/10,z=r[k+1]/10,X=r[l]/10,Z=r[l+1]/10
-        if((x===X&&x%4===0)||(z===Z&&z%4===0))continue
-        const a=point(x,z),b=point(X,Z)
-        const bottom=levelAt(entry,z)-.45
-        if(Math.max(a[1],b[1])<bottom)continue
-        clipped.face(a,b,[X,bottom,Z],[x,bottom,z],0x8e8070)
-      }
+      bankPatch(rings,u,v,height,z=>levelAt(entry,z),clipped,land[j*count+i]||0xbbae92,mesh?.top)
     }
   }
+  return mesh?.finish()??cuts
 }
 
-export function surface(tile,batch) {
+// In small steps, so the ground of a tile can be laid over several frames.
+export function* surfaceSteps(tile,batch) {
   const {x0,z0,areas}=tile
   const land=new Uint32Array(count*count)
   const waterways=[]
@@ -377,15 +443,26 @@ export function surface(tile,batch) {
     if(high-low>.42)land[j*count+i]=high-low>1.1?0x86975a:0x98a26c
   }
   const hidden=new Set()
-  if (waterways.length) bank(tile,batch,land,hidden,waterways)
-  const cuts=streetBorders(tile)
+  yield
+  let cuts=streetBorders(tile)
+  if (waterways.length) {
+    cuts=bank(tile,batch,land,hidden,waterways,cuts)
+    yield
+  }
+  let laid=0
   if(!batch.terrainMesh)for(const [k,tris] of cuts) {
+    if(++laid%48===0)yield
     if(hidden.has(k)||openings?.has(k))continue
     hidden.add(k)
     const tint=land[Math.floor(k/(count+1))*count+k%(count+1)]||0xb9ae95
     for(let i=0;i<tris.length;i+=3)batch.face(tris[i],tris[i+1],tris[i+2],null,tint)
   }
+  yield
   batch.relief(x0,z0,stride,count,h,land,0xb9ae95,openings,hidden,cuts,areas)
+}
+
+export function surface(tile,batch) {
+  for(const step of surfaceSteps(tile,batch));
 }
 
 // Foundations must always reach the original bed, independently of the

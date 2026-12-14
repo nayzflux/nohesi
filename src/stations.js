@@ -4,6 +4,7 @@ import { pathProfiles } from './path-profiles.js'
 import { trackHeight } from './paths.js'
 import { volume, obstructs, prism } from './clearance.js'
 import { traces, byStop } from './map/platforms.js'
+import { platforms } from './map/track-survey.js'
 
 // Paths are stored by section midpoint. The station point can be in the
 // next tile, and usually lies on the centreline of the track itself.
@@ -85,6 +86,29 @@ export function platformSurvey(x, z, axis) {
         closed: points[0][0] === points.at(-1)[0] && points[0][1] === points.at(-1)[1] }
     }
   }
+  if (!best || best.tunnel || !platforms[best.id]) return best
+  // Only accept the measured boarding lip on the already identified
+  // platform side. Ramp returns and transverse ends are not boarding edges.
+  let score = Infinity
+  for (const p of platforms[best.id]) {
+    let a
+    for (let i=0; i<p.length; i+=2) {
+      const dx=p[i]/100-axis.x, dz=p[i+1]/100-axis.z
+      const b={u:(dx*c+dz*s)*best.side, w:(dx*s-dz*c)*best.side}
+      if (a) {
+        const dw=b.w-a.w, du=b.u-a.u
+        if (Math.abs(dw)>1.5 && Math.abs(du)<.09*Math.abs(dw)) {
+          const t=Math.max(0,Math.min(1,-a.w/dw))
+          const edge=a.u+t*du, distance=Math.abs(a.w+t*dw)
+          if (edge>=1.48 && edge<=1.78 && distance<4 && distance<score) {
+            best.edge=edge
+            score=distance
+          }
+        }
+      }
+      a=b
+    }
+  }
   return best
 }
 
@@ -138,9 +162,10 @@ export function tramPlatform(x, z, tracks, claimed, inBuilding) {
   const island = Number.isFinite(span)
   if (island && claimed.some(a => a.platform.source === survey.id && Math.hypot(x - a.x, z - a.z) < 17)) return
   const sides = survey ? [survey.side] : [1, -1]
+  const edges = survey?.edge && !island ? [survey.edge, 1.50, 1.66] : [1.50, 1.66]
   const widths = island ? [span - 3, span - 3.2, span - 3.4] : [2.7, 2.15, 1.8]
   for (const length of [38, 34, 30, 26, 22, 20, 18, 17]) for (const width of widths) {
-    for (const edge of [1.50, 1.66]) for (const shift of [0, -3, 3, -6, 6]) for (const side of sides) {
+    for (const edge of edges) for (const shift of [0, -3, 3, -6, 6]) for (const side of sides) {
       if (width < 1.8) continue
       // The end ramps may extend beyond the mapped boarding edge.
       if (survey && (shift - length/2 < survey.low - 7 || shift + length/2 > survey.high + 7)) continue

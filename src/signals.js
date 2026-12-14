@@ -1,3 +1,4 @@
+import { crosswalks } from './pavement.js'
 import { raw, size, tileId } from './lyon.js'
 import { nearest, crossing, road, axis, wrap, delta } from './road.js'
 
@@ -50,12 +51,36 @@ export function forbiddenEntry(s, direction) {
   return prohibited.get(axis(s).id)?.has(direction) ?? false
 }
 
-function attach(kind, x, z, name, source=kind) {
+// A controlled pedestrian crossing need not meet a second motor road.
+// Require the actual painted crossing on this same approach and deck.
+// Inspect only touching tiles, without depending on their loading order.
+const walks = new WeakMap()
+function pedestrianCrossing(p,x,z) {
+  let nearest, distance=12
+  for(let i=Math.floor((x-18)/size);i<=Math.floor((x+18)/size);i++) {
+    for(let j=Math.floor((z-18)/size);j<=Math.floor((z+18)/size);j++) {
+      const key=i*1000+j, tile=raw(key)
+      if(!tile)continue
+      if(!walks.has(tile))walks.set(tile,crosswalks({key,points:tile[5]}))
+      for(const mark of walks.get(tile)) {
+        const d=Math.abs(delta(mark.s,p.s))
+        if(d>=distance || Math.abs(mark.centre.y-p.y)>1.4)continue
+        nearest=mark
+        distance=d
+      }
+    }
+  }
+  return nearest
+}
+
+function attach(kind, x, z, name, source=kind, surveyed) {
   const p = nearest(x, z, -1, 16, -1, undefined, q => !q.tunnel && !q.private)
   if (!p || p.distance > p.segment.width + 3.5) return
   const q = p.segment
   const route = axis(p.s)
-  for (const dir of q.one ? [1] : [1, -1]) {
+  const directions = q.one ? [1] : [1,-1]
+  const approaches = []
+  for (const dir of directions) {
     // The rule applies to the direction that reaches a crossing street shortly after it.
     let gap = Infinity
     for (let d = 0; d <= 34 && gap === Infinity; d += 3) {
@@ -67,18 +92,27 @@ function attach(kind, x, z, name, source=kind) {
       const spot = road(wrap(s))
       if (crossing(spot.x, spot.z, p.s, 0.5)) gap = d
     }
-    if (gap === Infinity) continue
+    if (gap !== Infinity) approaches.push({dir, gap})
+  }
+  if (!approaches.length && kind==='traffic_signals' && !q.fast) {
+    const walk=pedestrianCrossing(p,x,z)
+    if(walk)for(const dir of directions)approaches.push({dir,walk})
+  }
+  const facing=q.one ? 1 : surveyed?.[2] || (p.offset<-.35?-1:1)
+  for(const {dir,gap,walk} of approaches) {
     const heading = q.yaw + (dir < 0 ? Math.PI : 0)
-    const rule = { kind, source, s: p.s, dir, x, z, y: p.y, hold: gap < 6 ? 8.5 : 1.5, name }
+    const hold=walk ? walk.width+2 : gap < 6 ? 8.5 : 1.5
+    const rule = { kind, source, s: walk?.s ?? p.s, dir, x, z, y: p.y, hold, name }
+    if(walk)rule.pedestrian=true
     if (kind === 'traffic_signals') {
-      const centre = road(wrap(p.s + dir * gap))
+      const centre = walk?.centre ?? road(wrap(p.s + dir * gap))
       rule.unit = controller(centre.x, centre.z)
       rule.group = Math.abs(Math.sin(heading - rule.unit.heading)) < 0.707 ? 0 : 1
     }
     if (!controls.has(route.id)) controls.set(route.id, [])
     controls.get(route.id).push(rule)
     const id = name
-    if (!heads.has(id) || dir > 0) heads.set(id, rule)
+    if (!heads.has(id) || dir === facing) heads.set(id, rule)
   }
 }
 
@@ -91,9 +125,9 @@ export function scan(x, z, radius = 460) {
       loaded.add(key)
       const tile = raw(key)
       if (!tile) continue
-      for (const [kind, X, Z, extra] of tile[5]) {
+      for (const [kind, X, Z, extra,,, surveyed] of tile[5]) {
         if (kind === 'stop' && extra) continue // named railway or subway station
-        if (kind === 'traffic_signals' || kind === 'stop' || kind === 'give_way') attach(kind, X / 10, Z / 10, X + ',' + Z)
+        if (kind === 'traffic_signals' || kind === 'stop' || kind === 'give_way') attach(kind, X / 10, Z / 10, X + ',' + Z,kind,surveyed)
         if (kind !== 'sign') continue
         const code = extra?.split(/[,;(]/)[0].toLowerCase().replace(/^fr:/,'')
         if (code==='ab3a'||code==='ab4') attach(code==='ab4'?'stop':'give_way', X/10,Z/10,X+','+Z,'sign')
@@ -108,6 +142,13 @@ export function scan(x, z, radius = 460) {
       }
     }
   }
+}
+
+// Resolve by the original decimetre identity, even after relocation.
+export function signalFor(X,Z) {
+  scan(X/10,Z/10,.11) // rounded IDs can land just across a tile border
+  const rule=heads.get(X+','+Z)
+  return rule?.kind==='traffic_signals' ? rule : undefined
 }
 
 // The attachment and its OSM source point keep the same ID even when

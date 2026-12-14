@@ -5,7 +5,8 @@
   "scripts": {
     "start": "node scripts/server.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish",
+    "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish && node scripts/check-breaklines.mjs --publish && node scripts/check-buildings.mjs --publish",
+    "check:buildings": "node scripts/check-buildings.mjs",
     "check:streets": "node scripts/check-street-packs.mjs",
     "fetch:pcrs": "python scripts/fetch-pcrs.py && python scripts/fetch-pcrs.py --facades",
     "generate:kerbs": "node scripts/road-section.mjs --kerbs && python scripts/lyon_kerbs.py && node scripts/fit-margins.mjs",

@@ -65,17 +65,41 @@ test('Both edges of the GPS ribbon stay inside the Rue des Farges hairpin',()=>{
   }
 })
 
+function asphaltFacets(q) {
+  const triangles=[],asphalt={}
+  streetSurface(q,{prop(){},face(a,b,c,d,ink,material){
+    if(material===asphalt)triangles.push(a,b,c)
+  }},asphalt)
+  return triangles
+}
+
 test('Eastern ring GPS clears the actual ramp facet at the merge',()=>{
   const route=fromM7('Périphérique Est')
   const rows=guidePath(route.points,7569,7572)
   continuous(rows)
-  const [x,y,z]=rows.find(row=>row.at===7570.5).left
-  const triangles=[],asphalt={}
-  streetSurface(segmentAt(834000477),{prop(){},face(a,b,c,d,ink,material){
-    if(material===asphalt)triangles.push(a,b,c)
-  }},asphalt)
-  const level=vergeHeight(triangles,x,z)
-  assert.ok(y>level+.01 && y<level+.09)
+  assert.ok(rows.some(row=>row.at===7570.5))
+  // At the merge some rails fall on ramp triangles and others on the
+  // through lane that cuts them away. Check the rendered facets of both.
+  const facets=new Map()
+  for(const row of rows)for(const [x,y,z] of [row.left,row.middle,row.right]){
+    const lane=roadAt(x,z,y,.5,.5)
+    assert.ok(lane&&!lane.walk)
+    if(!facets.has(lane.q))facets.set(lane.q,asphaltFacets(lane.q))
+    const level=vergeHeight(facets.get(lane.q),x,z)
+    assert.ok(Number.isFinite(level),'missing asphalt at '+row.at)
+    assert.ok(y>level+.01 && y<level+.09)
+  }
+  assert.ok(facets.has(segmentAt(834000477)) && facets.size>1)
+})
+
+test('GPS uses the clipped-in lane for the exposed edge of a sloping merge',()=>{
+  for(const [label,at] of [['Croix-Rousse',5301.5],['Perrache',1871.5]]){
+    const [row]=guidePath(fromM7(label).points,at,at)
+    const [x,y,z]=row.left
+    const {q}=roadAt(x,z,y,.5,.5)
+    const level=vergeHeight(asphaltFacets(q),x,z)
+    assert.ok(Math.abs(y-level-.047)<.001,label+' clearance '+(y-level))
+  }
 })
 
 test('Moving by a fraction of a segment advances the fade without touching the map cursor or mesh',()=>{

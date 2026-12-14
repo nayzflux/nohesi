@@ -2,8 +2,22 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { terrain, walkHeight } from '../src/terrain.js'
 import { architecture } from '../src/architecture.js'
-import { shopLocations, storefront } from '../src/storefronts.js'
+import { shopBay, shopLocations, storefront } from '../src/storefronts.js'
 import { furniture } from '../src/furniture.js'
+
+test('Historic doors stay visible and glass shops anchor to the measured bay',()=>{
+  const front={measured:true,openings:[
+    {kind:1,u:3,w:2,arch:10},
+    {kind:2,u:8.1,w:2.68,arch:11}
+  ]}
+  const choice=shopBay(front,0,12,5.9,2.1)
+  assert.equal(choice.u,8.1)
+  assert.equal(choice.opening.arch,11)
+  assert.equal(choice.aligned,true)
+  assert.equal(shopBay(front,1,5,3,2.1),undefined)
+  const next=shopBay(front,0,7,3,2.1)
+  assert.ok(next.u-next.half>=4.16-1e-6)
+})
 
 function prepare(x,z) {
   const wall={userData:{}}
@@ -24,7 +38,11 @@ test('Old Lyon shopfronts respect surveyed bays, verified addresses and commerci
     const {x,y,z,half,wall,aligned,yaw,number,streetMatch}=shop
     const centre=x*wall.dx+z*wall.dz
     assert.ok(centre-half>=wall.start && centre+half<=wall.end)
-    if(aligned) {
+    if(shop.opening){
+      assert.ok(aligned)
+      assert.equal(shop.opening.kind,2)
+      assert.ok(Math.abs(centre-shop.opening.u)<1e-5)
+    } else if(aligned) {
       const bay=(centre-wall.first)/wall.pitch
       assert.ok(Math.abs(bay-Math.round(bay))<1e-5)
     }

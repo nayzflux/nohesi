@@ -10,10 +10,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CITYGML = Path(os.environ.get('LYON_CITYGML', 'F:/lyon-citygml'))
 WORK = Path(os.environ.get('LYON_FACADES', 'F:/lyon-work/facades'))
-sys.path.insert(0, str(WORK / 'lib'))
+# Prefer the native dependencies for the interpreter running the pipeline.
+# A shared photo archive may also contain wheels for another Python ABI.
+sys.path.insert(0, str(ROOT / '.geo/lib'))
+sys.path.append(str(WORK / 'lib'))
 
 DISTRICTS = ['1ER', '2EME', '3EME', '4EME', '5EME', '6EME', '7EME', '8EME', '9EME']
 SIZE = 240
+
+
+def city_part(area):
+    """Match administrative names to both Metro archive naming schemes."""
+    if area in DISTRICTS:
+        return 'LYON_'+area
+    if area and area.isascii() and all(c.isupper() or c.isdigit() or c=='_' for c in area):
+        return area
+    raise ValueError(f'Unsafe or unknown commune: {area!r}')
+
 
 _project = None
 

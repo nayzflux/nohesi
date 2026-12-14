@@ -1,3 +1,5 @@
+import { dressed, pebbles, pavers } from './setts.js'
+import { stitch } from './breaklines.js'
 import { unzlibSync } from 'fflate'
 import { lamp } from './structures.js'
 import { decal } from './map-mesh.js'
@@ -7,11 +9,12 @@ import { paint } from './markings.js'
 // Keep road paint, slabs and tunnel lighting in their normal material batches.
 const shapes = ['box', 'drum']
 const mm = x => Math.round(x * 1000)
-const materials = (road, slabs) => [undefined, road, slabs, decal, lamp, paint]
+const materials = (road, slabs) => [undefined, road, slabs, decal, lamp, paint, dressed, pebbles, pavers]
 const magic = 0x52525331
 
 export function recordStreets(tile, draw) {
-  const words = [magic, tile.key, tile.borders.size]
+  const {edges,cells}=tile.borders.creases??{}
+  const words = [magic, tile.key, tile.borders.size-(cells?.size??0)+(edges?1:0)]
   const {h,openings,stride}=tile.tin
   words.push(stride,h.length,openings?.size??0)
   let prev=0
@@ -22,7 +25,12 @@ export function recordStreets(tile, draw) {
   }
   if(openings) for(const [k,y] of openings)words.push(k,mm(y))
   const point = p => words.push(mm(p[0]), mm(p[1]), mm(p[2]))
+  if(edges){
+    words.push(-1,edges.length)
+    for(const word of edges)words.push(word)
+  }
   for (const [k, tris] of tile.borders) {
+    if(cells?.has(k))continue
     words.push(k, tris.length)
     for (const p of tris) point(p)
   }
@@ -37,7 +45,7 @@ export function recordStreets(tile, draw) {
       point(b)
       point(c)
       if (d) point(d)
-      if (id === 1 || id === 2 || id === 5) {
+      if (id === 1 || id === 2 || id >= 5) {
         const tex = uv ?? [0,0,u,0,u,v,0,v]
         for (let i=0; i<(d ? 8 : 6); i++) words.push(Math.round(tex[i]*100000))
       }
@@ -68,11 +76,19 @@ export function unpackStreets(bytes, key) {
   for(let k=0;k<nOpen;k++)openings.set(words[i++],words[i++]/1000)
   const point = () => [words[i++]/1000,words[i++]/1000,words[i++]/1000]
   const borders = new Map()
+  let edges
   for (let j=0; j<words[2]; j++) {
     const k=words[i++], n=words[i++]
+    if(k===-1){
+      if(edges||n<=0||n%2||i+n>words.length)throw Error('Invalid terrain edges')
+      edges=words.slice(i,i+n)
+      i+=n
+      continue
+    }
     if (n<0 || n%3 || i+n*3>words.length) throw Error('Invalid terrain cut')
     borders.set(k,Array.from({length:n}, point))
   }
+  if(edges)stitch(key,h,borders,edges)
   const start = i
   function* replay(batch, road) {
     i = start
@@ -90,7 +106,7 @@ export function unpackStreets(bytes, key) {
       } else if (op === 3 || op === 4) {
         const tint=words[i++], id=words[i++]
         const a=point(), b=point(), c=point(), d=op===4 ? point() : null
-        const uv=id===1 || id===2 || id===5 ? Array.from({length:op*2},()=>words[i++]/1e5) : undefined
+        const uv=id===1 || id===2 || id>=5 ? Array.from({length:op*2},()=>words[i++]/1e5) : undefined
         batch.face(a,b,c,d,tint,palette[id],1,1,uv)
       } else throw Error('Unknown street primitive')
       if (++pieces%1024===0) yield

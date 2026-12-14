@@ -79,7 +79,13 @@ for(const arg of [...names]){
   names.push(name)
 }
 await mkdir(output, { recursive: true })
-const server = await createServer({ server: { host: '127.0.0.1', port: 0, hmr: false } })
+// Avoid sharing an optimizer cache with a running game or model review.
+// Only import the render modules, without starting either relay.
+const server = await createServer({
+  configFile: false, cacheDir: '.geo/vite-map-review',
+  optimizeDeps: { noDiscovery: true, include: ['three','fflate'] },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null, cors: false }
+})
 await server.listen()
 let browser
 try {

@@ -764,9 +764,15 @@ if (adjusted?.heights && kerbs.data && margins.data) {
     const {samples,segments} = route
     for (let k=1; k<profile.length; k+=2) {
       const i=profile[k], p=samples[i]
-      p.half = Math.min(p.half??segments.at(-1).width,profile[k+1]/100)
+      // Portal detection must see the same approaching ribbons as the
+      // offline fitter, even after it has separated their shoulders.
+      p.preMarginHalf = p.half ?? segments.at(-1).width
+      p.half = Math.min(p.preMarginHalf,profile[k+1]/100)
     }
-    for (const q of segments) q.width=Math.min(q.width, ((q.a.half??q.width)+(q.b.half??q.width))*.5)
+    for (const q of segments) {
+      q.preMarginWidth = q.width
+      q.width = Math.min(q.width, ((q.a.half??q.width)+(q.b.half??q.width))*.5)
+    }
   }
 }
 

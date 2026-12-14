@@ -1,3 +1,5 @@
+import { visibility } from './horizon.js'
+import { farLight } from './far-look.js'
 import * as T from 'three'
 import { porsche, posePlayer, civilian, pool } from './cars.js'
 import { rainfall } from './weather.js'
@@ -46,7 +48,7 @@ export function createView(canvas, settle = false) {
   const scene = new T.Scene()
   scene.environment = reflections()
   scene.environmentIntensity = 0.39
-  const camera = new T.PerspectiveCamera(54, 1, 0.09, 2400)
+  const camera = new T.PerspectiveCamera(54, 1, 0.09, visibility.far)
   const updateWorld = buildWorld(scene, settle)
   const rain = rainfall(scene)
   const player = porsche()
@@ -262,6 +264,7 @@ export function createView(canvas, settle = false) {
     const daylight = updateWorld(camera, location.s, game.elapsed, orbit, extra.clock, extra.weather, sharp && !orbit, game.broken)
     render.ready = !daylight.waiting
     if (!render.ready) return true
+    farLight.value=daylight.windows??0
     rain(game, daylight, orbit)
     updateSpray(game,daylight)
     updateGuide(orbit || splash ? null : extra.route, game.elapsed, car)

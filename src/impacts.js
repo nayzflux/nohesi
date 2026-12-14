@@ -3,10 +3,12 @@ import { terrain } from './terrain.js'
 import { size } from './lyon.js'
 import { fixtures } from './placement.js'
 import { treeProfile } from './tree.js'
+import { inventoryShape } from './inventory.js'
 
 // Half extents at bumper height, top, normal speed required to break
 // the fixture (m/s), effective mass (kg). A sign stands on a narrow post.
 const shapes = {
+  fire_hydrant: [.20,.2,.96,8,90],
   sign: [.05,.05,2.7,2.8,24], stop: [.05,.05,2.8,2.8,24], give_way: [.05,.05,2.8,2.8,24],
   traffic_signals: [.1,.1,3.8,6,120], street_lamp: [.12,.12,6,9,175],
   waste_basket: [.24,.24,1,1.3,18], bollard: [.085,.085,1,4,50],
@@ -22,7 +24,8 @@ const trees = [.18,.18,4]
 export function fixtureContact(car, fixture) {
   const {kind,x,y,z,yaw,platform} = fixture
   const tree = kind==='tree' || kind==='wood'
-  let shape = tree ? trees : fixture.compact && kind!=='tram_stop' ? stopPost : shapes[kind]
+  let shape = tree ? trees : inventoryShape(fixture.point) ??
+    (fixture.compact && kind!=='tram_stop' ? stopPost : shapes[kind])
   let dx=car.x-x, dz=car.z-z
   if(platform) {
     // Intersect each ramp at bumper height. The low end is flush with

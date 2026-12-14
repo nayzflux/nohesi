@@ -1,3 +1,4 @@
+import { paintStop } from './ortho.js'
 import { decal } from './map-mesh.js'
 import { texture } from './graphics.js'
 import { road, width, nearest, segmentAt, wrap } from './road.js'
@@ -24,6 +25,7 @@ export function priorities(tile,batch,crossings) {
     const p=nearest(X/10,Z/10,-1,9,-1,undefined,q=>!q.fast&&!q.tunnel&&!q.bridge)
     if(!p || p.distance>width(p.s)+2.5)continue
     const q=p.segment, dir=q.one||p.offset>=0?1:-1
+    if(kind==='stop' && paintStop(p,dir,batch,crossings))continue
     const s=wrap(p.s-dir*.8)
     if(segmentAt(s).id!==q.id || seen.some(t=>Math.abs(t-s)<3))continue
     const centre=road(s)

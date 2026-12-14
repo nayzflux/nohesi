@@ -1,8 +1,13 @@
 import { shopLocations, storefront } from './storefronts.js'
 import { treeProfile } from './tree.js'
+import { drawTree } from './tree-model.js'
+import { drawInventory, inventoryStrip } from './inventory.js'
+import { drawVelov, stationPart } from './inventory-velov.js'
+import { drawHydrant, drawCovers } from './equipment.js'
 import * as T from 'three'
 import { road, roadTiles, width, nearest } from './road.js'
 import { fixtures, inBuilding } from './placement.js'
+import { fixtureSteps } from './placement.js'
 import { reserve, volume, obstructs } from './clearance.js'
 import { texture } from './graphics.js'
 import { signage, lightSigns } from './signs.js'
@@ -251,6 +256,26 @@ function wrap(text, limit) {
   return best
 }
 const styles = {
+  // Shared kiosk screen. The screen does not imply live availability.
+  '@velov'(ctx,W,text) {
+    ctx.fillStyle='#d5e0dc'
+    ctx.fillRect(0,0,W,64)
+    ctx.fillStyle='#cb1635'
+    ctx.fillRect(0,0,W,17)
+    letter(ctx,text,W/2,8,12,'#fff',W-4)
+    for(let i=0;i<6;i++) {
+      ctx.fillStyle=i===3?'#8dc7d7':'#f6f7ee'
+      ctx.fillRect(W*i/5-3,17,i===3?8:3,31)
+    }
+    for(let y=21;y<=45;y+=10)ctx.fillRect(0,y,W,3)
+    ctx.fillStyle='#af1932'
+    ctx.beginPath()
+    ctx.arc(.44*W,33,5,0,Math.PI*2)
+    ctx.fill()
+    ctx.fillStyle='#334957'
+    ctx.fillRect(0,48,W,16)
+    letter(ctx,'LOUER',W/2,56,9,'white',W-8)
+  },
   // "#88392e" for cream letters on a painted fascia, "#f4f1e8|#1d5b3a" to choose the ink.
   shop(ctx, W, text, colour) {
     const [ground, ink = '#fffae5', style, sub, number] = colour.split('|')
@@ -499,11 +524,12 @@ function wayfinding(hit, yaw, y) {
 
 // One mapped point, already placed: anchor is {x, y, z, yaw, side, compact}.
 // street is the nearest carriageway, when there is one.
-function fixture(out, kind, anchor, extra, seed, street, room, apart = 0, ways) {
+export function fixture(out, kind, anchor, extra, seed, street, room, apart = 0, ways) {
   const { x, y, z, yaw, side } = anchor
   const k = kit(out, x, y, z, yaw)
   // Seats, shelters and racks are designed with the carriageway on their -u side.
   const facing = kit(out, x, y, z, side > 0 ? yaw : yaw + Math.PI)
+  if (drawInventory(facing,anchor.point)) return
   if (kind === 'street_lamp') {
     const narrow = street && !street.major && street.lanes <= 2
     if (!street || street.private || apart > 4.5 || (narrow && historic(x, z))) streetLamp(k, side, 'lantern')
@@ -559,7 +585,8 @@ function wallPlates(tile, board, shops) {
   }
 }
 
-export function furniture(tile,batch,broken) {
+// In small steps, so the furniture of a tile can be drawn over several frames.
+export function* furnitureSteps(tile,batch,broken) {
   const {prop,face}=reserve(batch,{margin:.055,bottom:-.13,top:3.7})
   const writer=signwriter(prop,face)
   const out={prop,face,board:writer.board,
@@ -581,7 +608,10 @@ export function furniture(tile,batch,broken) {
       }
     }
   }
-  for(const anchor of fixtures(tile)) {
+  const anchors=yield* fixtureSteps(tile)
+  let drawn=0
+  for(const anchor of anchors) {
+    if(++drawn%6===0)yield
     const damage=broken?.get(anchor.id)
     if(damage){
       if(damage.tree){
@@ -593,33 +623,19 @@ export function furniture(tile,batch,broken) {
     }
     const [kind,X,Z,extra,d]=anchor.point
     const {x,z,y,yaw}=anchor
+    if(kind==='velov'){
+      // Entire bicycle/terminal footprints were checked by placement,
+      // so no per-spoke road clipping or extra texture atlas is needed.
+      drawVelov(kit({prop:batch.prop,face:batch.face,board:writer.board},x,y,z,yaw),anchor.point[7])
+      continue
+    }
+    if(kind==='fire_hydrant'){
+      drawHydrant(out,x,y,z,yaw)
+      continue
+    }
     if(kind==='tree'||kind==='wood'){
-      // Height and spread come from the survey. Use their ratio to keep
-      // narrow avenue trees upright and broad, pruned crowns much flatter.
-      const {seed,h,diameter,tint,thick}=treeProfile(anchor.point)
-      const broad = diameter / h > .66
-      const slender = diameter / h < .4
-      const angle = (seed % 997) * .0063
-      const bark = 0x645343
-      const base = kind === 'wood' ? .23 : Math.min(.54, Math.max(2.55 / h, .31 + (seed % 13) / 110))
-      const tall = h * (1 - base)
-      const fork = h * base - Math.min(.55, h*.1)
-      const trunk = h * base + tall * .39
-      prop(x, y + (trunk - .62) / 2, z, thick, trunk + .62, thick, bark, angle, 'taper')
-      const centre = diameter * (slender ? .88 : broad ? .73 : .8)
-      batch.prop(x, y + h - tall*.41, z, centre, tall*.88, centre*.98, tint, angle, 'foliage')
-      for (const side of [-1, 1]) {
-        const yaw = angle + (side < 0 ? 2.25 + (seed % 19) * .047 : 0)
-        const span = diameter * (slender ? .18 : .234)
-        const dx = Math.cos(yaw) * span, dz = Math.sin(yaw) * span
-        const tip = h * base + tall * (.28 + (seed % 7) * .015 + (side > 0 ? .12 : 0))
-        const rise = tip - fork
-        prop(x + dx/2, y + fork + rise/2, z + dz/2, thick*.61, Math.hypot(span,rise),
-          thick*.61, bark, yaw, 'taper', 0, -Math.atan2(span,rise))
-        const spread = diameter * (side > 0 ? .57 : .64)
-        batch.prop(x + dx, y + tip, z + dz, spread, tall * (broad ? .6 : .68),
-          spread * 1.09, tint, yaw + side, 'foliage')
-      }
+      // Height and spread come from the survey; tree-model.js builds the tree from them.
+      drawTree(anchor,kind,prop,batch.prop)
       continue
     }
     const hit=(kind==='street_lamp'||kind==='traffic_signals'||kind==='sign')&&nearest(x,z,-1,18,-1,y,q=>!q.tunnel)||undefined
@@ -631,6 +647,8 @@ export function furniture(tile,batch,broken) {
     const room=(px,py,pz)=>!inBuilding(px,pz,py,.3,1.1)&&!obstructs(volume(px,py+.5,pz,.7,1,.7,yaw),.12,-.3,3)
     if(fixture(out,kind,anchor,extra,Math.abs(X*7+Z*13),street,room,apart,ways))(batch.signalKeys??=[]).push(X+','+Z)
   }
+  yield
+  drawCovers(tile,batch)
   const shops=shopLocations(tile)
   wallPlates(tile,writer.board,shops)
   for (const shop of shops) {
@@ -639,6 +657,10 @@ export function furniture(tile,batch,broken) {
     windowPane(shop, face)
   }
   writer.finish()
+}
+
+export function furniture(tile,batch,broken) {
+  for(const step of furnitureSteps(tile,batch,broken));
 }
 
 // Every model on a strip of pavement, away from any map tile. Returns the
@@ -686,6 +708,19 @@ export function showcase(batch, name = 'signs') {
       stand('tram_stop', 1.6, 'Perrache', { facing: true, compact: true })
       stand('bus_stop', 1.6, 'Cordeliers', { facing: true, compact: true })
       stand('subway_entrance', 1, 'Hôtel de Ville', { facing: true })
+    },
+    velov: () => {
+      tall=2.24
+      x=7
+      for(let slot=-4;slot<=4;slot++){
+        const entry=stationPart([2009,26,350,0,-1571],slot,[-4,-3,1,3].includes(slot))[7]
+        drawVelov(kit(out,entry.profile[3],0,entry.profile[4],entry.axis),entry)
+      }
+    },
+    inventory: () => {
+      tall = 2.65
+      x = inventoryStrip(at => kit(out,at,0,0,-Math.PI/2))
+      drawHydrant(out,x,0,0,0)
     },
     small: () => {
       tall = 2.6

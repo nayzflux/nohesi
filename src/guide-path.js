@@ -69,10 +69,18 @@ function lift(p,x,z,edge=false) {
   // centre samples exactly on the analytic grade.
   const seam=edge && partners(owner).some(q=>Math.abs(sample(q,x,z).y-y)>1)
   if(seam || Math.abs(sample(owner,x,z).y-y)>.85){
-    const paved=asphaltHeight(owner,x,z)
+    const reach=seam?.55:kerb
+    let paved=asphaltHeight(owner,x,z)
+    // At a merge the renderer clips the weaker lane against the stronger
+    // one. Its footprint can still contain this point even though the
+    // actual triangle belongs to the through lane. Stay on this deck.
+    if(paved===undefined && inside){
+      const lane=roadAt(x,z,y,reach,reach)
+      if(lane && !lane.walk && lane.q!==owner)paved=asphaltHeight(lane.q,x,z)
+    }
     // Larger discrepancies can be the emerging upper branch of the
     // junction. Do not follow it up and back down across adjacent rows.
-    if(paved!==undefined&&Math.abs(paved-y)<(seam?.55:kerb)&&Math.abs(paved-p.y)<.85)return paved
+    if(paved!==undefined&&Math.abs(paved-y)<reach&&Math.abs(paved-p.y)<.85)return paved
   }
   // The blend can switch branches at an isolated point between slip roads
   // (notably the eastern ring). Keep the route's deck through such spikes.

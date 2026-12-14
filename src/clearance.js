@@ -121,6 +121,13 @@ export function reserve(batch, { margin=.10, bottom=-.32, top=4.25, roads, props
     for (const fragment of fragments) {
       for (let i=1;i+1<fragment.length;i++) {
         const p=fragment[0],r=fragment[i],s=fragment[i+1]
+        // A second clipping plane can pass through an existing edge and
+        // leave three collinear vertices. Never send that sliver to the
+        // normal / UV generator. Check all axes so vertical walls survive.
+        const x=r[0]-p[0],y=r[1]-p[1],z=r[2]-p[2]
+        const X=s[0]-p[0],Y=s[1]-p[1],Z=s[2]-p[2]
+        const nx=y*Z-z*Y,ny=z*X-x*Z,nz=x*Y-y*X
+        if(nx*nx+ny*ny+nz*nz<4e-16)continue
         batch.face(p.slice(0,3),r.slice(0,3),s.slice(0,3),null,tint,material,1,1,
           [p[3],p[4],r[3],r[4],s[3],s[4]], photoUV && [p[5],p[6],r[5],r[6],s[5],s[6]])
       }

@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Façades de Lyon · Rhône Rush</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#14282b;background:#fcfcf9;font-family:"Segoe UI",system-ui,sans-serif;font-size:15px;line-height:1.42;--nav:#102d32;--muted:#52666a}main{display:grid;grid-template-columns:clamp(308px,26vw,382px) 1fr;height:100dvh;min-height:590px}aside{padding:28px 26px;overflow:auto;z-index:2;display:flex;flex-direction:column;gap:22px;border-right:1px solid #d5dad6}.brand,.eyebrow{font-size:11px;letter-spacing:1.65px;font-weight:700;text-transform:uppercase}.brand{display:flex;gap:9px;align-items:center;color:#01645a}.brand b{width:24px;height:15px;transform:skewX(-19deg);background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px)}.eyebrow{color:var(--muted)}h1,h2,p{margin:0}h1{font-size:clamp(25px,2.1vw,36px);line-height:1.18;font-weight:650;letter-spacing:-1.1px;margin:9px 0 5px}h2{font-size:19px;font-weight:650;letter-spacing:-.3px}.sm,small{font-size:13px;color:var(--muted)}small{font-size:12px}label{display:block;margin-bottom:5px;font-weight:600;font-size:13px}select,button{font:inherit;color:inherit;cursor:pointer;background:white;border:1px solid #ced8d6;border-radius:7px;min-height:39px;padding:7px 9px}button:hover,select:hover{border-color:#087568}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #005ed8;outline-offset:-3px}select{width:100%;margin-bottom:13px}select:last-child{margin-bottom:0}#big{font-size:46px;line-height:1.14;letter-spacing:-2px;font-weight:650;color:#00665d}#kpi{font-variant-numeric:tabular-nums}#description{margin-top:5px;max-width:38ch}#inspect{padding-top:16px;border-top:1px solid #ced8d6}#inspect h2{margin:6px 0 3px}#numbers{list-style:none;padding:0;margin:13px 0 0;display:grid;gap:7px}li{display:flex;align-items:center;gap:8px;font-size:14px}li b{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}li i{width:11px;height:11px;border-radius:2px;box-shadow:0 0 0 1px #0001}#where{font-size:13px;color:#516064}footer{margin-top:auto;color:var(--muted);font-size:11px}details{margin:0 0 14px}summary{cursor:pointer;font-size:13px;font-weight:600}details p{font-size:12px;margin:7px 0}.map{position:relative;overflow:hidden;background:#e8ebe7}canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}.controls{position:absolute;top:17px;right:17px;display:grid;gap:6px;justify-items:end}.controls button{font-weight:550;box-shadow:0 2px 6px #193c4214}#plus,#minus{width:42px;font-size:22px;line-height:1}.legend{pointer-events:none;position:absolute;left:16px;bottom:15px;max-width:calc(100% - 32px);width:318px;border:1px solid #1d383612;border-radius:10px;padding:12px 15px;background:#fffefaed;box-shadow:0 3px 15px #1a303619;font-size:13px}.ticks,.swatches{display:flex;justify-content:space-between;font-size:12px}.swatches{gap:2px;height:11px;margin:8px 0 3px}.swatches i{flex:1}.swatches i:first-child{border-radius:3px 0 0 3px}.swatches i:last-child{border-radius:0 3px 3px 0}#scale{position:absolute;right:17px;bottom:15px;font-size:12px;text-align:center;padding:5px 12px;border-radius:5px;background:#fffefadd}#ruler{height:6px;border:2px solid currentColor;border-top:none;min-width:30px}#desc{background:#fffefaf0;border-radius:7px;position:absolute;left:16px;top:17px;max-width:calc(100% - 125px);padding:9px 12px;color:#334e52;font-size:13px;pointer-events:none}#error{position:absolute;inset:30% auto auto 50%;transform:translateX(-50%);padding:16px;color:#254d50;border-radius:12px;background:white}#error[hidden]{display:none}
+@media(max-height:760px) and (min-width:761px){aside{gap:14px;padding:20px}#big{font-size:38px}#numbers{gap:4px}select{margin-bottom:8px;min-height:35px}}
+@media(max-width:760px){main{display:flex;flex-direction:column;height:auto;min-height:100dvh}aside{display:contents}header{order:0;padding:16px 16px 6px}#settings{order:1;padding:8px 16px;display:grid;grid-template-columns:1fr 1fr;gap:6px}#settings select{grid-row:2;min-width:0;margin:0;font-size:14px}#kpi{order:2;padding:4px 16px 12px;display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}#big{font-size:30px}#description{grid-column:span 2;max-width:none}.map{order:3;min-height:420px;height:65dvh}#inspect{order:4;padding:16px}footer{order:5;padding:0 16px 15px}.legend{width:min(270px,calc(100% - 32px));left:10px;bottom:10px}.controls{top:10px;right:10px}#desc{left:10px;top:10px}#scale{right:10px;bottom:111px}h1{margin-top:4px}#inspect h2{font-size:18px}}
+
+#browse{border:none;padding:0;min-height:0;margin:9px 0 0;background:none;color:#00665d;font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px}
+#browse:hover{text-decoration:underline}
+#library{border:0;border-radius:14px;box-shadow:0 10px 80px #09292642;color:var(--nav);width:min(920px,95vw);padding:0;max-height:92dvh;background:#fdfefa}
+#library::backdrop{background:#102d32a6}
+#library .inner{padding:26px 26px 18px;display:grid;grid-template-rows:auto auto auto auto auto minmax(0,1fr) auto;gap:12px;max-height:92dvh;height:min(885px,92dvh)}
+#library h2{font-size:26px;letter-spacing:-.7px;margin:2px 0}
+#library .cap{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid #d5dad6;padding-bottom:14px}
+#tabs button{padding:8px 14px}
+#tabs button[aria-pressed=true]{background:#005e54;color:#fff;border-color:#005e54}
+#filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+#filters>*{min-width:0;margin:0;font:inherit;color:inherit}
+#find{border:1px solid #ced8d6;border-radius:7px;padding:8px 10px}
+#results{overflow:auto;overscroll-behavior:contain;border-block:1px solid #d5dad6;scrollbar-color:#97b9ad transparent}
+#found{font-weight:600;color:#005e54}
+#results button{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 126px 150px 20px;gap:14px;text-align:left;width:100%;border:0;border-bottom:1px solid #dfe6e2;padding:14px 8px;background:transparent;border-radius:0;font-size:14px}
+#results button:hover{background:#edf5ee}
+#results button>span>span{display:block;color:#52666a;font-size:13px;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+#results strong{font-size:15px;overflow-wrap:anywhere}
+#results button>span:last-child{font-size:19px;color:#0b7567}
+#results em{font-size:12px;font-style:normal;background:#e8edeb;border-radius:4px;padding:3px 7px;display:inline-block;font-weight:600}
+#results [data-state="Dédié"]{background:#dcf4e3;color:#075c46}
+#results [data-state="Façade mesurée"]{background:#def0f5;color:#265278}
+#results [data-state="À vérifier"],#results [data-state="Partiel"]{background:#faeacc;color:#704218}
+#source{font-size:11px}
+@media(max-width:730px){
+  #library .inner{padding:14px;gap:9px}
+  #library h2{font-size:20px}
+  #tabs{gap:4px;padding-bottom:7px}
+  #tabs button{font-size:13px;padding:4px 6px;min-height:35px}
+  #filters{grid-template-columns:1fr 1fr;gap:6px}
+  #filters>*{font-size:13px}
+  #find{grid-column:span 2}
+  #explain{font-size:12px}
+  #results button{grid-template-columns:1fr auto;gap:5px;font-size:13px}
+  #results button>span:first-child{grid-column:span 2}
+  #results button>span:last-child{display:none}
+}
+</style></head>
+<body><main>
+<aside>
+<header><div class="brand"><b aria-hidden="true"></b>Rhône Rush · Atlas</div><h1>Façades de Lyon</h1><p class="sm" id="scope">Lyon et communes voisines</p><button id="browse" aria-haspopup="dialog">Explorer le patrimoine <span aria-hidden="true">→</span></button></header>
+<div id="settings">
+<label for="mode">Indicateur</label>
+<select id="mode">
+<option value="5">Vue analysée par l’IA</option>
+<option value="7">Photomaillage 2023 analysé</option>
+<option value="6">Photo 2018 analysée</option>
+<option value="8">Façade appliquée en jeu</option>
+<option value="9">Dessin issu du scan 2023</option>
+<option value="0">Sans vue exploitable</option>
+</select>
+<label for="region">Secteur</label><select id="region"><option value="all">Carte entière</option><option value="lyon">Lyon, 9 arrondissements</option></select>
+</div>
+<section id="kpi" aria-live="polite"><div id="big">…</div><div id="ratio"></div><p class="sm" id="description"></p></section>
+<section id="inspect" aria-live="polite"><div class="eyebrow" id="zone">Bâtiments</div><h2 id="heading"></h2><p id="where"></p><ul id="numbers"></ul></section>
+<footer>
+<details><summary>Comment lire la carte</summary>
+<p>Chaque volume de l’inventaire initial compte une fois, quel que soit le nombre de murs. Une vue analysée signifie qu’au moins un pan a pu être soumis au détecteur. Les photos aériennes ne permettent pas toujours de lire les fenêtres.</p>
+<p>La catégorie « appliquée » compte les modèles dont le moteur a effectivement dessiné au moins une façade avec les ouvertures mesurées. Elle ne juge ni les matériaux de remplacement, ni les bâtiments réalisés à la main. Les volumes depuis remplacés peuvent donc être présents uniquement dans le relevé.</p>
+<p>Le LiDAR sert à mesurer les formes et hauteurs. La couche 2023 correspond au photomaillage avec profondeur. Un bâtiment sans vue exploitable peut être dans le périmètre du relevé.</p>
+<p>Un volume est affecté à la maille et au territoire de son centre. Le survol donne les effectifs locaux, un clic ouvre un secteur ou sélectionne un volume. Au niveau du bâtiment, les traits épais désignent les pans correspondant au filtre. Les coordonnées sont celles du jeu.</p>
+</details>
+<div id="release"></div>
+Métropole de Lyon · CityGML 2018, photomaillage 2023<br>IGN BD TOPO · © contributeurs OpenStreetMap
+</footer>
+</aside>
+<section class="map" aria-label="Carte interactive">
+<canvas id="canvas" tabindex="0" role="img" aria-label="Couverture des façades analysées. Utilisez les flèches et les boutons de zoom."></canvas>
+<div id="desc">Zoomer pour voir les bâtiments</div>
+<div class="controls"><button id="reset">Recentrer</button><button id="plus" aria-label="Zoom avant">+</button><button id="minus" aria-label="Zoom arrière">−</button></div>
+<div class="legend"><strong id="metric">Part des bâtiments par maille</strong><div id="key"></div></div>
+<div id="scale"><div id="scaleText"></div><div id="ruler"></div></div>
+<div id="error" role="status">Lecture du relevé…</div></section>
+</main>
+<dialog id="library" aria-labelledby="registry">
+  <div class="inner">
+    <div class="cap">
+      <div><div class="eyebrow">Rhône Rush · Repérage architectural</div><h2 id="registry">Modèles et patrimoine</h2></div>
+      <button id="leave" aria-label="Fermer">Fermer</button>
+    </div>
+    <div id="tabs" role="group" aria-label="Inventaires">
+      <button id="custom" aria-pressed="true">Modèles dédiés</button><button id="heritage" aria-pressed="false">Sites patrimoniaux</button>
+    </div>
+    <div id="filters">
+      <input id="find" type="search" placeholder="Nom, adresse, type…" aria-label="Rechercher un lieu">
+      <select id="district" aria-label="Filtrer par secteur"></select>
+      <select id="stage" aria-label="Filtrer par traitement"></select>
+    </div>
+    <div class="sm" id="explain"></div>
+    <div class="sm" id="found" aria-live="polite"></div>
+    <div id="results"></div>
+    <p class="sm" id="source">Sources · Métropole de Lyon, PLU-H, ministère de la Culture, IGN et © contributeurs OpenStreetMap.</p>
+  </div>
+</dialog>
+<script id="payload" type="application/octet-stream">__PAYLOAD__</script>
+<script>
+const $=id=>document.getElementById(id)
+async function openAtlas(){
+  const raw=atob($('payload').textContent.trim())
+  $('payload').remove()
+  const b=new Uint8Array(raw.length)
+  for(let i=0;i<raw.length;i++)b[i]=raw.charCodeAt(i)
+  const stream=new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))
+  const atlas=await new Response(stream).json()
+  start(atlas)
+}
+openAtlas().catch(e=>{$('error').textContent='Ouverture impossible. Utiliser une version récente de Chrome, Firefox ou Edge. '+e.message;console.error(e)})
+function start({layers,objects,areas,models,sites,version}){
+  const c=$('canvas'),ctx=c.getContext('2d')
+  const fmt=n=>n.toLocaleString('fr-FR'), pct=(a,n)=>n?(100*a/n).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %':'—'
+  const palette=['#ba4e34','#dd8251','#f2be70','#edd894','#a6caa2','#5eaf97','#198673','#006055']
+  const loadInk='#067762',otherInk='#d16844',unreadInk='#899293'
+  const chosen=()=>+$('mode').value
+  const contains=(o,m)=>m?o[m]>0:o[5]===0
+  const metrics={5:'Une vue exploitable ou plus, toutes sources confondues.',6:'Au moins une photo 2018 analysée.',7:'Au moins une vue du photomaillage avec profondeur analysée.',8:'Au moins une façade avec des ouvertures mesurées dans le moteur.',9:'Au moins une façade dont la disposition vient du photomaillage 2023.',0:'Aucune vue exploitable par le détecteur dans le relevé actuel.'}
+  $('scope').textContent=fmt(objects.length)+' volumes du relevé'
+  $('release').textContent='Instantané du projet · '+version
+  const inLyon=i=>i>=0 && /^6938[1-9]$/.test(areas[i][0])
+  const option=(id,label)=>$('region').add(new Option(label,id))
+  for(const [i,t] of areas.map((t,i)=>[i,t]).sort(([i,a],[j,b])=>(inLyon(j)-inLyon(i))||a[1].localeCompare(b[1],'fr'))){
+    if(objects.some(o=>o[14]===i))option(i,t[1])
+  }
+  const rings=line=>{const p=new Path2D();for(let i=0;i<line.length;i+=2)p.lineTo(line[i],line[i+1]);p.closePath();return p}
+  const polygons=r=>{const p=new Path2D();for(const line of r)p.addPath(rings(line));return p}
+  const shapes=areas.map(a=>polygons(a[2]))
+  const water=polygons(layers.water),parks=polygons(layers.parks)
+  const streets=[new Path2D(),new Path2D()]
+  const streetIndex=new Map()
+  const cellKey=(x,z)=>Math.floor(x/160)*1000+Math.floor(z/160)
+  const put=(map,k,q)=>{if(!map.has(k))map.set(k,[]);map.get(k).push(q)}
+  for(const road of layers.streets){
+    const p=streets[road[1]>=42?1:0]
+    p.moveTo(road[2],road[3])
+    for(let i=4;i<road.length;i+=2){
+      p.lineTo(road[i],road[i+1])
+      const row=[road[0],road[i-2],road[i-1],road[i],road[i+1]]
+      put(streetIndex,cellKey((row[1]+row[3])/2,(row[2]+row[4])/2),row)
+    }
+  }
+  let w=0,h=0,zoom=1,min=0,cx=0,cz=0,visible=[],region='all',mode=5,focus,hover
+  let grid=[],byCell,selection,hold,moved=0,frame=0,zoomed=false,level=0
+  const bucket=new Map()
+  for(const o of objects)put(bucket,cellKey(o[0]/10,o[1]/10),o)
+  const inside=i=>region==='all'||(region==='lyon'?inLyon(i):i===+region)
+  const xw=x=>cx+(x-w/2)/zoom, zw=z=>cz+(z-h/2)/zoom
+  const screen=(x,z)=>[(x-cx)*zoom+w/2,(z-cz)*zoom+h/2]
+  const roadName=(x,z)=>{
+    let d=230*230,best=''
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const rows=streetIndex.get(cellKey(x+i*160,z+j*160))??[]
+      for(const [n,a,b,c,e] of rows){
+        const dx=c-a,dz=e-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+        const dist=(x-a-dx*t)**2+(z-b-dz*t)**2
+        if(dist<d&&layers.names[n]&&!/^Route à/.test(layers.names[n])){best=layers.names[n];d=dist}
+      }
+    }
+    return best
+  }
+  const list=(values)=>{
+    $('numbers').replaceChildren()
+    for(const [label,value,col] of values){
+      const li=document.createElement('li'),b=document.createElement('b')
+      if(col){const i=document.createElement('i');i.style.background=col;li.append(i)}
+      b.textContent=value
+      li.append(label,b);$('numbers').append(li)
+    }
+  }
+  function inspect(items=visible,heading='Ensemble du secteur',tag='Répartition',detail=''){
+    const a=items.filter(o=>o[8]>0).length,b=items.filter(o=>!o[5]&&!o[8]).length
+    $('zone').textContent=tag
+    $('heading').textContent=heading
+    $('where').textContent=detail||fmt(items.length)+' volumes'
+    list([['Façade IA en jeu',fmt(a),loadInk],['Analyse seule',fmt(items.length-a-b),otherInk],['Sans vue IA',fmt(b),unreadInk]])
+  }
+  function showBuilding(o){
+    const [x,z,k,id,count,any,old,recent,applied,scan,n,drawn]=o
+    let best=Infinity,title=''
+    for(const [a,b,name] of sites){const d=(a-x/10)**2+(b-z/10)**2;if(d<best&&d<35**2){best=d;title=name}}
+    $('zone').textContent=(areas[o[14]]?.[1]??'Bord de carte')+' · '+(id>=16777216?'Emprise':'Maquette 3D')
+    $('heading').textContent=roadName(x/10,z/10)||'Volume '+(id&16777215)
+    $('where').textContent=(title?'Près de '+title+' · ':'')+'x '+Math.round(x/10)+' m, z '+Math.round(z/10)+' m'
+    list([['Pans analysés',fmt(any)+' / '+fmt(count)],['Photos 2018',fmt(old)],['Photomaillage 2023',fmt(recent)],['Appliqués en jeu',drawn?fmt(applied):'hors relevé'],['Dont dessin 2023',fmt(scan)],['Ouvertures',fmt(n)]])
+  }
+  // A protected site and an individual model rarely coincide exactly.
+  // Show both registers without combining their counts.
+  let pin=null,libraryMode='models'
+  const normalize=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
+  const compare=new Intl.Collator('fr',{numeric:true,sensitivity:'base'})
+  const sets={models:models.map(r=>[...r]),sites:sites.map(r=>[...r])}
+  const index={models:[],sites:[]}
+  for(const [kind,rows] of Object.entries(sets)){
+    rows.sort((a,b)=>compare.compare(a[2],b[2]))
+    for(const row of rows)index[kind].push({row,state:kind==='models'?row[4]:row[6],text:normalize(row.slice(2,7).join(' '))})
+  }
+  $('custom').textContent+=' · '+fmt(models.length)
+  $('heritage').textContent+=' · '+fmt(sites.length)
+  function jump(r,isModel){
+    $('library').close()
+    $('region').value='all'
+    home()
+    cx=r[0];cz=r[1]
+    zoom=Math.min(3,Math.max(1.05,w/330))
+    pin=r
+    $('zone').textContent=r[3]+' · '+(isModel?'Modèle dédié':r[6])
+    $('heading').textContent=r[2]
+    $('where').textContent=(isModel?r[4]:[r[4],r[5]].filter(Boolean).join(' · '))+' · x '+cx+' m, z '+cz+' m'
+    if(isModel)list([['Détail','Modélisation spécifique'],['Repère',r[3]]])
+    else list([['Volumes rattachés',fmt(r[7])],['Avec vue analysée',fmt(r[8])],['Façade mesurée en jeu',fmt(r[9])],['Parties de volumes',fmt(r[13])]])
+    if(matchMedia('(max-width:760px)').matches)c.scrollIntoView({block:'center'})
+    render()
+  }
+  function fill(){
+    const tokens=normalize($('find').value).split(' ')
+    const stage=$('stage').value,sector=$('district').value
+    const custom=libraryMode==='models'
+    const list=index[libraryMode].filter(({row,state,text})=>(!stage||stage===state)&&
+      (!sector||row[3]===sector)&&tokens.every(token=>text.includes(token)))
+    const box=$('results')
+    $('found').textContent=fmt(list.length)+(list.length===1?' résultat':' résultats')+' · Choisir un lieu pour le situer'
+    const fragment=document.createDocumentFragment()
+    const add=(parent,tag,value='')=>{
+      const element=document.createElement(tag)
+      element.textContent=value
+      parent.append(element)
+      return element
+    }
+    for(const {row:r,state} of list){
+      const item=add(fragment,'button'),title=add(item,'span')
+      add(title,'strong',r[2])
+      const caption=custom?r[4]:[r[4]!==r[2]?r[4]:'',r[5]&&!r[2].includes(r[5])?r[5]:''].filter(Boolean).join(' · ')
+      if(caption)add(title,'span',caption)
+      add(item,'span',r[3])
+      const flag=add(item,'span'),value=custom?'Dédié':state
+      add(flag,'em',value).dataset.state=value
+      if(!custom){
+        const detail=r[7]?fmt(r[9])+' / '+fmt(r[7])+' avec ouvertures':r[13]?fmt(r[13])+' emprise(s) partielle(s)':''
+        if(detail)add(flag,'span',detail)
+      }
+      add(item,'span','↗').setAttribute('aria-hidden','true')
+      item.onclick=()=>jump(r,custom)
+    }
+    box.replaceChildren(fragment)
+    box.scrollTop=0
+  }
+  function openLibrary(kind){
+    libraryMode=kind
+    const custom=kind==='models'
+    $('custom').setAttribute('aria-pressed',String(custom))
+    $('heritage').setAttribute('aria-pressed',String(!custom))
+    $('explain').textContent=custom?
+      'Bâtiments et ensembles traités individuellement. La liste inclut aussi des équipements hors des périmètres patrimoniaux.':
+      'Chaque ligne correspond à un site. « Partiel » désigne un fragment de bâtiment. « À vérifier » signale un rattachement incertain ou absent. Les sites dédiés peuvent comprendre des annexes ordinaires.'
+    const options=(id,titles,all)=>{
+      const elem=$(id),was=elem.value
+      elem.replaceChildren(new Option(all,''))
+      for(const value of [...new Set(titles)].sort(compare.compare))elem.add(new Option(value,value))
+      if(titles.includes(was))elem.value=was
+    }
+    options('district',index[kind].map(({row})=>row[3]),'Tous les secteurs')
+    options('stage',index[kind].map(({state})=>state),custom?'Toutes les familles':'Tous les états')
+    fill()
+    if(!$('library').open)$('library').showModal()
+    $('find').focus()
+  }
+  $('browse').onclick=()=>openLibrary(libraryMode)
+  $('leave').onclick=()=>$('library').close()
+  $('custom').onclick=()=>openLibrary('models')
+  $('heritage').onclick=()=>openLibrary('sites')
+  $('find').oninput=fill
+  $('district').onchange=fill
+  $('stage').onchange=fill
+  function changeMetric(){
+    mode=chosen()
+    const n=visible.filter(q=>contains(q,mode)).length
+    $('big').textContent=pct(n,visible.length)
+    $('ratio').textContent=fmt(n)+' sur '+fmt(visible.length)+' volumes'
+    $('description').textContent=metrics[mode]
+    for(const g of grid)g.count=g.objects.filter(o=>contains(o,mode)).length
+    clearSelection()
+    render()
+  }
+  function home(){
+    region=$('region').value
+    visible=objects.filter(o=>inside(o[14]))
+    const a=visible.reduce((a,o)=>[Math.min(a[0],o[0]/10),Math.max(a[1],o[0]/10),Math.min(a[2],o[1]/10),Math.max(a[3],o[1]/10)],[Infinity,-Infinity,Infinity,-Infinity])
+    zoom=.97*Math.min(w/Math.max(180,a[1]-a[0]),h/Math.max(180,a[3]-a[2]))
+    zoom=Math.max(min,zoom);cx=(a[0]+a[1])*.5;cz=(a[2]+a[3])*.5
+    grid=[];byCell=new Map()
+    for(const [key,all] of bucket){
+      const objects=all.filter(o=>inside(o[14]))
+      if(!objects.length)continue
+      const u=Math.round(key/1000),v=key-u*1000
+      const item={objects,x:u*160,z:v*160}
+      grid.push(item);byCell.set(key,item)
+    }
+    changeMetric()
+  }
+  function clearSelection(){
+    selection=null;hover=null;pin=null
+    inspect()
+  }
+  function scaleAt(k,px=w/2,py=h/2){
+    const x=xw(px),z=zw(py)
+    zoom=Math.max(min,Math.min(16,zoom*k))
+    cx=x-(px-w/2)/zoom;cz=z-(py-h/2)/zoom
+    clearSelection();render()
+  }
+  function resize(){
+    const r=c.getBoundingClientRect()
+    w=r.width;h=r.height
+    const ratio=Math.min(2,window.devicePixelRatio||1)
+    c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)
+    min=Math.min(w/14300,h/14800)
+    if(!grid.length)home()
+    else{zoom=Math.max(min,zoom);render()}
+  }
+  function render(){if(!frame)frame=requestAnimationFrame(draw)}
+  function paint(p,col){ctx.fillStyle=col;ctx.fill(p,'evenodd')}
+  function stroke(p,col,l){ctx.strokeStyle=col;ctx.lineWidth=l/zoom;ctx.stroke(p)}
+  function color(count,sum){return palette[Math.min(palette.length-1,Math.floor(count/sum*palette.length))]}
+  const marks=[
+    [0,0,'Bellecour',0],[-840,-540,'Fourvière',1],[1660,-415,'Part-Dieu',0],
+    [3020,-2745,'La Doua',0],[-660,1540,'Perrache',1],[-1190,3040,'Confluence',0],
+    [-2230,-1970,'Vaise',0],[-170,-2250,'Croix-Rousse',1],[3780,-910,'Villeurbanne',1],
+    [3280,1390,'Monplaisir',1],[50,4270,'Gerland',0],[-3500,1180,'Point du Jour',1],
+    [-1530,4580,'La Mulatière',1],[-2670,5800,'Oullins',1],[6210,2810,'Bron',0],
+    [4960,5450,'Parilly',1],[870,-1850,'Tête d’or',1],[495,-1100,'Foch',2],
+    [-530,-920,'Saint-Paul',2],[-890,280,'Saint-Just',2],[1090,320,'Guillotière',2],
+    [-3800,-3110,'La Duchère',1],[-4160,-570,'Écully',1],[1490,2500,'Jean Macé',1],
+    [-935,2040,'Sainte-Blandine',2],[3760,3290,'États-Unis',1],[3320,-1750,'Charpennes',2]
+  ]
+  function annotations(){
+    const boxes=[[0,0,Math.min(w-100,246),60],[w-113,0,w,166],[0,h-117,335,h],[w-119,h-87,w,h]]
+    const label=(x,z,title,small=false)=>{
+      let [u,v]=screen(x,z)
+      ctx.font=(small?'500 11.5px':'650 13px')+' "Segoe UI",sans-serif'
+      const width=ctx.measureText(title).width
+      const bbox=[u-width*.5-5,v-11,u+width*.5+5,v+11]
+      if(bbox[0]<2||bbox[1]<2||bbox[2]>w-2||bbox[3]>h-2||boxes.some(([a,b,c,d])=>bbox[2]>a&&bbox[0]<c&&bbox[3]>b&&bbox[1]<d))return
+      boxes.push(bbox)
+      ctx.textAlign='center';ctx.textBaseline='middle'
+      ctx.lineWidth=small?3:4;ctx.lineJoin='round'
+      ctx.strokeStyle='#fffffcf2';ctx.strokeText(title,u,v)
+      ctx.fillStyle=small?'#344447':'#0e3335';ctx.fillText(title,u,v)
+    }
+    if(zoom<.75)for(const [x,z,title,k] of marks){
+      if(zoom>=[0,.044,.127][k])label(x,z,title)
+    }
+    if(zoom>.45){
+      for(const [x,z,title] of sites){
+        if(title.length<47&&Math.abs(cx-x)*zoom<w*.5&&Math.abs(cz-z)*zoom<h*.5)label(x,z,title)
+      }
+    }
+    if(zoom>.82){
+      const names=new Set()
+      for(let x=Math.floor(xw(0)/160);x<=Math.floor(xw(w)/160);x++)for(let z=Math.floor(zw(0)/160);z<=Math.floor(zw(h)/160);z++){
+        for(const [n,a,b,d,e] of streetIndex.get(x*1000+z)??[]){
+          if(!layers.names[n]||names.has(n)||Math.hypot(d-a,e-b)*zoom<58||/^Route à/.test(layers.names[n]))continue
+          const k=boxes.length
+          label((a+d)/2,(b+e)/2,layers.names[n],true)
+          if(boxes.length>k)names.add(n)
+        }
+      }
+    }
+  }
+  function path(o){
+    if(o.path)return o.path
+    const p=new Path2D()
+    for(const ring of o[12]){
+      for(let i=0;i<ring.length;i+=2)p.lineTo((o[0]+ring[i])*.1,(o[1]+ring[i+1])*.1)
+      p.closePath()
+    }
+    if(!o[12].length)p.arc(o[0]*.1,o[1]*.1,3,0,Math.PI*2)
+    return o.path=p
+  }
+  function selected(o){
+    stroke(path(o),'#14272e',2.4)
+    if(zoom<.7)return
+    const sides=o[13]
+    for(let i=0;i<sides.length;i+=5){
+      const s=sides[i]
+      const yes=mode===0?!(s&3):mode===5?s&3:mode===6?s&1:mode===7?s&2:mode===8?s&12:s&8
+      const x=(o[0]+sides[i+1])/10,z=(o[1]+sides[i+2])/10
+      const trace=new Path2D()
+      trace.moveTo(x,z);trace.lineTo(x+sides[i+3]/10,z+sides[i+4]/10)
+      if(yes){stroke(trace,'#fffae0',6);stroke(trace,'#073b5b',3)}
+    }
+  }
+  function draw(){
+    frame=0
+    cx=Math.max(-5760,Math.min(7200,cx));cz=Math.max(-5760,Math.min(7680,cz))
+    ctx.setTransform(c.width/w,0,0,c.height/h,0,0)
+    ctx.clearRect(0,0,w,h)
+    ctx.save();ctx.translate(w/2,h/2);ctx.scale(zoom,zoom);ctx.translate(-cx,-cz)
+    ctx.fillStyle='#f6f5ef';ctx.fillRect(-5760,-5760,12960,13440)
+    paint(parks,'#dbe6d4')
+    const blocks=zoom>=.27
+    if(!blocks){
+      ctx.globalAlpha=.87
+      for(const g of grid){
+        if(g.x+160<xw(0)||g.x>xw(w)||g.z+160<zw(0)||g.z>zw(h))continue
+        ctx.fillStyle=color(g.count,g.objects.length)
+        ctx.fillRect(g.x+.3/zoom,g.z+.3/zoom,160-.6/zoom,160-.6/zoom)
+      }
+      ctx.globalAlpha=1
+    }
+    paint(water,'#9cc9df')
+    if(zoom>.102)stroke(streets[0],blocks?'#fff':'#ffffff41',Math.max(.5,Math.min(6,zoom*4)))
+    stroke(streets[1],blocks?'#fff':'#ffffff6b',Math.min(14,Math.max(.8,zoom*7)))
+    focus=[]
+    if(blocks){
+      const minX=Math.floor((xw(0)-240)/160),maxX=Math.ceil((xw(w)+240)/160)
+      const minZ=Math.floor((zw(0)-240)/160),maxZ=Math.ceil((zw(h)+240)/160)
+      for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){
+        for(const o of bucket.get(x*1000+z)??[]){
+          if(!inside(o[14])){paint(path(o),'#d0d5d0');continue}
+          focus.push(o)
+          const relevant=contains(o,mode)
+          paint(path(o),relevant?loadInk:o[5]?otherInk:unreadInk)
+          if(zoom>.43)stroke(path(o),'#f8f8f3',.78)
+        }
+      }
+    }
+    for(let i=0;i<areas.length;i++){
+      if(!inside(i)){paint(shapes[i],'#f4f4f1b3');continue}
+      if(!blocks || region!=='all')stroke(shapes[i],region==='all'?'#21353c66':'#13434bad',region==='all'?.95:1.75)
+    }
+    if(selection||hover){
+      const s=selection||hover
+      if(Array.isArray(s))selected(s)
+      else{ctx.strokeStyle='#0a252f';ctx.lineWidth=2/zoom;ctx.strokeRect(s.x,s.z,160,160)}
+    }
+    ctx.restore();annotations()
+    if(pin){
+      const [x,y]=screen(pin[0],pin[1])
+      ctx.beginPath();ctx.arc(x,y,10,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=7;ctx.stroke()
+      ctx.strokeStyle='#162553';ctx.lineWidth=4;ctx.stroke()
+      ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fillStyle='#162553';ctx.fill()
+    }
+    const scale=[2000,1000,500,200,100,50,20,10,5,2].find(x=>x*zoom<96)||1
+    $('scaleText').textContent=scale>=1000?scale/1000+' km':scale+' m'
+    $('ruler').style.width=scale*zoom+'px'
+    const state=blocks?2:1
+    if(state!==level||mode!==zoomed){
+      level=state;zoomed=mode
+      $('metric').textContent=blocks?'Volumes individuels':'Part des volumes · mailles de 160 m'
+      $('desc').textContent=blocks?'Sélectionner un bâtiment':'Zoomer pour voir les bâtiments'
+      if(blocks){
+        $('key').innerHTML='<ul style="padding:0;margin:6px 0 0;list-style:none"><li><i style="background:'+loadInk+'"></i>Correspond au filtre</li><li><i style="background:'+otherInk+'"></i>Autre vue analysée</li><li><i style="background:'+unreadInk+'"></i>Aucune vue analysée</li></ul>'
+      }else{
+        $('key').innerHTML='<div class="swatches">'+palette.map(col=>'<i style="background:'+col+'"></i>').join('')+'</div><div class="ticks"><span>0 %</span><span>25 %</span><span>50 %</span><span>75 %</span><span>100 %</span></div>'
+      }
+    }
+  }
+  function pointer(e){
+    const r=c.getBoundingClientRect()
+    return [e.clientX-r.left,e.clientY-r.top]
+  }
+  function select(e,click=false){
+    if(pin&&!click)return
+    if(click)pin=null
+    const [u,v]=pointer(e),x=xw(u),z=zw(v)
+    let picked
+    if(zoom<.27){
+      const g=byCell.get(cellKey(x,z))
+      if(click){scaleAt(.65/zoom,u,v);cx=x;cz=z;render();return}
+      if(g){
+        const label=roadName(x,z)
+        inspect(g.objects,pct(g.count,g.objects.length)+' · '+fmt(g.count)+' / '+fmt(g.objects.length),'Maille de 160 m',label||'Secteur du relevé')
+        picked=g
+      }
+    }else{
+      const px=u*c.width/w,py=v*c.height/h
+      ctx.save();ctx.translate(w/2,h/2);ctx.scale(zoom,zoom);ctx.translate(-cx,-cz)
+      let dist=Infinity
+      for(const o of focus){
+        const d=(o[0]/10-x)**2+(o[1]/10-z)**2
+        if(d>dist||d>250**2)continue
+        if(ctx.isPointInPath(path(o),px,py,'evenodd')){
+          picked=o;dist=d
+        }
+      }
+      ctx.restore()
+      if(picked)showBuilding(picked)
+    }
+    if(!picked)inspect()
+    hover=picked
+    if(click)selection=picked
+    render()
+  }
+  c.addEventListener('pointerdown',e=>{
+    hold={p:pointer(e),x:cx,z:cz};moved=0;c.setPointerCapture(e.pointerId)
+  })
+  c.addEventListener('pointermove',e=>{
+    if(hold){
+      const [x,z]=pointer(e),dx=x-hold.p[0],dz=z-hold.p[1]
+      moved=Math.max(moved,Math.hypot(dx,dz))
+      if(moved>4){cx=hold.x-dx/zoom;cz=hold.z-dz/zoom;render()}
+    }else if(!selection&&e.pointerType!=='touch')select(e)
+  })
+  c.addEventListener('pointerup',e=>{hold=null;if(moved<=4)select(e,true)})
+  c.addEventListener('pointercancel',()=>hold=null)
+  c.addEventListener('pointerleave',()=>{if(!selection&&!pin){hover=null;inspect();render()}})
+  c.addEventListener('wheel',e=>{e.preventDefault();scaleAt(Math.exp(-Math.max(-1,Math.min(1,e.deltaY*.0025))),...pointer(e))},{passive:false})
+  c.addEventListener('dblclick',e=>scaleAt(2,...pointer(e)))
+  c.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){clearSelection();render();return}
+    const dir={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key]
+    if(dir){e.preventDefault();cx+=dir[0]*70/zoom;cz+=dir[1]*70/zoom;render()}
+    if(e.key==='+'||e.key==='=')scaleAt(1.7)
+    if(e.key==='-')scaleAt(1/1.7)
+  })
+  $('reset').onclick=home
+  $('plus').onclick=()=>scaleAt(1.8)
+  $('minus').onclick=()=>scaleAt(1/1.8)
+  $('region').onchange=home
+  $('mode').onchange=changeMetric
+  $('error').hidden=true
+  resize()
+  new ResizeObserver(resize).observe(c)
+  if(location.hash==='#patrimoine')openLibrary('sites')
+  if(location.hash==='#monuments')openLibrary('models')
+}
+</script></body></html>
