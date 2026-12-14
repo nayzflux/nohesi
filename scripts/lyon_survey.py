@@ -26,13 +26,17 @@ reduced = cache / 'survey-1m'
 to_l93 = Transformer.from_crs(4326, 2154, always_xy=True)
 
 
-def candidates():
+def candidates(offline=False):
     index = Path('.geo/lidar-index.xml')
     if not index.exists():
+        if offline:
+            raise FileNotFoundError(f'Offline: missing {index}. Restore the CRAIG index or run without --offline.')
         subprocess.run(['curl', '-fsSL', '-X', 'PROPFIND', '-H', 'Depth: 1', '-u', 'opendata:',
                         URL, '-o', str(index)], check=True)
     sizes = {name: int(size) for name, size in re.findall(
         r'(\d{4}-\d{5})\.laz.*?<d:getcontentlength>(\d+)', index.read_text('utf8'))}
+    if not sizes:
+        raise ValueError(f'No LAZ records in {index}. Check the cached CRAIG index.')
     weights = {}
     for pts, ys, tags in pickle.loads(Path('.geo/TRONCON_DE_ROUTE.pkl').read_bytes()):
         if tags['ETAT'] != 'En service':
@@ -110,12 +114,13 @@ def main():
     parser.add_argument('--offline', action='store_true')
     parser.add_argument('--limit', type=int)
     args = parser.parse_args()
+    files = candidates(args.offline)[:args.limit]
     raw.mkdir(exist_ok=True, parents=True)
     reduced.mkdir(exist_ok=True, parents=True)
-    files = candidates()[:args.limit]
     print('Road tiles', len(files), 'GB', round(sum(w for k,w in files)/1e9, 2), flush=True)
     started = time.monotonic()
     errors = []
+    missing = []
     # Read a single public HTTP stream at a time. Reduce the previous tile in parallel.
     with ThreadPoolExecutor(max_workers=1) as pool:
         prev = None
@@ -125,6 +130,7 @@ def main():
             try:
                 path = fetch(name, size, args.offline)
                 if not path:
+                    missing.append(name)
                     continue
                 if prev:
                     try:
@@ -139,6 +145,11 @@ def main():
                 errors.append(name)
         if prev:
             prev.result()
+    if missing:
+        print(f'Offline: missing {len(missing)}/{len(files)} road tiles (neither LAZ nor reduced NPZ): '
+              + ', '.join(missing), file=sys.stderr, flush=True)
+        if len(missing) == len(files):
+            raise FileNotFoundError(f'No selected tiles in {raw} or {reduced}')
     if errors:
         raise RuntimeError(errors)
 

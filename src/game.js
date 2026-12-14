@@ -11,6 +11,7 @@ import { waterHeight, plunge, sink } from './splash.js'
 import { road, laneCount, laneOffset, segmentAt, wrap, axis, chunks, delta, locate, nearest, highway, crossing, junctions, network, width, bounds, trafficPose, trafficTravel, junctionPath } from './road.js'
 import { transitNear } from './transit.js'
 import { scan, ahead, state, forbiddenEntry } from './signals.js'
+import { patrol } from './police.js'
 
 export function newScore(record = 0) {
   return { total: 0, record, pending: 0, multiplier: 1, time: 0, message: '', flash: 0 }
@@ -94,6 +95,7 @@ function exits(game, t) {
       if (e.id === route.id && Math.abs(e.s - end) < 0.01) continue
       const q = segmentAt(wrap(e.s + dir * 0.6))
       if (q.private || !legalDirection(q.s,dir) || other.size < 25) continue
+      if (game.worksites?.closed(e.s,dir,55)) continue
       const turn = turnOf(q.yaw + (dir < 0 ? Math.PI : 0), heading)
       if (Math.abs(turn) > 2) continue
       const weight = (Math.cos(turn) + 1.08) ** 2 * (q.major ? 1.7 : 1)
@@ -155,6 +157,20 @@ function* spawnPoints(game, chunk, spacing) {
   }
 }
 
+// Initial traffic is seeded before the local feed arrives. Clear only
+// parked-in-time spawn positions. Once a driver is moving, let it leave
+// the zone at the reduced speed instead of popping it out of existence.
+export function setWorksites(game,sites) {
+  game.worksites=sites
+  if(game.sharedTraffic||game.elapsed!==0||!sites?.closures)return false
+  const clear=game.traffic.filter(t=>!sites.closed(t.s,t.direction,25))
+  if(clear.length===game.traffic.length)return false
+  game.traffic=clear
+  populate(game,true)
+  game.planning=0
+  return true
+}
+
 // Apply a menu change even when the player hasn't moved far enough to
 // stream in new streets. Keep the nearest cars and their current manoeuvres.
 export function setTrafficDensity(game, density) {
@@ -206,6 +222,7 @@ export function populate(game, initial, drivers) {
       const distance = Math.hypot(p.x - car.x, p.z - car.z)
       if (distance > 545 || distance < (initial ? 42 : 375)) continue
       if (drivers?.some(d => Math.hypot(p.x - d.car.x, p.z - d.car.z) < (d.initial ? 42 : 375))) continue
+      if (game.worksites?.closed(t.s,t.direction,25)) continue
       if (!fitInLane(traffic, t, spacing) || crossing(p.x, p.z, t.s, 1)) continue
       if (occupied.some(o => Math.abs(o.y - p.y) < 2.5 && Math.hypot(o.x - p.x, o.z - p.z) < 6)) continue
       traffic.push(t)
@@ -443,6 +460,7 @@ export function planTraffic(game, drivers = [game], transit = nearbyTransit(driv
     const t = traffic[index]
     const q = segmentAt(t.s)
     let desired = bendSpeed(t, q, cruiseSpeed(t, q, game.elapsed))
+    if (game.worksites) desired=game.worksites.speed(t.s,t.direction,desired)
     t.emergency = false
     let clear = t.wait <= 0 && !t.signal && !t.stun
     const count = Math.min(laneCount(t.s), laneCount(t.s + t.direction * 55))
@@ -1079,6 +1097,12 @@ export function advance(game, input, dt) {
   game.remainder = (game.remainder || 0) + dt
   while (game.remainder >= tick) {
     simulate(game, input, tick)
+    const blow = patrol(game, tick)
+    if (blow) {
+      if (game.score.pending) endCombo(game.score, true)
+      if (!game.impact || game.elapsed - game.impact.time > 0.16 || blow.severity > game.impact.severity + 1) game.impact = blow
+      game.cooldown = 0.8
+    }
     game.remainder -= tick
   }
 }

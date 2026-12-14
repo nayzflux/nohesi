@@ -5,49 +5,153 @@ Base cartographique adaptée fournie sous ODbL 1.0 dans src/map/ de l’archive 
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 https://download.bbbike.org/osm/bbbike/Lyon/
-Emprises, voies piétonnes, berges, rails, eau, espaces verts, commerces et mobilier.
+Emprises, chemins, berges, voies ferrées, quais, arrêts, eau, espaces verts,
+commerces, clôtures, mobilier, signalisation et passages piétons.
+Bancs et bornes-fontaines diffusés par la Métropole de Lyon, décembre 2026,
+© les contributeurs d’OpenStreetMap, ODbL 1.0.
+https://www.data.gouv.fr/datasets/bancs-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/bornes-fontaine-de-la-metropole-de-lyon
 
 Données publiques sous Licence Ouverte 2.0
-https://www.etalab.gouv.fr/licence-ouverte-open-licence/
+https://www.data.gouv.fr/pages/legal/licences/etalab-2-0
 
 IGN · BD TOPO 3.5 Rhône du 15 septembre 2026 et RGE ALTI 5 m du 10 août 2023
-https://geoservices.ign.fr/bdtopo
-https://geoservices.ign.fr/rgealti
+https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-TOPO
+https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_RGE-ALTI
 Tronçons routiers, altimétrie, hauteurs complémentaires du bâti.
+IGN · grille RAF20 pour la conversion des hauteurs du photomaillage en altitudes IGN69.
+https://geodesie.ign.fr/grilles-de-conversion
 
-Métropole de Lyon · maquettes 3D texturées 2018, géométrie et relevé des façades.
-Licence Ouverte 2.0. Extraction du 13 décembre 2026.
-Façades des neuf arrondissements de Lyon : travées, étages, fenêtres et couleurs
-mesurés sur les textures de la maquette. Aucune photographie n’est redistribuée.
-Les fenêtres, devantures, enseignes et éclairages sont dessinés par le jeu.
-Conversion 3D Tiles par le LIRIS et modèles particuliers extraits des archives CityGML.
+Métropole de Lyon · maquettes 3D texturées 2018, extraction du 13 décembre 2026.
+Bâtiments et ponts, conversion 3D Tiles par le LIRIS et archives CityGML.
+Les textures des neuf arrondissements servent à relever les ouvertures et les
+couleurs et à constituer des exemples annotés pour le détecteur de façades.
 https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon
 https://dataset-dl.liris.cnrs.fr/three-d-tiles-lyon-metropolis/2018/
 https://download.data.grandlyon.com/files/grandlyon/imagerie/2018/maquette/
 
-Métropole de Lyon, CRAIG, Sintégra, FEDER · modèles de terrain et de surface 2023
+Métropole de Lyon · photomaillage 3D, prises de vues de l’été 2023.
+Observations complémentaires de géométrie et d’aspect sur les zones étudiées.
+https://www.data.gouv.fr/datasets/photomaillage-3d-de-la-metropole-de-lyon
+
+Métropole de Lyon, CRAIG, Sintégra, FEDER · LiDAR, terrain et surface 2023.
+Sol, profils de voirie, soutènements, végétation et formes de toiture.
 https://drive.opendata.craig.fr/s/opendata?path=/altimetrie/2023_grand_lyon
 https://www.data.gouv.fr/datasets/modele-numerique-de-terrain-2023-de-la-metropole-de-lyon
-Nuage LiDAR 2023 de la Métropole de Lyon, retours classés sol pour le relief.
+https://www.data.gouv.fr/datasets/modele-numerique-de-surface-2023-de-la-metropole-de-lyon
 https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon
 
-Métropole de Lyon · arbres d’alignement, WFS abr_arbres_alignement.abrarbre, décembre 2026
-https://data.grandlyon.com/
+Métropole de Lyon · orthophotographie 2023, prises de vues GEOFIT.
+Passages piétons, lignes de STOP et toitures.
+https://www.data.gouv.fr/datasets/orthophotographie-2023-de-la-metropole-de-lyon
+Métropole de Lyon · orthophotographies nocturnes des 14 et 15 février 2023.
+Estimation de la teinte et de la luminosité relatives des rues.
+https://www.data.gouv.fr/datasets/orthophoto-nocturne-2023-debut-de-nuit-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/orthophoto-nocturne-2023-milieu-de-nuit-de-la-metropole-de-lyon
+Le jeu dessine ses matériaux, fenêtres, devantures et éclairages.
+Il ne distribue ni les photographies sources ni les nuages de points.
 
-Tronçons de la trame viaire de la Métropole de Lyon
-Producteur : Métropole de Lyon, extraction du 12 décembre 2026.
+Métropole de Lyon · relevés de voirie et de relief, WFS de décembre 2026.
+https://www.data.gouv.fr/datasets/chaussees-et-trottoirs-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/lignes-de-rupture-de-pente-3d-de-la-metropole-de-lyon
+
+Métropole de Lyon · Plan de corps de rue simplifié (PCRS), WFS du 13 décembre 2026.
+Profils de chaussée et de trottoir, pieds de façade, ouvrages, escaliers et voies ferrées.
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-limite-de-voirie
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-facade
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-mur
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-pile-de-pont
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-quai-fluvio-maritime
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-marche-escalier
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-rail
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-quai-rail
+Axes des arbres, supports de feux et d’éclairage, bornes, grilles, regards et mobilier.
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-arbre
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-affleurant-point
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-affleurant-enveloppe
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-enveloppe
+
+Métropole de Lyon · inventaires urbains, WFS de décembre 2026.
+https://www.data.gouv.fr/datasets/arbres-dalignement-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/corbeilles-de-rue-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/silos-a-verre-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/silos-dordures-menageres-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/silos-de-collecte-selective-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/bornes-a-compost-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/stations-velov-de-la-metropole-de-lyon
+Ville de Lyon · toilettes publiques, WFS de décembre 2026.
+https://www.data.gouv.fr/datasets/toilettes-publiques-de-la-commune-de-lyon
+
+Métropole de Lyon · trame viaire, extraction du 12 décembre 2026.
 https://www.data.gouv.fr/datasets/troncons-de-la-trame-viaire-de-la-metropole-de-lyon
 Couche géographique adr_voie_lieu.adraxevoie, service WFS de data.grandlyon.com.
-Licence Ouverte 2.0 – https://www.etalab.gouv.fr/licence-ouverte-open-licence/
-
 Le tracé historique sert de guide pour calculer la boucle sur le réseau IGN.
-Adaptations du jeu par projection locale, simplification, échantillonnage, lissage et compression.
-Les matériaux, le trafic, les raccords et certaines altitudes sont interprétés. Ne pas utiliser pour naviguer.
+
+SYTRAL Mobilités · réseau TCL. Horaires théoriques dérivés du GTFS du 13 décembre 2026
+au 12 avril 2027, Licence Mobilités de février 2021.
+https://transport.data.gouv.fr/datasets/horaires-theoriques-du-reseau-transports-en-commun-lyonnais
+https://data.grandlyon.com/portail/fr/assets/licences/Licence_mobilit%C3%A9s_V_02_2021.pdf
+Points d’arrêt et tracés directionnels OGC sous Licence Ouverte 2.0,
+rapprochés du réseau routier et du plan des lignes.
+https://www.data.gouv.fr/datasets/points-darret-du-reseau-transports-en-commun-lyonnais
+https://www.data.gouv.fr/datasets/lignes-de-bus-du-reseau-transports-en-commun-lyonnais
+https://www.data.gouv.fr/datasets/lignes-de-tramway-du-reseau-transports-en-commun-lyonnais
+
+Tracés complémentaires 66, RX, T7 et TS du plan · © contributeurs OpenStreetMap, ODbL 1.0.
+Les relations et les empreintes des sources sont indiquées dans src/map/timetable-paths.js.
+https://www.openstreetmap.org/copyright
 
 Option locale hors archive · données de positions TCL, SYTRAL Mobilités via data.grandlyon.com
 https://data.grandlyon.com/siri-lite/2.0/vehicle-monitoring.json
-Tracés directionnels des bus et tramways TCL, SYTRAL Mobilités via data.grandlyon.com
-https://www.data.gouv.fr/datasets/lignes-de-bus-du-reseau-transports-en-commun-lyonnais
-https://www.data.gouv.fr/datasets/lignes-de-tramway-du-reseau-transports-en-commun-lyonnais
 Le serveur local rapproche les positions des géométries publiées et le jeu interpole les mouvements.
 Aucune position temps réel ou donnée de compte n’est incluse dans les archives.
+
+Option en direct, hors archive · conditions du moment à Lyon, lues par le serveur du jeu
+Météo : Open-Meteo.com, CC BY 4.0
+https://open-meteo.com/
+Qualité de l’air : CAMS European Air Quality Forecast (Copernicus), via Open-Meteo, CC BY 4.0
+https://open-meteo.com/en/docs/air-quality-api
+État du trafic temps réel : Métropole de Lyon, data.grandlyon.com
+https://www.data.gouv.fr/datasets/etat-du-trafic-de-la-metropole-de-lyon-disponibilites-temps-reel
+L’indice affiché sur la tour Incity est une estimation, pas l’indice officiel d’Atmo Auvergne-Rhône-Alpes.
+Aucune de ces données n’est incluse dans les archives.
+
+Adaptations du jeu par projection locale, rapprochement, simplification,
+échantillonnage, lissage et compression. Certaines altitudes, les raccords,
+les matériaux et les implantations sont estimés. Le trafic et les cycles
+de feux sont simulés. Ne pas utiliser pour naviguer.
+
+Compléments de la carte au 14 décembre 2026
+Les données identifiées ici sont transformées pour la simulation. Les sources
+restent distinctes et les objets non observés peuvent être procéduraux.
+
+Métropole de Lyon · Licence Ouverte 2.0
+https://www.data.gouv.fr/datasets/orthophotographie-2023-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/amenagements-cyclables-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-proeminence-bati
+https://www.data.gouv.fr/datasets/toits-sur-toits-3d-2015-du-bati-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-point
+https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-lignes
+https://www.data.gouv.fr/datasets/mobilier-urbain-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/fontaines-deau-potable-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/chantiers-perturbants-de-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/travaux-engages-sur-la-metropole-de-lyon
+https://www.data.gouv.fr/datasets/lineaires-commerciaux-et-artisanaux-ou-toutes-activites-du-plu-h-de-la-metropole-de-lyon
+
+Fontaines ornementales, signalisation et boutiques · © contributeurs OpenStreetMap, ODbL 1.0
+https://www.data.gouv.fr/datasets/fontaines-ornementales-de-la-metropole-de-lyon
+https://www.openstreetmap.org/copyright
+
+Panoramax · IGN et OpenStreetMap France, annotations sémantiques et métadonnées,
+Licence Ouverte 2.0. Aucun cliché dans l’archive.
+https://www.data.gouv.fr/datasets/export-du-catalogue-global-des-photos-de-panoramax
+
+Végétation stratifiée 2018 · Bellec Arnaud et Boutreux Thomas, 2021,
+LabEx Intelligence des Mondes Urbains et École Urbaine de Lyon, ODbL 1.0.
+https://www.data.gouv.fr/datasets/vegetation-stratifiee-2018-de-la-metropole-de-lyon
+https://opendatacommons.org/licenses/odbl/1-0/
+
+Base Adresse Nationale (IGN et producteurs locaux) et Sirene (Insee et Métropole
+de Lyon) · Licence Ouverte 2.0. Entrées et enseignes issues des extractions de 2026.
+https://adresse.data.gouv.fr/data/ban/adresses/latest/csv
+https://www.data.gouv.fr/datasets/base-sirene-de-la-metropole-de-lyon

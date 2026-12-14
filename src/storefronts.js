@@ -1,12 +1,15 @@
+import { appendCommerce } from './commerce.js'
 import { nearest, road, width } from './road.js'
 import { clamp } from './physics.js'
 import { terrain, walkHeight } from './terrain.js'
 import { size, unpack } from './lyon.js'
 import details from './map/shop-details.js'
+import numbers from './map/commerce-numbers.js'
 import { inBuilding } from './placement.js'
 import { obstructs, volume } from './clearance.js'
 
 const profiles = unpack(details)
+const checkedNumbers = unpack(numbers)
 const streetKey = (name = '') => name.toLowerCase().normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '')
 
@@ -82,7 +85,11 @@ export function registerFronts(fronts, wall) {
   for (const [start, end] of supportedSpans(wall,y+.55,y+3.15,2.35)) {
     const record = wall.record
     // Keep the survey's absolute bay origin even if an arch split the wall.
+    const openings=wall.bands?.flatMap(row=>row
+      .filter(q=>base+q.y<y+2.35 && base+q.y+q.h>y+.8 && !(q.code&128))
+      .map(q=>({u:left+q.x,w:q.w,kind:q.code&3,h:q.h,arch:q.shape&15})))
     fronts.push({ start, end, dx, dz, plane, y, side, street: street.segment.id,
+      measured:!!wall.bands,openings,recess:Math.abs(wall.recess??0),
       streetKey:streetKey(street.segment.name), first:left+(record?.first ?? 0),
       pitch:record?.pitch, bays:record?.n, commercial:record?.ground >= 2 })
   }
@@ -110,8 +117,46 @@ for (const [row, colours, awning, labels] of [
   [0,[0x722725,0x80362c,0x623142],true,{butcher:'Boucherie',tobacco:'Tabac',perfumery:'Parfumerie',gift:'Cadeaux'}]
 ]) for(const [type,label] of Object.entries(labels)) trades.set(type,{row,colours,awning,label})
 
+// An OSM address often falls several metres behind the front door.
+// Prefer a measured display window even where the cadence above is quite
+// different, and reserve the actual porte cochere as an entrance.
+export function shopBay(front,left,right,desired,target) {
+  let best
+  const windows=front.openings??[]
+  for(const a of windows){
+    if(a.kind!==2 || a.w<1.78 || Math.abs(a.u-desired)>5.8)continue
+    const half=Math.min(target,a.w*.5+.055,right-a.u,a.u-left)
+    if(half<1.065 || 2*half<a.w-.3 && a.w<2*target+.2)continue
+    if(!best || Math.abs(a.u-desired)<Math.abs(best.u-desired))
+      best={u:a.u,half,opening:a,aligned:true}
+  }
+  if(best)return best
+  let spaces=[[left,right]]
+  for(const door of windows){
+    if(door.kind!==1 && !door.arch)continue
+    const a=door.u-door.w*.5-.16,b=door.u+door.w*.5+.16
+    spaces=spaces.flatMap(([l,r])=>b<=l||a>=r?[[l,r]]:[[l,a],[b,r]])
+  }
+  for(const [a,b] of spaces){
+    const half=Math.min(target,(b-a)*.5)
+    if(half<1.06)continue
+    let u=clamp(desired,a+half,b-half),aligned=false
+    if(front.pitch && front.bays && !front.measured){
+      const bay=clamp(Math.round((u-front.first)/front.pitch),0,front.bays-1)
+      const centre=front.first+bay*front.pitch
+      if(centre>=a+half && centre<=b-half && Math.abs(centre-u)<.65){
+        u=centre
+        aligned=true
+      }
+    }
+    const error=Math.abs(u-desired)+.34*(target-half)
+    if(!best || error<best.error)best={u,half,aligned,error}
+  }
+  return best
+}
+
 // Buildings are indexed by their centroid, shops by their OSM point.
-export function shopLocations(tile) {
+export function shopLocations(tile,includeCommerce=true) {
   const fronts = []
   const candidates = []
   for (let i = -1; i <= 1; i++) {
@@ -148,6 +193,7 @@ export function shopLocations(tile) {
     for (const wall of fronts) {
       const { dx, dz, plane, y, side, start, end } = wall
       const depth = pz * dx - px * dz - plane
+      if (wall.landmark && Math.abs(depth)>7)continue
       if (Math.abs(depth) > 18 || depth * side > 3.5) continue
       const desired=px*dx+pz*dz
       // Two neighbouring businesses may share a long wall. Fit the next
@@ -158,36 +204,43 @@ export function shopLocations(tile) {
         if (desired>centre) left=Math.max(left,centre+other.half+.06)
         else right=Math.min(right,centre-other.half-.06)
       }
-      const half = Math.min(type==='supermarket'?3.1:2.1, (right-left)/2)
-      if(half<1.06)continue
-      let u = clamp(desired, left+half, right-half)
-      let aligned=false
-      if (wall.pitch && wall.bays) {
-        const bay=clamp(Math.round((u-wall.first)/wall.pitch),0,wall.bays-1)
-        const centre=wall.first+bay*wall.pitch
-        if(centre>=left+half && centre<=right-half && Math.abs(centre-u)<.65){
-          u=centre
-          aligned=true
-        }
-      }
+      const fit=shopBay(wall,left,right,desired,type==='supermarket'?3.1:2.1)
+      if(!fit)continue
+      const {half,u,opening,aligned}=fit
       const x = u * dx - plane * dz
       const z = u * dz + plane * dx
       const streetMatch=!!streetName && streetName===wall.streetKey
       const distance = Math.hypot(x-px,z-pz)
       const score = distance + (streetMatch ? -3 : wall.street === street.segment.id ? 0 : 4)
-        - (wall.commercial ? .7 : 0)
+        - (wall.commercial ? .7 : 0) - (opening ? 1.65 : 0)
       if (distance > 18 || score > 18 || score >= (best?.score ?? Infinity)) continue
       if (shops.some(s => Math.hypot(s.x - x, s.z - z) < s.half + half)) continue
       const yaw = Math.atan2(dz * side, dx * side)
-      if(inBuilding(x-dz*side*.54,z+dx*side*.54,y+1,.08,.5))continue
+      const margin=(wall.recess??0)+.54
+      if(inBuilding(x-dz*side*margin,z+dx*side*margin,y+1,.08,.5))continue
       // Check the entire projection at corners, including the awning.
       if(obstructs(volume(x-dz*side*.5,y+1.5,z+dx*side*.5,half*2,3.3,1,yaw),.055,-.13,3.7))continue
       if(Math.abs(walkHeight(x-dz*side*.66,z+dx*side*.66,y)-y)>.6)continue
-      best = { x, z, y, yaw, half, text, type, trade, score, wall, owner, aligned, streetMatch,
+      best = { x, z, y, yaw, half, text, type, trade, score, wall, owner, aligned, opening, streetMatch,
+        named:!!(full || name),
         number:streetMatch?number:'', cuisine, terrace:!!(flags&2), noATM:!!(flags&4) }
     }
-    if (best) shops.push(best)
+    if (best) {
+      // An exact sign and trade match gives a public BAN house number, but
+      // does not change any OSM allocation or turn an inner bay into a shop.
+      if (includeCommerce && !number && !best.wall.landmark) {
+        const link = checkedNumbers[X+','+Z+','+type]
+        if (link && streetKey(link[0])===best.wall.streetKey &&
+            Math.hypot(best.x-link[2]/10,best.z-link[3]/10)<7) {
+          best.streetMatch=true
+          best.number=link[1]
+          best.numberSource='ban'
+        }
+      }
+      shops.push(best)
+    }
   }
+  if(includeCommerce)appendCommerce(tile,fronts,shops,trades,shopBay)
   return shops.filter(s=>s.owner===tile.key)
 }
 
@@ -210,7 +263,8 @@ export function storefront(shop, prop, board) {
   // The backing extends into the wall. Outward distances are normal to it.
   add(0, -0.61, 0.29, span, 1.24, 0.67, 0xb9a892)
   add(0, -0.71, 0.73, span, 1.14, 0.26, 0xcbb99c)
-  add(0, 1.4, 0.1, span, 3.25, 0.26, frame)
+  // Keep the glazed arch, the fanlight and the jambs visible above the sign.
+  if(!shop.opening?.arch || shop.opening.h<4.2)add(0, 1.4, 0.1, span, 3.25, 0.26, frame)
   add(0, 1.31, 0.25, span - 0.22, 2.12, 0.08, 0x284152)
   add(0, 1.95, 0.3, span - 0.24, 0.66, 0.03, 0x536d78)
   for (const u of [-half + 0.08, -0.46, 0.46, half - 0.08]) {

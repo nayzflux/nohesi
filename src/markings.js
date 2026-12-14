@@ -1,3 +1,5 @@
+import { paintYield } from './roadpaint.js'
+import { paintStop } from './ortho.js'
 import { decal } from './map-mesh.js'
 import { texture } from './graphics.js'
 import { road, width, nearest, segmentAt, wrap } from './road.js'
@@ -19,11 +21,15 @@ paint.map = texture(1024,512,ctx=>{
 // Map signs to their own approach, never to a crossing road or a deck below.
 export function priorities(tile,batch,crossings) {
   const seen=[]
-  for(const [kind,X,Z,extra] of tile.points) {
+  for(const [kind,X,Z,extra,,,,,signpost] of tile.points) {
     if(kind!=='give_way' && (kind!=='stop'||extra))continue
     const p=nearest(X/10,Z/10,-1,9,-1,undefined,q=>!q.fast&&!q.tunnel&&!q.bridge)
     if(!p || p.distance>width(p.s)+2.5)continue
-    const q=p.segment, dir=q.one||p.offset>=0?1:-1
+    const q=p.segment
+    const directed=signpost?.dir && Math.cos(q.yaw-signpost.heading)*signpost.dir>.94
+    const dir=q.one?1:directed?signpost.dir:p.offset>=0?1:-1
+    if(kind==='give_way' && paintYield(p,dir,batch,crossings))continue
+    if(kind==='stop' && paintStop(p,dir,batch,crossings))continue
     const s=wrap(p.s-dir*.8)
     if(segmentAt(s).id!==q.id || seen.some(t=>Math.abs(t-s)<3))continue
     const centre=road(s)

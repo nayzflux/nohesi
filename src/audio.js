@@ -20,6 +20,8 @@ export function engine() {
   let lastImpact
   let lastHonk = 0
   let klaxon
+  let wail
+  let lastFlash
   let lastGear = 1
   let wasRewinding = false
   let ready = false
@@ -146,6 +148,42 @@ export function engine() {
     klaxon.gain.setTargetAtTime(on ? 0.3 : 0, context.currentTime, 0.015)
   }
 
+  // Two-tone siren of the nearest patrol car: fainter with distance, on the side it comes from.
+  function siren(game, silent) {
+    const p = game.police
+    let level = 0, pan = 0
+    if (p?.chase && !silent) {
+      const { car } = game
+      let nearest = Infinity
+      for (const patrol of p.cars) {
+        const dx = patrol.x - car.x, dz = patrol.z - car.z
+        const distance = Math.hypot(dx, dz)
+        if (distance >= nearest) continue
+        nearest = distance
+        pan = clamp((dx * Math.cos(car.yaw) + dz * Math.sin(car.yaw)) / 12, -0.8, 0.8)
+      }
+      level = 0.17 / (1 + nearest / 45)
+    }
+    if (!wail) {
+      if (!level) return
+      const tone = context.createOscillator()
+      const filter = context.createBiquadFilter()
+      const gain = context.createGain()
+      const stereo = context.createStereoPanner()
+      tone.type = 'square'
+      filter.type = 'lowpass'
+      filter.frequency.value = 1700
+      gain.gain.value = 0
+      tone.connect(filter).connect(gain).connect(stereo).connect(master)
+      tone.start()
+      wail = { tone, gain, stereo }
+    }
+    const time = context.currentTime
+    wail.tone.frequency.setTargetAtTime(game.elapsed % 1.1 < 0.55 ? 435 : 580, time, 0.012)
+    wail.gain.gain.setTargetAtTime(level, time, 0.09)
+    wail.stereo.pan.setTargetAtTime(pan, time, 0.1)
+  }
+
   function play(name, level, pitch, pan = 0, wait = 0) {
     if (!clips[name]) return
     const source = context.createBufferSource()
@@ -215,6 +253,14 @@ export function engine() {
       passing = Math.max(passing, (1 - gap / 12) * unit(Math.abs(closing) / 32))
     }
     mix('pass', passing * 0.67 * drive, 1, 310 + 370 * passing)
+    siren(game, rewinding || !volume)
+    // The two clicks of a speed camera.
+    const flash = game.police?.flash
+    if (flash && flash !== lastFlash && game.elapsed - flash.time < 0.2 && !rewinding && volume) {
+      play('thump', 0.7, 3.4)
+      play('thump', 0.6, 3.9, 0, 0.24)
+    }
+    lastFlash = flash
 
     if (!rewinding && !wasRewinding && volume) {
       if (lastGear !== car.gear && car.shiftTime > 0) play('thump', 0.27, 1.6)

@@ -206,8 +206,8 @@ function vehicle(kind) {
 
 export function trams(scene) {
   const pool = new Map()
-  if (typeof location !== 'undefined' && location.origin === 'http://127.0.0.1:4178' &&
-      new URLSearchParams(location.search).has('tcl')) poll()
+  if (typeof location !== 'undefined' && location.protocol === 'http:' && location.hostname === '127.0.0.1' &&
+      new URLSearchParams(location.search).get('tcl') === '1') poll()
   return (camera, time) => {
     for (const entry of pool.values()) entry.used = 0
     for (const p of transitNear(camera.position, time, 330)) {

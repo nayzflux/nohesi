@@ -5,9 +5,11 @@ import { mesh, texture } from './graphics.js'
 
 const glow = texture(96, 96, ctx => {
   const gradient = ctx.createRadialGradient(48, 48, 0, 48, 48, 48)
+  // A small core and a faint skirt: the halo pass spreads what is bright.
   gradient.addColorStop(0, '#ffffffff')
-  gradient.addColorStop(0.27, '#ffffff90')
-  gradient.addColorStop(0.63, '#ffffff2a')
+  gradient.addColorStop(0.1, '#ffffffd0')
+  gradient.addColorStop(0.24, '#ffffff48')
+  gradient.addColorStop(0.55, '#ffffff10')
   gradient.addColorStop(1, '#ffffff00')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 96, 96)

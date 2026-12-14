@@ -3,7 +3,7 @@ import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { size } from '../src/lyon.js'
 import { evict } from '../src/terrain.js'
 import tiles from '../src/map/tiles.js'
-import { streetVersion } from './street-version.mjs'
+import { streetVersion, streetCache } from './street-version.mjs'
 import { auditTile, roadIndex, assertClear } from './street-audit.mjs'
 
 const start=performance.now()
@@ -11,8 +11,8 @@ const current=streetVersion()
 const version=process.argv.find(s=>s.startsWith('--version='))?.slice(10)??current
 if(!/^[a-f0-9]{16}$/.test(version))throw Error('Invalid street version')
 if(version!==current)console.warn('Comparing older packs against current road data',version,current)
-const dir=(process.argv.includes('--publish')?'dist':'.geo')+'/streets/'+version
-const cacheDir='.geo/streets/'+version
+const cacheDir=streetCache(version)
+const dir=process.argv.includes('--publish')?'dist/streets/'+version:cacheDir
 const cacheFile=cacheDir+'/clearance.json'
 const report='.geo/street-audit.json'
 mkdirSync(cacheDir,{recursive:true})
@@ -21,7 +21,7 @@ mkdirSync(cacheDir,{recursive:true})
 // geometry change. Independently hash each actual delivered binary.
 const hash=createHash('sha256').update(current).update(version)
 for(const name of ['scripts/check-street-packs.mjs','scripts/street-audit.mjs',
-  'src/retaining.js','src/retaining-backs.js','src/map/banks.js','src/map-mesh.js']){
+  'src/survey-walls.js','src/map/survey-walls.js','src/retaining.js','src/retaining-backs.js','src/map/banks.js','src/map-mesh.js']){
   hash.update(name)
   if(existsSync(name))hash.update(readFileSync(name))
 }

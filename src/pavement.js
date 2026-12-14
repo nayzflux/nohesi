@@ -1,3 +1,10 @@
+import { observedIntervals } from './roadpaint.js'
+import { walkNear, walkClearance } from './walk-openings.js'
+import { pavingMaterial, stoneSpan } from './setts.js'
+import { roadPaving } from './walk-survey.js'
+import { tileId } from './lyon.js'
+import { hasGrates } from './equipment.js'
+import { refineCrosswalks, paintSurvey } from './ortho.js'
 import { nearbySegments, nearest, width, road, wrap, segmentAt } from './road.js'
 import { reserve } from './clearance.js'
 import { decal } from './map-mesh.js'
@@ -83,11 +90,13 @@ export function crosswalks(tile) {
       a: road(s, -half), b: road(s, half)
     })
   }
+  refineCrosswalks(tile, result)
   crossings.set(tile, result)
   return result
 }
 
 export function paintCrosswalk(crossing, batch) {
+  if(paintSurvey(crossing,batch))return
   const { centre, dx, dz, len, s } = crossing
   const owner = segmentAt(s)
   // The stripes lie on the common surface of the junction, whichever street
@@ -217,6 +226,35 @@ export function shapes(q) {
 
 const apartBoxes = (a, b) => a[0] > b[1] || b[0] > a[1] || a[2] > b[3] || b[2] > a[3]
 
+// A portal can open halfway through a segment. Even if the overlap
+// centre is still on two levels, remove the coincident end of the strips.
+// Bisect only the two edges crossing the point of contact, retaining
+// the full carriageway beneath the upper one before the merge.
+function sharedEnd(common, q, other) {
+  const joined = ([x, z]) => Math.abs(surfaceY(q, x, z) - surfaceY(other.q, x, z)) < .001
+  const side = common.map(joined)
+  const inside = common[side.indexOf(true)]
+  if (!inside) return null
+  if (side.every(Boolean)) return other.p
+  const ends = []
+  for (let i = 0, j = common.length - 1; i < common.length; j = i++) {
+    if (side[i] === side[j]) continue
+    let a = common[side[i] ? i : j], b = common[side[i] ? j : i]
+    for (let n = 0; n < 12; n++) {
+      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+      if (joined(m)) a = m
+      else b = m
+    }
+    ends.push(a)
+  }
+  if (ends.length !== 2) return null
+  const [[x, z], [u, v]] = ends
+  const nx = z - v, nz = u - x
+  const scale = Math.sign((inside[0] - x) * nx + (inside[1] - z) * nz) / Math.hypot(nx, nz)
+  if (!Number.isFinite(scale) || !scale) return null
+  return split(other.p, x, z, nx * scale, nz * scale, INNER, INNER)[0]
+}
+
 // Remove from each outline of "mine" whatever a stronger outline covers on
 // the same level, and remember along each cut which street lies beyond it.
 function carve(mine, cutters, kind, limit) {
@@ -237,12 +275,16 @@ function carve(mine, cutters, kind, limit) {
         const above = sample(shape.q, x, z).y - sample(other.q, x, z).y
         // Streets that join close by are cut as one level a little further.
         const reach = kind !== 'road' && linked(shape.q, other.q) ? 2 : 1
+        let cutter = other.p
         if (above <= -limit[0] * reach || above >= limit[1] * reach) {
-          next.push(piece)
-          continue
+          cutter = kind === 'cut' && Math.abs(above) < 1.6 ? sharedEnd(common, shape.q, other) : null
+          if (!cutter) {
+            next.push(piece)
+            continue
+          }
         }
-        label ??= { k: kind, q: other.q, p: other.p }
-        next.push(...subtract(piece, other.p, label))
+        if (label?.p !== cutter) label = { k: kind, q: other.q, p: cutter }
+        next.push(...subtract(piece, cutter, label))
       }
       pieces = next
       if (!pieces.length) break
@@ -335,9 +377,9 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     return lift((1 - t) * (a.x + f.nax * start) + t * (b.x + f.nbx * end),
       (1 - t) * (a.z + f.naz * start) + t * (b.z + f.nbz * end), rise)
   }
-  const cobbles = q.section?.[3] === 1 && batch.slabs
-  const scale = cobbles ? 1.14 : 10
-  const tint = q.tunnel ? 0x99949a : cobbles ? 0x8c8580 : q.section?.[3]===2 ? 0xfff9e9 : 0xffffff
+  const cobbles = pavingMaterial(roadPaving(q))
+  const scale = cobbles ? stoneSpan : 10
+  const tint = q.tunnel ? 0x99949a : cobbles ? 0xffffff : q.section?.[3]===2 ? 0xfff9e9 : 0xffffff
   // Embed the road in the actual cut terrain. A curb of fixed depth leaves
   // a daylight gap across trenches, sloping crossroads and parking ramps.
   const exposed = reserve(batch,{roads:nearby,margin:-.065,bottom:.095,top:4.15})
@@ -347,7 +389,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
   const under=nearby.filter(j=>j!==q)
   const deep=under.filter(j=>Math.max(j.a.y,j.b.y)<Math.min(a.y,b.y)-1.8)
   const lining=deep.length ? reserve(batch,{roads:deep,margin:.31,bottom:-.27,top:4.28,tunnelTop:6.1}) : batch
-  const support=reserve(lining,{roads:under,margin:.025,bottom:.165,top:4.28,tunnelTop:6.1})
+  let support=reserve(lining,{roads:under,margin:.025,bottom:.165,top:4.28,tunnelTop:6.1})
   function skirt(p,r,shade=0x9b9186) {
     if (!landHeight) return
     const span = Math.hypot(p[0]-r[0],p[2]-r[2])
@@ -382,7 +424,33 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     for (const strip of slices(outline, a.x, a.z, dx, dz, step, INNER)) {
       cells.push(...slices(strip, a.x, a.z, -dz, dx, step * 1.25, INNER))
     }
-    return cells
+    if (worst < .025) return cells
+    // At a slip road a metre-wide triangle can still bridge a curved
+    // shoulder. Bisect only edges that miss the actual surface by >2 cm.
+    // The test uses both endpoints symmetrically so adjacent triangles
+    // agree. Only the original boundary carries a kerb, skirt or cut.
+    const fine = []
+    const inner = p => [p[0], p[1], INNER]
+    function refine(tri, depth) {
+      let cut = -1, error = .02
+      if (depth < 7) for (let i = 0; i < 3; i++) {
+        const u = tri[i], v = tri[(i + 1) % 3]
+        if ((u[0] - v[0]) ** 2 + (u[1] - v[1]) ** 2 < .0625) continue
+        const mid = height((u[0] + v[0]) / 2, (u[1] + v[1]) / 2)
+        const gap = Math.abs(mid - (height(u[0], u[1]) + height(v[0], v[1])) / 2)
+        if (gap > error) { cut = i; error = gap }
+      }
+      if (cut < 0) return fine.push(tri)
+      const u = tri[cut], v = tri[(cut + 1) % 3], w = tri[(cut + 2) % 3]
+      const mid = [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, u[2]]
+      refine([u, inner(mid), w], depth + 1)
+      refine([mid, v, inner(w)], depth + 1)
+    }
+    for (const cell of cells) for (let i = 1; i + 1 < cell.length; i++) {
+      refine([i === 1 ? cell[0] : inner(cell[0]), cell[i],
+        i + 2 === cell.length ? cell[i + 1] : inner(cell[i + 1])], 0)
+    }
+    return fine
   }
   const edges = (cell, visit) => {
     for (let i = 0; i < cell.length; i++) visit(cell[i], cell[(i + 1) % cell.length], cell[i][2])
@@ -465,7 +533,7 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     const fraction = 2 * lane / count - 1
     const period = q.fast ? 13 : 7
     const intervals = clearIntervals(plane(0, fraction), plane(1, fraction), obstacles, 0.8)
-    for (const [start, end] of intervals) {
+    for (const [start, end] of observedIntervals(q, lane, intervals, band)) {
       for (let d = Math.floor((q.s + start * len) / period) * period - q.s; d < end * len; d += period) {
         const from = Math.max(start, d / len)
         const to = Math.min(end, (d + period * 0.42) / len)
@@ -502,6 +570,8 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
       for(let d=Math.ceil((q.s+from*len+.25)/28)*28-q.s;d<to*len-.25;d+=28){
         const t=d/len
         if(walk(t)<.66)continue
+        const [gx,,gz]=point(t,side,.39*side)
+        if(hasGrates(tileId(gx,gz)))continue
         // Flush cast-iron storm grate.
         exposed.prop(...point(t,side,.39*side,.129),.35,.02,.46,0x665f58,q.yaw)
         for(let i=-2;i<=2;i++)
@@ -510,6 +580,12 @@ export function streetSurface(q, batch, asphalt, crossings = [], landHeight) {
     }
   }
 
+  // Carve only the upper footway, with enough headroom for the measured
+  // approach below it. A vehicle lane or bridge deck is never part of this cut.
+  if(!q.bridge&&!q.tunnel){
+    const paths=walkNear((q.a.x+q.b.x)/2,(q.a.z+q.b.z)/2,q.len*.5+q.width+7)
+    support=walkClearance(support,paths,.04,.078,3.8)
+  }
   // Pavements: a stone kerb along every carriageway they meet, slabs behind.
   const probe = { t: 0, c: 0, w: 0, y: 0 }
   for (const { p: outline, shape } of pavements(q)) {

@@ -39,7 +39,9 @@ probe.model = (tile, id, layout, points, indices) => {
     const [signed, covered] = area.get(g)
     const mid = (g.left + g.right) / 2
     const street = ground(mid * g.dx - g.plane * g.dz, mid * g.dz + g.plane * g.dx)
-    walls.push([g.dx, g.dz, g.plane, g.left, g.right, g.base, g.top, signed, covered, street].map(round))
+    // Rotating the complete Lyon coordinate by a rounded normal shifts
+    // windows by metres at the edge of town. Keep the two unit vectors.
+    walls.push([g.dx, g.dz, ...[g.plane, g.left, g.right, g.base, g.top, signed, covered, street].map(round)])
   }
   total += walls.length
   current.models.push({ id, x: round(x / points.length), z: round(z / points.length), walls })

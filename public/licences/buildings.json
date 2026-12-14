@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "tileMetres": 240,
+  "encoding": "zlib+JSON",
+  "key": "floor(x/240)*1000+floor(z/240)",
+  "location": "buildings/<sha256-truncated-20>.bin",
+  "shape": {
+    "schema": 2,
+    "panels": "Model order, null for bridges. [meshStamp, signedFacePlan, optionalRepair]. Each signed reference gives the first triangle of a shared wall plus one. Zero omits the face. Negative means inclined (texture only). A repair contains [retiredTriangles, originalVertexIdsForPatches, firstPassVertexCount]. Placement and masking remain live.",
+    "observations": "Same object order as confidence. [surveySlots, slotsWithReadings, slotsFrom2023, flags]. Counts are zero for missing surveys. Flag 1 is a matching roof record (colour may be the only attribute). Flag 2 is a facade setback record. These are source records, not proofs of visibility.",
+    "hulls": "CityGML model order. Null for bridges and empty shells. Otherwise [minYdm,maxYdm,projectedTriangleIds]. Masked models are reevaluated after removing retired faces.",
+    "caps": "Active footprint order after municipal replacements. [footprintKey,triangleVertexIds] in outer ring and holes, omitting duplicate closing points.",
+    "confidence": "Evidence mask per source object. All model indices followed by all active footprint indices. Object presence does not mean every facade was measured. Confidence grades describe evidence, not calibrated probabilities.",
+    "bits": {
+      "2": "At least one layout record from the facade survey is available for this identifier. Fitted and inferred openings can coexist.",
+      "3": "Bridge record. Not a building collision shell.",
+      "0-1": {
+        "0": "OSM footprint",
+        "1": "CityGML Lyon model",
+        "2": "municipal CityGML extension"
+      }
+    },
+    "gradeByMask": {
+      "0": "outline",
+      "1": "surveyed-volume",
+      "2": "surveyed-volume",
+      "4": "outline-with-facade",
+      "5": "volume-with-facade",
+      "6": "volume-with-facade",
+      "9": "infrastructure",
+      "10": "infrastructure",
+      "13": "infrastructure",
+      "14": "infrastructure"
+    }
+  },
+  "sources": {
+    "osm": "https://www.openstreetmap.org/copyright",
+    "citygml": "https://www.data.gouv.fr/datasets/maquettes-3d-texturees-2018-des-communes-de-la-metropole-de-lyon",
+    "conversion": "https://dataset-dl.liris.cnrs.fr/three-d-tiles-lyon-metropolis/2018/",
+    "mesh": "https://www.data.gouv.fr/datasets/photomaillage-3d-de-la-metropole-de-lyon",
+    "lidar": "https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon"
+  },
+  "attribution": "lyon.txt"
+}

@@ -1,13 +1,13 @@
 import { mkdirSync, existsSync, writeFileSync, renameSync, copyFileSync, statSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
-import { streetVersion } from './street-version.mjs'
+import { streetVersion, streetCache } from './street-version.mjs'
 import tiles from '../src/map/tiles.js'
 import { size } from '../src/lyon.js'
 import { recordStreets } from '../src/street-pack.js'
 import { evict, terrain, streetBorders, streets } from '../src/terrain.js'
 
 const version = streetVersion()
-const cache = '.geo/streets/' + version
+const cache = streetCache(version)
 const dest = 'dist/streets/' + version
 const save = process.argv.includes('--publish')
 mkdirSync(cache, { recursive:true })

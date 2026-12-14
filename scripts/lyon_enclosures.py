@@ -81,10 +81,10 @@ class Survey(osmium.SimpleHandler):
         self.lines.append((path.simplify(.12), code, round(10 * min(h, 6 if code == 3 else 3.8))))
 
 
-def exclusions(doors):
+def exclusions(doors, *, retainers=True):
     cuts = list(doors)
     for k, path, width, bridge, _ in pickle.loads((root / 'paths.pkl').read_bytes()):
-        if bridge:
+        if bridge or (not retainers and k == 'retaining_wall'):
             continue
         if k in ('quay', 'retaining_wall'):
             half = .46

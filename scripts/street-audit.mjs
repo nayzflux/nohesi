@@ -1,3 +1,5 @@
+import { dressed, pebbles, pavers } from '../src/setts.js'
+import { decodeSurveyWalls, drawSurveyWall } from '../src/survey-walls.js'
 import { lanes } from '../src/pavement.js'
 import { contains } from '../src/polygons.js'
 import { decal } from '../src/map-mesh.js'
@@ -42,7 +44,7 @@ function polygonArea(part,[x,y,z]){
 export function inspectTile(key,index) {
   const hits=new Map(),counts={surface:0,wall:0,retaining:0,prop:0}
   const asphalt={},slabs={}
-  let retaining=false, color
+  let retaining=false, survey=false, color
   function probe(points,kind,rise=0) {
     counts[kind]++
     let left=Infinity,right=-Infinity,near=Infinity,far=-Infinity,min=Infinity,max=-Infinity
@@ -69,7 +71,12 @@ export function inspectTile(key,index) {
           const part=prism(contact,q,-.35,bottom,2.2+rise)??contact
           const center=part.reduce((a,p)=>a.map((v,i)=>v+p[i]/part.length),[0,0,0])
           const [x,y,z]=center
-          const depth=q.width-Math.abs((z-q.a.z)*q.dx-(x-q.a.x)*q.dz)
+          // Use the physical edge of the same tapered section as prism().
+          // The 35 cm audit inset selects contacts, it does not move the kerb.
+          const along=(x-q.a.x)*q.dx+(z-q.a.z)*q.dz
+          const offset=Math.abs((z-q.a.z)*q.dx-(x-q.a.x)*q.dz)
+          const start=q.a.half??q.width,end=q.b.half??q.width
+          const depth=start+(end-start)*along/q.len-offset
           const h=y-surfaceY(q,x,z)
           const area=polygonArea(part,center)
           // Quantization leaves mm-wide slivers on previously clipped faces.
@@ -78,7 +85,7 @@ export function inspectTile(key,index) {
           // owns the surface. Keep small pavement seams for inspection.
           // An overhead road covering the bore axis is also an obstruction.
           const covered=lanes(q).some(({p})=>contains(p,x,z,-.002))
-          const overhead=q.tunnel && q.width-depth<.9 && h>=1.5
+          const overhead=q.tunnel && offset<.9 && h>=1.5
           const blocking=covered && (kind!=='surface'||overhead) && h-rise<2.2
           const id=kind+'/'+q.s+'/'+color+'/'+blocking
           if(!hits.has(id)||area>hits.get(id).area)hits.set(id,{key,kind,s:q.s,name:q.name,x,y,z,h,depth,area,rise,
@@ -90,7 +97,7 @@ export function inspectTile(key,index) {
     face(a,b,c,d,ink,material){
       if(material===decal||material===paint)return
       color=ink
-      const kind=retaining?'retaining':material===asphalt||(material===slabs&&ink===0x8c8580)?'surface':'wall'
+      const kind=survey?'pcrs':retaining?'retaining':material===asphalt||material===dressed||material===pebbles||material===pavers||(material===slabs&&ink===0x8c8580)?'surface':'wall'
       if(d)probe([a,c,d],kind)
       probe([a,b,c],kind)
     },
@@ -100,7 +107,16 @@ export function inspectTile(key,index) {
       probe(box.corners,'prop',box.rise)
     }
   }
-  return {batch,asphalt,counts,hits,retaining(){retaining=true;drawRetaining(key,batch)}}
+  return {batch,asphalt,counts,hits,retaining(){
+    retaining=true
+    drawRetaining(key,batch)
+    const panels=decodeSurveyWalls(key)
+    if(panels.length){
+      counts.pcrs=0
+      survey=true
+      for(const w of panels)drawSurveyWall(w,batch)
+    }
+  }}
 }
 
 export function auditTile(key,bytes,index){
@@ -112,6 +128,8 @@ export function auditTile(key,bytes,index){
 }
 
 export function assertClear(hits) {
-  const blocked=hits.filter(hit=>hit.blocking)
+  // A lateral intrusion by a deck can miss a car centred on the
+  // lower lane and still be visible or driveable from the other side.
+  const blocked=hits.filter(hit=>hit.blocking || hit.kind==='surface')
   if(blocked.length)throw Error('Street clearance failed ('+blocked.length+'). '+JSON.stringify(blocked.slice(0,3)))
 }

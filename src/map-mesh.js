@@ -1,5 +1,8 @@
 import * as T from 'three'
+import { capTopology } from './building-topology.js'
 import { canopy } from './foliage.js'
+import { campusResolution, campusFrame, bleedCampusEdges, paintCampus } from './campus-grounds-paint.js'
+import { sportsResolution, paintSports } from './map/sports.js'
 
 let foliage
 export const sharedCanopy = () => foliage ??= canopy()
@@ -22,13 +25,17 @@ const landMaterial=new T.MeshLambertMaterial({vertexColors:true})
 // Paint mapped gardens and squares from the original polygon rings. The
 // resolution of a colour boundary is independent of the height samples.
 function landCover(x,z,span,areas) {
-  if(typeof document==='undefined'||!areas?.some(([kind])=>kind!=='water'))return landMaterial
+  const res=campusResolution(x,z,span)||sportsResolution(x,z,span)
+  if(typeof document==='undefined'||(!res&&!areas?.some(([kind])=>kind!=='water')))return landMaterial
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=512
+  canvas.width=canvas.height=res||512
   const ctx=canvas.getContext('2d')
-  ctx.scale(512/span,512/span)
-  ctx.translate(-x,-z)
-  for(const [kind,rings] of areas) {
+  const frame=res?campusFrame(ctx,x,z,span):null
+  if(!frame) {
+    ctx.scale(canvas.width/span,canvas.height/span)
+    ctx.translate(-x,-z)
+  }
+  for(const [kind,rings] of areas??[]) {
     if(kind==='water')continue
     ctx.fillStyle=kind==='green'?'#829954':kind==='bellecour'?'#d89a69':'#cbbfa7'
     ctx.beginPath()
@@ -38,9 +45,13 @@ function landCover(x,z,span,areas) {
       ctx.closePath()
     }
     ctx.fill('evenodd')
+    if(frame)bleedCampusEdges(ctx,rings,x,z,span)
   }
+  if(res)paintCampus(ctx,x,z,span)
+  if(res)paintSports(ctx,x,z,span)
   const mat=landMaterial.clone()
   mat.map=new T.CanvasTexture(canvas)
+  frame?.(mat.map)
   mat.map.colorSpace=T.SRGBColorSpace
   mat.userData.local=true
   mat.onBeforeCompile=shader=>{
@@ -151,6 +162,9 @@ export function batch() {
     }
   }
   function prop(x,y,z,w,h,d,tint,yaw=0,shape='box',pitch=0,roll=0) {
+    // Close mouldings are cullable in small street sections independently
+    // of the block. The shader keeps drawing the same openings at any range.
+    if (shape==='joinery')shape='joinery/'+Math.floor(x/65)+'/'+Math.floor(z/65)
     if (!props.has(shape)) props.set(shape,[])
     props.get(shape).push([x,y,z,w,h,d,tint,yaw,pitch,roll])
   }
@@ -173,7 +187,8 @@ export function batch() {
     for (const [shape,items] of props) {
       if (shape === 'foliage') sharedCanopy()
       const tree = shape === 'foliage'
-      const geometry = tree ? foliage.geometry : shapes[shape]
+      const trim=shape.startsWith('joinery/')
+      const geometry = tree ? foliage.geometry : trim ? shapes.box : shapes[shape]
       const material = tree ? foliage.material : paint
       const m = new T.InstancedMesh(geometry, material, items.length)
       items.forEach(([x,y,z,w,h,d,tint,yaw,pitch,roll],i)=>{
@@ -185,21 +200,20 @@ export function batch() {
         m.setColorAt(i,color(tint))
       })
       m.castShadow=true
-      m.receiveShadow = !tree
+      if(trim){
+        m.computeBoundingSphere()
+        ;(group.userData.joinery??=[]).push(m)
+      }
+      // Crowns shade one another and stand in the shadow of the buildings like everything else.
+      m.receiveShadow = true
       group.add(m)
     }
     return group
   }
-  return {face,prop,relief,finish,terrainMesh:true}
+  return {face,prop,decoration:prop,relief,finish,terrainMesh:true}
 }
 
 export function polygon(rings,emit) {
-  const contours=rings.map(r=>{
-    const a=[]
-    for(let i=0;i<r.length;i+=2) a.push(new T.Vector2(r[i]/10,r[i+1]/10))
-    return a
-  })
-  const triangles=T.ShapeUtils.triangulateShape(contours[0],contours.slice(1))
-  const points=contours.flat()
-  for (const [a,b,c] of triangles) emit(points[a],points[b],points[c])
+  const {points,faces}=capTopology(rings)
+  for(let i=0;i<faces.length;i+=3) emit(points[faces[i]],points[faces[i+1]],points[faces[i+2]])
 }

@@ -83,17 +83,17 @@ export function streetLighting(scene) {
         const y = points[i + 1]
         const z = points[i + 2]
         const distance = Math.hypot(x - focus.x, y - focus.y, z - focus.z)
-        if (distance < 45) nearby.push({ x, y, z, distance })
+        if (distance < 45) nearby.push({ x, y, z, distance, reading: inside ? undefined : group.userData.readings?.[i/3] })
       }
     }
     nearby.sort((a, b) => a.distance - b.distance)
     const limit = nearby[lights.length]?.distance ?? 45
     for (let i = 0; i < lights.length && i < nearby.length; i++) {
-      const { x, y, z, distance } = nearby[i]
+      const { x, y, z, distance, reading } = nearby[i]
       const light = lights[i]
       light.position.set(x, y - 0.34, z)
-      light.color.set(inside ? 0xffe6be : 0xffca82)
-      light.intensity = intensity * (inside ? 24 : 82) * Math.min(1, (limit - distance) / 5)
+      light.color.set(inside ? 0xffe6be : reading?.color ?? 0xffca82)
+      light.intensity = intensity * (inside ? 24 : 82*(reading?.intensity??1)) * Math.min(1, (limit - distance) / 5)
     }
   }
 }

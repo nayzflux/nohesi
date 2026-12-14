@@ -24,9 +24,13 @@ test('Leaving the M7 for the Rhône has a free fall, water contact and delayed r
   assert.equal(level,162.3)
   assert.ok(car.air && car.y>level+2)
   assert.equal(game.splash,null)
-  advance(game,neutral,.57)
+  // The new shoreline changes the instant the first tyre strikes. The
+  // chassis still has vertical momentum at that point. Test the complete
+  // transition independently of the exact frame that touches the water.
+  while(!game.splash && game.elapsed<1.32)advance(game,neutral,1/120)
   const entry=game.splash
-  assert.ok(entry && entry.time>1 && entry.y===level)
+  assert.ok(entry && entry.time>1 && entry.time<1.32 && entry.y===level)
+  advance(game,neutral,.1)
   assert.ok(car.y<level && car.speed>0)
   advance(game,{...neutral,gas:1},immersionTime-.25)
   assert.equal(game.splash,entry)

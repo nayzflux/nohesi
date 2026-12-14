@@ -2,6 +2,8 @@ import { clamp } from './physics.js'
 import { unpack, tileId } from './lyon.js'
 import data from './map/streets.js'
 import decks from './map/decks.js'
+import margins from './map/margins.js'
+import kerbs from './map/kerbs.js'
 import constraints from './map/clearances.js'
 import { align } from './alignment.js'
 
@@ -734,6 +736,45 @@ for(const route of network)for(const q of route.segments){
     q.width=((q.a.half??q.width)+(q.b.half??q.width))*.5
 }
 tubeWidths.clear()
+
+// Sparse deltas in centimetres, measured after fitting facades and decks.
+// Each row changes one shared interior vertex. Keep the centreline, junction
+// tables and the raw deck survey independent of this refinement.
+if (adjusted?.heights && kerbs.data) {
+  for (const [id, profile] of Object.entries(unpack(kerbs.data))) {
+    const route = network[id]
+    if (!route || route.samples.length !== profile[0]) throw Error('Rebuild Lyon kerb profiles')
+    const {samples,segments} = route
+    for (let k=1; k<profile.length; k+=4) {
+      const i=profile[k], p=samples[i], q=segments[i]
+      p.half += profile[k+1]/100
+      if (profile[k+2]) p.leftWalk = walkWidth(q,-1,0) + profile[k+2]/100
+      if (profile[k+3]) p.rightWalk = walkWidth(q,1,0) + profile[k+3]/100
+    }
+    for (const q of segments) q.width=Math.min(q.width, ((q.a.half??q.width)+(q.b.half??q.width))*.5)
+  }
+}
+
+// Where the opposing edge of a bend lies in another road's headroom,
+// reserve a tapered margin on both profiles before building any meshes.
+if (adjusted?.heights && kerbs.data && margins.data) {
+  for (const [id, profile] of Object.entries(unpack(margins.data))) {
+    const route = network[id]
+    if (!route || route.samples.length !== profile[0]) throw Error('Rebuild Lyon margins')
+    const {samples,segments} = route
+    for (let k=1; k<profile.length; k+=2) {
+      const i=profile[k], p=samples[i]
+      // Portal detection must see the same approaching ribbons as the
+      // offline fitter, even after it has separated their shoulders.
+      p.preMarginHalf = p.half ?? segments.at(-1).width
+      p.half = Math.min(p.preMarginHalf,profile[k+1]/100)
+    }
+    for (const q of segments) {
+      q.preMarginWidth = q.width
+      q.width = Math.min(q.width, ((q.a.half??q.width)+(q.b.half??q.width))*.5)
+    }
+  }
+}
 
 export const destinations = [
   // The car park at the end of the square, facing back towards the city.

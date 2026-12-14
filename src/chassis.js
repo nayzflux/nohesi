@@ -65,6 +65,19 @@ export function beginSuspension(car, dt, scale) {
     car.pitch ??= Math.atan(Math.abs(slope) < 0.5 ? slope : 0)
     car.roll ??= Math.atan(Math.abs(bank) < 0.5 ? bank : 0)
   }
+  // A flip end over end followed by half a roll leaves the car on its wheels
+  // facing the other way. The handling model steers by the heading alone, so
+  // the heading is turned round and both half turns are taken out; the car
+  // keeps moving the way it was, which is now backwards for it.
+  if (Math.cos(car.pitch) < -0.5 && Math.cos(car.roll) < -0.5) {
+    const rest = angle => Math.atan2(Math.sin(angle - Math.PI), Math.cos(angle - Math.PI))
+    car.pitch = -rest(car.pitch)
+    car.roll = rest(car.roll)
+    car.pitchRate = -car.pitchRate
+    car.yaw += Math.PI
+    car.speed = -car.speed
+    car.lateral = -car.lateral
+  }
   // Keep the familiar small-angle struts near level. Once a wheel's
   // suspension axis points across the road, the hull carries the loads.
   const upright = Math.cos(car.pitch)*Math.cos(car.roll)

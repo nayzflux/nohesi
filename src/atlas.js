@@ -1,8 +1,11 @@
+import { searchShops } from './shop-search.js'
+import { searchAddresses } from './commerce-addresses.js'
 import { unpack, tileId, size } from './lyon.js'
 import water from './map/water.js'
 import { liveVehicles } from './tram.js'
 import { network, axis, road, destinations, zone } from './road.js'
 import { pick, metres } from './gps.js'
+import { bindTimetable } from './timetable-panel.js'
 
 const get = id => document.getElementById(id)
 const lime = '#d3ff39'
@@ -107,6 +110,7 @@ const ctx = canvas.getContext('2d')
 const scale = 0.068
 const spots = destinations.map(({ s }) => road(s))
 let pins = []
+let transport
 const buttons = []
 // The plan can be zoomed with the wheel and dragged; this is its window on the city.
 const initial = { zoom: 1, x: 735, z: 1015 }
@@ -141,7 +145,18 @@ export function overview(game, focus = -1) {
   drawStreets(ctx, undefined, plan.zoom, [...unproject(0, 0), ...unproject(960, 960)])
   const route=preview ?? guided
   drawRoute(ctx, route, 94/plan.zoom**.87, route?.index)
+  game.worksites?.paint(ctx,k)
   ctx.restore()
+  const [x,y]=project(game.car)
+  if(transport?.active){
+    pins=[]
+    transport.draw(ctx)
+  }else drawLocations(x,y,focus)
+  drawPosition(x,y,k,game.car.yaw)
+  buttons.forEach((button,index)=>button.classList.toggle('selected',focus===index))
+}
+
+function drawLocations(x,y,focus) {
   // Keep the map legible with a full live TCL feed, at every zoom.
   const markers = new Set()
   for (const v of liveVehicles) {
@@ -160,7 +175,6 @@ export function overview(game, focus = -1) {
     if (height < 20 && plan.zoom < 1.8) continue
     label(name, ...project({ x, z }), '#8294ad', height)
   }
-  const [x,y]=project(game.car)
   const occupied=[[x,y]]
   if (picked) occupied.push(project(picked))
   if (guided) occupied.push(project(guided))
@@ -215,9 +229,12 @@ export function overview(game, focus = -1) {
     ctx.fillStyle='#101621'
     ctx.fill()
   }
+}
+
+function drawPosition(x,y,k,yaw) {
   ctx.save()
   ctx.translate(x,y)
-  ctx.rotate(game.car.yaw)
+  ctx.rotate(yaw)
   ctx.beginPath()
   ctx.moveTo(0,-25)
   ctx.lineTo(-18,18)
@@ -238,7 +255,6 @@ export function overview(game, focus = -1) {
   ctx.fillRect(22,858,184,80)
   label(metres(bar),114,888,'#d1e1f3',23)
   ctx.fillRect(114-bar*k/2,912,bar*k,4)
-  buttons.forEach((button,index)=>button.classList.toggle('selected',focus===index))
 }
 
 const normalize = text=>text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()
@@ -277,12 +293,52 @@ export function bindMap(currentGame, start, onPick) {
     onPick(picked)
     refresh()
   }
+  transport=bindTimetable({plan,project,currentGame,choose,refresh})
   const input=get('streetSearch')
   const results=get('streetResults')
   const departures=get('departures')
-  function search(){
-    const filtering=Boolean(input.value.trim())
-    const found=filtering?matches(input.value,currentGame().car):[]
+  let request=0
+  async function search(){
+    const id=++request
+    const text=input.value.trim()
+    const filtering=Boolean(text)
+    const car=currentGame().car
+    const found=filtering?matches(text,car):[]
+    const shops=filtering?searchShops(text,car):[]
+    let addresses=[]
+    if(filtering&&/\d/.test(text)) {
+      // Only a numbered query loads the public entrance index. Never let
+      // an old response select a previous search when Enter is pressed.
+      departures.hidden=true
+      results.hidden=false
+      results.textContent='Recherche de l’adresse…'
+      addresses=await searchAddresses(text).catch(()=>[])
+      if(request!==id||input.value.trim()!==text)return
+    }
+    if(addresses.length||shops.length){
+      const entries=[], businesses=[]
+      for(const {label,x,z,street,exact} of [...addresses,...shops]){
+        const same=roads.get(street)
+        let at, gap=Infinity
+        for(const q of same??[]){
+          if(q.private||q.tunnel||q.bridge)continue
+          const d=Math.min(q.len,Math.max(0,(x-q.a.x)*q.dx+(z-q.a.z)*q.dz))
+          const away=Math.hypot(x-q.a.x-d*q.dx,z-q.a.z-d*q.dz)
+          if(away<gap){gap=away;at=q.s+d}
+        }
+        const shop=exact!==undefined
+        const target=gap<55?{s:at}:shop?null:pick(x,z)
+        if(!target||target.distance>160)continue
+        const item={label,s:target.s,distance:Math.hypot(car.x-x,car.z-z),shop}
+        if(!shop||exact)entries.push(item)
+        else businesses.push(item)
+      }
+      found.unshift(...entries)
+      // Keep street matches ahead of partial business names, but surface
+      // some storefronts even when a neighbourhood has many similar roads.
+      found.splice(Math.min(found.length,entries.length+4),0,...businesses)
+      if(entries.length)found.length=Math.min(10,found.length)
+    }
     departures.hidden=filtering
     results.hidden=!filtering
     results.replaceChildren()
@@ -293,6 +349,7 @@ export function bindMap(currentGame, start, onPick) {
     for(const spot of found) {
       const row=document.createElement('button')
       row.textContent=spot.label
+      if(spot.shop){row.dataset.shop='true';row.title=spot.label}
       const note=document.createElement('span')
       note.textContent=spot.distance===undefined?'Repère':metres(spot.distance)
       row.append(note)
@@ -381,6 +438,10 @@ export function bindMap(currentGame, start, onPick) {
   // A click anywhere selects the closest street; the caller offers to teleport or to be guided there.
   canvas.onclick = event => {
     if (moved) return
+    if (transport.active) {
+      const factor=canvas.width/canvas.clientWidth
+      if(transport.tap(event.offsetX*factor,event.offsetY*factor))return
+    }
     const index = findPin(event)
     if (index >= 0) {
       const { s, label, reverse } = destinations[index]

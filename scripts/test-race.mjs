@@ -6,7 +6,11 @@ import { createGameServer } from './server.mjs'
 import { loadWorld } from './rooms.mjs'
 
 async function start(){
-  if(process.argv[2]==='--local')return {resolvedUrls:{local:['http://127.0.0.1:4178/']}}
+  if(process.argv[2]==='--local'){
+    const port=Number(process.argv[3]??4178)
+    assert.ok(Number.isInteger(port)&&port>0&&port<65536)
+    return {resolvedUrls:{local:['http://127.0.0.1:'+port+'/']}}
+  }
   if(process.argv[2]!=='--server')return preview({build:{outDir:process.argv[2]??'dist'},preview:{host:'127.0.0.1',port:4192,open:false}})
   const httpServer=createGameServer({world:await loadWorld()})
   await new Promise((resolve,reject)=>httpServer.once('error',reject).listen(0,'127.0.0.1',resolve))

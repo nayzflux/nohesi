@@ -1,0 +1,32 @@
+RHÔNE RUSH   /   LYON
+Version Windows avec serveur local • Node.js 22 ou plus récent
+
+1. Extrais tout le ZIP dans un dossier accessible en écriture.
+2. Pour les positions TCL en direct, lance « Configurer TCL.cmd » une fois.
+   Utilise ton compte Data Grand Lyon autorisé à accéder au flux SIRI.
+   Si tu as déjà configuré tui_map sur ce PC, le lanceur sait le réutiliser.
+   Le nouveau compte est enregistré pour cet utilisateur Windows dans
+   %LOCALAPPDATA%\RhoneRush\tcl.xml. Pour le retirer, supprime ce fichier.
+3. Double-clique sur « Jouer.cmd ». Garde la console ouverte pendant la partie.
+   Si le navigateur ne s'ouvre pas, copie l'adresse affichée dans Chrome ou Edge.
+   Ctrl+C ou fermer la fenêtre du serveur arrête la partie.
+
+La ville est déjà compilée. Aucune installation npm, aucun téléchargement de
+carte. Les horaires intégrés restent disponibles sans compte. Les positions
+TCL, les conditions en direct et Street View demandent Internet. La console
+indique si le flux TCL est connecté. Les options de trafic et météo réels
+s'activent dans les réglages.
+
+Le serveur écoute uniquement sur ce PC. Ouvre la même adresse dans deux
+fenêtres pour tester un salon. Pour un LAN privé, depuis le dossier extrait,
+utilise PowerShell et la commande suivante. Le direct TCL reste local et
+n'est pas servi dans ce mode.
+
+  $env:RUSH_HOST='0.0.0.0'
+  node scripts/server.mjs
+
+Utilise http://ADRESSE-IP-DU-PC:4180/ sur le réseau privé.
+
+ZQSD ou flèches pour conduire, espace pour freiner, C pour la vue,
+M pour le son, L pour la caméra libre, R pour replacer la voiture, Échap
+pour les réglages. Données et licences dans dist/licences.

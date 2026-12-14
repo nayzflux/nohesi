@@ -10,7 +10,13 @@
 </head>
 <body>
   <canvas id="world" aria-label="Jeu de conduite sur les quais de Lyon"></canvas>
-  <button id="backToCar" hidden>Glisser pour tourner · Molette pour zoomer · <kbd>B</kbd> Reprendre</button>
+  <button id="backToCar" hidden></button>
+  <div id="pinBar" hidden>
+    <b id="pinLabel"></b>
+    <button id="pinGo">Se téléporter ici</button>
+    <button id="pinRoute">Itinéraire</button>
+    <button id="pinClear" aria-label="Retirer le repère">✕</button>
+  </div>
   <div id="hud">
     <header>
       <div class="brand"><i></i><i></i><i></i>RHÔNE<span>RUSH</span></div>
@@ -37,6 +43,14 @@
       </nav>
     </header>
     <div id="combo"><b id="message"></b><div id="pending"></div><div id="timer"></div></div>
+    <div id="lights"><i></i><i></i></div>
+    <div id="pursuit" hidden>
+      <div id="mirror" hidden></div>
+      <div class="alert"><b>POLICE</b><span id="pursuitGap"></span></div>
+      <div class="track"><div id="pursuitLost"></div></div>
+    </div>
+    <div id="trap" hidden><b id="trapLimit"></b><span>RADAR<br><i id="trapGap"></i></span></div>
+    <div id="flashed"></div>
     <div id="gps">
       <canvas id="map" width="380" height="380"></canvas>
       <div class="place">
@@ -145,7 +159,7 @@
         <div class="directory">
           <div class="searchBox">
             <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-            <input id="streetSearch" type="search" placeholder="Rue, place, quartier…" autocomplete="off" aria-label="Rechercher une rue ou un départ">
+            <input id="streetSearch" type="search" placeholder="Adresse, commerce, quartier…" autocomplete="off" aria-label="Rechercher une adresse, un commerce ou un départ">
           </div>
           <div class="directoryTitle"><small id="resultTitle">DÉPARTS RAPIDES</small><span id="resultCount"></span></div>
           <div id="departures"></div>
@@ -155,7 +169,7 @@
       <div id="mapActions">
         <div class="routeDetails" aria-live="polite">
           <b id="picked">Choisis une destination</b>
-          <span id="routeInfo">Clique sur la carte ou recherche une rue.</span>
+          <span id="routeInfo">Clique sur la carte ou recherche une adresse ou un commerce.</span>
         </div>
         <button id="unguide" hidden>Arrêter le guidage</button>
         <button id="teleport" disabled>S’y téléporter</button>
@@ -185,6 +199,7 @@
       <div>
         <h2>Environnement</h2>
         <label>Densité du trafic<input type="range" min="0" max="2" step=".1" value="1" id="density"></label>
+        <label>Radars et police<input type="checkbox" id="police" checked></label>
         <label>Météo
           <select id="weather">
             <option value="clear">Éclaircies</option>
@@ -194,6 +209,11 @@
         </label>
         <label>Cycle jour / nuit<input type="checkbox" id="dayCycle" checked></label>
         <label>Heure <b id="hourText"></b><input type="range" min="0" max="24" step=".25" value="17.5" id="hour"></label>
+        <h2>Lyon en direct</h2>
+        <label>Heure réelle<input type="checkbox" id="liveHour"></label>
+        <label>Météo réelle<input type="checkbox" id="liveWeather"></label>
+        <label>Trafic réel<input type="checkbox" id="liveTraffic"></label>
+        <p id="liveInfo"></p>
       </div>
       <div>
         <h2>Volant et pédalier</h2>
@@ -226,9 +246,12 @@
         <label>Changer de vue <b><kbd>C</kbd> / Y</b></label>
         <label>Cockpit <b><kbd>V</kbd></b></label>
         <label>Vue aérienne <b><kbd>B</kbd></b></label>
+        <label>Caméra libre <b><kbd>L</kbd></b></label>
+        <label>Caméra libre · aller vite <b><kbd>Maj</kbd></b></label>
         <label>Orienter la caméra <b>Souris / stick droit</b></label>
         <label>Regarder derrière · maintenir <b><kbd>X</kbd></b></label>
         <label>Plan de Lyon <b><kbd>T</kbd></b></label>
+        <label>Comparer avec Street View <b><kbd>G</kbd></b></label>
         <label>Son <b><kbd>M</kbd></b></label>
         <label>Pause <b><kbd>Échap</kbd> / Start</b></label>
         <p>Enchaîne les dépassements. Après 4 secondes sans dépassement, les points sont validés. Un choc annule le combo en cours.</p>

@@ -97,8 +97,29 @@ class Pavement:
         pairs=np.minimum(self.ids[i],self.ids[j])*100000+np.maximum(self.ids[i],self.ids[j])
         stacks=np.unique(pairs[structural&(high>3.7)&(depth>.5)])
         close_stack=(gap!=0)&(ties>3)&~same&(depth>.5)&np.isin(pairs,stacks)
-        separated=(structural|close_stack)&(low<6.45)
+        # The two edges of the same approach rarely change POS_SOL at
+        # exactly the same station. Look for an overlapping parallel deck
+        # immediately beyond the flag change on BOTH alignments.
+        parallel=np.abs(np.sum(self.heading[i]*self.heading[j],axis=1))>.9
+        deck=(gap==0)&(layer[i]>0)&parallel&~same&(depth>.35)&(low<3.25)
+        shared=defaultdict(list)
+        for k in np.flatnonzero(deck):
+            shared[pairs[k]].append((self.a[i[k]]+self.a[j[k]])*.5)
+        shoulder=np.zeros(len(i),bool)
+        for k in np.flatnonzero((structural|close_stack)&parallel&(high<3.5)&~same):
+            mid=(self.a[i[k]]+self.a[j[k]])*.5
+            shoulder[k]=any(np.linalg.norm(mid-p)<10 for p in shared.get(pairs[k],()))
+        separated=(structural|close_stack)&(low<6.45)&~shoulder
         joint=~separated&(high<1.6)&(high>.012)&(size>.08)
+        # Two branches can share carriageway beyond the first noisy Z
+        # samples of a fork. Keep the contact strip as a soft constraint,
+        # stopping at grade-separated crossings and self-returning bends.
+        forks=np.unique(pairs[(gap==0)&~same&(low<.45)&(depth>.5)])
+        # A layer flag can change midway up a ramp. Any evidence of a
+        # separate deck anywhere on the pair takes precedence over a join.
+        forks=np.setdiff1d(forks,pairs[separated])
+        continuation=(gap==0)&~same&parallel&(high>=1.6)&(high<3.6)&(size>.15)&(depth>.18)
+        joint|=shoulder|(continuation&np.isin(pairs,forks))
         # One point near each extremum of the common polygon.
         u=np.sum((xy-self.a[i[row]])*self.heading[i[row]],axis=1)
         v=np.sum((xy-self.a[j[row]])*self.heading[j[row]],axis=1)
@@ -140,6 +161,11 @@ class Pavement:
 
 
 if __name__=='__main__':
+    if '--breaklines' in sys.argv:
+        # Audit pre-kerb road heights independently of the weld pass.
+        from lyon_portal_observations import main
+        main()
+        sys.exit(0)
     source=folder/'road-section.f64'
     if '--before' in sys.argv:
         source=folder/'before-section.f64'

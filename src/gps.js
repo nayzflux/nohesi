@@ -73,7 +73,14 @@ function hops(s, arriving = false) {
   return out
 }
 
-function search(from, heading, to) {
+// A worksite can change between requests. Never write these local costs
+// into the shared edge cache used by races and offline route previews.
+function timeOf(piece, sites) {
+  if (!sites) return piece.time
+  return piece.time + sites.delay(piece.a, piece.forward ? 1 : -1, piece.length)
+}
+
+function search(from, heading, to, sites) {
   graph ??= build()
   const { edges } = graph
   const best = new Map()
@@ -107,7 +114,7 @@ function search(from, heading, to) {
   }
   // Leaving against the current heading costs a U-turn.
   for (const hop of hops(from)) {
-    const cost = hop.time + (!hop.length || hop.forward === (heading > 0) ? 0 : 9)
+    const cost = timeOf(hop, sites) + (!hop.length || hop.forward === (heading > 0) ? 0 : 9)
     if (cost < (best.get(hop.node) ?? Infinity)) {
       best.set(hop.node, cost)
       via.set(hop.node, { piece: hop, from: null })
@@ -117,7 +124,8 @@ function search(from, heading, to) {
   // The destination is reached from either junction around it.
   const goals = new Map()
   for (const hop of hops(to, true)) {
-    if (hop.time < (goals.get(hop.node)?.time ?? Infinity)) goals.set(hop.node, hop)
+    const prev = goals.get(hop.node)
+    if (!prev || timeOf(hop, sites) < timeOf(prev, sites)) goals.set(hop.node, hop)
   }
   const route = axis(from)
   let finish = null
@@ -128,9 +136,9 @@ function search(from, heading, to) {
       if (length < 0 && route.loop) length += route.size
       if (length < 0 || (!forward && !reversible(route,from,length))) continue
       const time = seconds(q, length)
-      const cost = time + (forward === (heading > 0) ? 0 : 9)
-      if (!finish || cost < finish.cost) finish = { cost, node: null,
-        goal: { id: route.id, a: from, b: to, length, time, forward } }
+      const goal = { id: route.id, a: from, b: to, length, time, forward }
+      const cost = timeOf(goal, sites) + (forward === (heading > 0) ? 0 : 9)
+      if (!finish || cost < finish.cost) finish = { cost, node: null, goal }
     }
   }
   // A destination only metres behind on a two-way road is already in reach.
@@ -140,9 +148,12 @@ function search(from, heading, to) {
     if (cost > (best.get(node) ?? Infinity)) continue
     if (finish && cost >= finish.cost) break
     const goal = goals.get(node)
-    if (goal && (!finish || cost + goal.time < finish.cost)) finish = { cost: cost + goal.time, node, goal }
+    if (goal) {
+      const arrival = cost + timeOf(goal, sites)
+      if (!finish || arrival < finish.cost) finish = { cost: arrival, node, goal }
+    }
     for (const edge of edges.get(node) || []) {
-      const next = cost + edge.time
+      const next = cost + timeOf(edge, sites)
       if (next < (best.get(edge.to) ?? Infinity)) {
         best.set(edge.to, next)
         via.set(edge.to, { piece: edge, from: node })
@@ -161,8 +172,8 @@ function search(from, heading, to) {
 }
 
 // Guidance from a position on the network to another, as a polyline with distances and turns.
-export function guide(from, heading, to, label = '') {
-  const pieces = search(from, heading, to)
+export function guide(from, heading, to, label = '', sites) {
+  const pieces = search(from, heading, to, sites)
   if (!pieces) return null
   const points = [], turns = []
   let total = 0, duration = 0, last
@@ -193,7 +204,7 @@ export function guide(from, heading, to, label = '') {
       last = { x: p.x, y: surfaceY(q,p.x,p.z), z: p.z, yaw, at: total, s }
       points.push(last)
     }
-    duration += piece.time
+    duration += timeOf(piece, sites)
     if (before && points.length > before) {
       const a = points[before - 1], b = points[Math.min(points.length - 1, before + 1)]
       const turn = wrapAngle(b.yaw - points[Math.max(0,before-2)].yaw)
@@ -219,13 +230,13 @@ export function itinerary(game, target) {
   const {s,yaw} = game.location
   const heading = Math.cos(game.car.yaw-yaw)<0 ? -1 : 1
   const to = target.to ?? target.s
-  const direct = guide(s,heading,to,target.label)
+  const direct = guide(s,heading,to,target.label,game.worksites)
   if (direct || !segmentAt(to).one) return direct
   const p = road(to)
   const other = nearest(p.x,p.z,axis(to).id,22,-1,p.y,
     q=>q.one && !q.private && q.name===zone(to) && Math.cos(p.yaw-q.yaw)<-.85)
   if (!other) return null
-  const alternate = guide(s,heading,other.s,target.label)
+  const alternate = guide(s,heading,other.s,target.label,game.worksites)
   if (alternate) alternate.shifted = true
   return alternate
 }

@@ -57,7 +57,7 @@ test('Real Lyon enclosures share their rendering and collision cuts with the str
     for(const w of list){
       const {p,r,height,radius}=w
       const up=([x,y,z])=>[x,y+height+.14,z]
-      const down=([x,y,z])=>[x,y+w.foot,z]
+      const down=point=>[point[0],point[1]+(point===r?w.footEnd??w.foot:w.foot),point[2]]
       const x=(p[0]+r[0])/2,z=(p[2]+r[2])/2
       for(const q of nearbySegments(x,z,22)){
         assert.ok(!prism([down(p),down(r),up(r),up(p)],q,radius+.12,-.28,q.tunnel?6.05:4.15))
@@ -83,7 +83,10 @@ test('The Bellecour podium has sitting-height copings and a solid plinth at the 
   }})){}
   assert.ok(paving>50)
   let hits=0
+  // The car clips the surveyed plinth at +3 m and just clears it at +4 m.
   hitEnclosures({x:x+4,z,y:168,yaw},()=>hits++)
+  assert.equal(hits,0)
+  hitEnclosures({x:x+3,z,y:168,yaw},()=>hits++)
   assert.equal(hits,1)
   hitEnclosures({x:-126,z:15,y:167.5,yaw},()=>hits++)
   assert.equal(hits,1)

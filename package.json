@@ -3,10 +3,14 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "package:windows": "node scripts/package-windows.mjs",
     "start": "node scripts/server.mjs",
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish",
+    "build": "vite build && node scripts/bake-streets.mjs --publish && node scripts/check-street-packs.mjs --publish && node scripts/check-breaklines.mjs --publish && node scripts/check-buildings.mjs --publish",
+    "check:buildings": "node scripts/check-buildings.mjs",
     "check:streets": "node scripts/check-street-packs.mjs",
+    "fetch:pcrs": "python scripts/fetch-pcrs.py && python scripts/fetch-pcrs.py --facades",
+    "generate:kerbs": "node scripts/road-section.mjs --kerbs && python scripts/lyon_kerbs.py && node scripts/fit-margins.mjs",
     "generate:banks": "node scripts/bank-probes.mjs --probes && python scripts/bank_survey.py && node scripts/banks.mjs",
     "build:offline": "vite build --mode offline",
     "check:underpasses": "node scripts/check-underpasses.mjs",
@@ -18,7 +22,8 @@
     "review:map": "node scripts/map-review.mjs",
     "survey:walls": "node scripts/facade-walls.mjs",
     "test:race": "node scripts/test-race.mjs",
-    "test:browser": "node scripts/browser-test.mjs"
+    "test:browser": "node scripts/browser-test.mjs",
+    "test:city": "node scripts/test-city.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "5.2.6",
@@ -27,6 +32,7 @@
     "three": "0.180.0"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "playwright-core": "^1.56.1",
     "vite": "^7.2.2"
   }

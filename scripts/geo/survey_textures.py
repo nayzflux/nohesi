@@ -9,22 +9,22 @@ import sys
 import time
 import zlib
 from pathlib import Path
-from common import CITYGML
+from facade_common import CITYGML, city_part
 from fetch_citygml import Stream
 
 districts=['1ER','2EME','3EME','4EME','5EME','6EME','7EME','8EME','9EME']
 url='https://download.data.grandlyon.com/files/grandlyon/imagerie/2018/maquette/'
 
 
-def fetch(area):
-    if area not in districts:
-        raise ValueError(area)
-    district='LYON_'+area+'_2018'
-    source=CITYGML/district/('LYON_'+area+'_BATI_2018.gml')
+def fetch(area, sheets=None):
+    name=city_part(area)
+    district=name+'_2018'
+    source=CITYGML/district/(name+'_BATI_2018.gml')
     folder=CITYGML/'appearance'/district
     folder.mkdir(parents=True,exist_ok=True)
     names=set(re.findall(rb'<app:imageURI>[^<]+/([^/<]+\.jpg)</app:imageURI>',source.read_bytes()))
-    pending={k.decode() for k in names if not (folder/k.decode()).is_file()}
+    pending={k.decode() for k in names if not (folder/k.decode()).is_file()
+             and (sheets is None or k.decode() in sheets)}
     if not pending:
         return
     print(district,len(pending),'texture sheets requested',flush=True)

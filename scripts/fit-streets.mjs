@@ -4,6 +4,8 @@ import { writeFileSync } from 'node:fs'
 import { unpack } from '../src/lyon.js'
 import models from '../src/map/models.js'
 import overrides from '../src/map/clearances.js'
+import kerbs from '../src/map/kerbs.js'
+kerbs.data=''
 for (const k of Object.keys(overrides)) delete overrides[k]
 const { network,nearbySegments }=await import('../src/road.js')
 const limits=new Map()

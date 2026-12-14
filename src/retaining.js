@@ -1,6 +1,7 @@
 // The DEM is single-valued. In an open approach to a tunnel the lower
 // sidewalk and the upper parallel road may occupy the same survey cell.
 // Connect them with an upright wall shared by the renderer and collisions.
+import { walkClearance, walkNear } from './walk-openings.js'
 import { network, nearbySegments, roadTiles } from './road.js'
 import { frame, sample, surfaceY } from './surface.js'
 import { landHeight } from './terrain.js'
@@ -108,7 +109,9 @@ export function drawRetaining(key,batch){
       band(neck,p=>p.cap,0xd1c4ae)
       clear.face(l[0],r[0],r[1],l[1],0xd1c4ae)
       clear.face(l[1],r[1],r[4],l[4],0xa69b8a)
-      clear.face(l[2],r[2],r[3],l[3],0x88965e)
+      // Fade the earth return to the sides of each measured opening.
+      const ped=walkNear((a.x+b.x)/2,(a.z+b.z)/2,Math.hypot(a.x-b.x,a.z-b.z)*.5+5)
+      walkClearance(clear,ped,.08,.008,12).face(l[2],r[2],r[3],l[3],0x88965e)
       continue
     }
     if(abutment) {

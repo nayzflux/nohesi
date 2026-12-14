@@ -1,3 +1,5 @@
+import { pathBeds } from './excavation.js'
+import { addBreaklines } from './breaklines.js'
 // Constrain only cells touched by a street. Every other cell keeps the
 // surveyed terrain. The same triangles are used by tyres and by the renderer.
 import { roadTiles } from './road.js'
@@ -5,12 +7,16 @@ import { shapes } from './pavement.js'
 import { clip, subtract, contains, area } from './polygons.js'
 import { sample, surfaceY } from './surface.js'
 
-export function borders(tile, h, openings, stride, count) {
+// In small steps, so a tile can be cut over several frames. `stale` says that
+// the answer is no longer wanted: someone has worked it out in one go meanwhile.
+export function* borderSteps(tile, h, openings, stride, count, stale) {
   const {x0,z0,key}=tile, n=count+1
-  const cells=new Map(), result=new Map(), structures=new Set(), caps=new Map()
+  const cells=new Map(), result=new Map(), structures=new Set(), bores=new Set(), caps=new Map()
   // A road lives with its midpoint, sometimes across the tile boundary.
   for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){
     for(const q of roadTiles.get(key+di*1000+dj)??[]){
+      yield
+      if(stale?.())return null
       // A deck does not cut the ground under it. A bore keeps its hillside.
       if(q.bridge||q.tunnel){
         // A neighbouring street's kerb can end in a portal or on a bridge
@@ -25,7 +31,13 @@ export function borders(tile, h, openings, stride, count) {
         for(let j=top;j<=bottom;j++)for(let i=first;i<=last;i++){
           const x=x0+(i+.5)*stride-a.x,z=z0+(j+.5)*stride-a.z
           const t=Math.max(0,Math.min(len,x*dx+z*dz))
-          if((x-t*dx)**2+(z-t*dz)**2<r*r)structures.add(j*n+i)
+          if((x-t*dx)**2+(z-t*dz)**2<r*r){
+            const k=j*n+i
+            structures.add(k)
+            // Cutting into a bank below a bridge is safe. Guard only
+            // tunnel roofs close enough to be exposed by the flight.
+            if(q.tunnel && Math.min(h[k],h[k+1],h[k+n],h[k+n+1])<a.y+q.grade*t+9.2)bores.add(k)
+          }
         }
         continue
       }
@@ -89,7 +101,12 @@ export function borders(tile, h, openings, stride, count) {
     }
   }
   for(const [m,y] of caps)h[m]=y
+  let cutCells=0
   for(const [k,edges] of cells){
+    if(++cutCells%6===0){
+      yield
+      if(stale?.())return null
+    }
     const x=x0+(k%n)*stride,z=z0+Math.floor(k/n)*stride
     // Keep an unbroken bed at approach transitions. It has already been
     // lowered by the cut, or raised above a deep tunnel.
@@ -169,7 +186,23 @@ export function borders(tile, h, openings, stride, count) {
       }
     }
   }
+  if(stride===2&&count===120){
+    yield
+    if(stale?.())return null
+    pathBeds(tile,h,result,openings,bores)
+    yield
+    if(stale?.())return null
+    addBreaklines(tile,h,result,openings,cells,structures)
+  }
   return result
+}
+
+export function borders(tile, h, openings, stride, count) {
+  const steps=borderSteps(tile,h,openings,stride,count)
+  let step
+  do step=steps.next()
+  while(!step.done)
+  return step.value
 }
 
 export function vergeHeight(triangles,x,z) {

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-from facade_common import CITYGML, WORK, DISTRICTS, local
+from facade_common import CITYGML, WORK, DISTRICTS, local, city_part
 
 RING = re.compile(rb'<gml:LinearRing gml:id="([^"]+)">\s*<gml:posList[^>]*>([^<]+)')
 SURFACE = re.compile(rb'<bldg:(Wall|Roof)Surface\b(.*?)</bldg:(?:Wall|Roof)Surface>', re.S)
@@ -21,8 +21,9 @@ ATTRIBUTE = re.compile(rb'<gen:stringAttribute name="(APPDATMIN|NIVAPP|NBCOMIN|A
 
 
 def index(area):
-    district = 'LYON_' + area + '_2018'
-    gml = (CITYGML / district / ('LYON_' + area + '_BATI_2018.gml')).read_bytes()
+    name = city_part(area)
+    district = name + '_2018'
+    gml = (CITYGML / district / (name + '_BATI_2018.gml')).read_bytes()
     head, _, body = gml.partition(b'<core:cityObjectMember>')
     textures = {}
     for block in head.split(b'<app:ParameterizedTexture>')[1:]:
