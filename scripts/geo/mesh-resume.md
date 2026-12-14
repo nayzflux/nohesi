@@ -43,6 +43,18 @@ Start-Process -FilePath $python -WorkingDirectory (Get-Location).Path -WindowSty
 
 Contrôles du lanceur hors réseau avec `python -B scripts/geo/mesh_pipeline_test.py`.
 
+## Stockage et reprise avant livraison
+
+Sur le poste de préparation, les 749 grilles `roof/heights/*.npy` et les sept grilles `campus/survey/*.f32` sous `lyon-work` sont compressées de façon transparente par NTFS. Le contenu logique des 756 fichiers a été vérifié par SHA-256. Ils occupent ensemble 2,00 Go au lieu de 6,37 Go. Les scripts lisent les mêmes chemins sans étape de décompression. Les caches des façades et les journaux de progression restent disponibles pour la reprise.
+
+Avant de préparer le jeu pour un autre PC, lire `--status` et contrôler le candidat du dossier indiqué. Une campagne encore active peut avoir changé des observations sans avoir compilé le fichier final. Le dernier jeu validé reste indépendant du nouveau candidat.
+
+Pour la prochaine livraison, vérifier les points suivants sur une copie isolée.
+
+1. Après validation des façades et des retraits, lancer les tests puis `npm run build` sur la machine de préparation. Conserver les répertoires de tuiles générés avec le même index.
+2. Préparer une archive de jeu avec le serveur local et son environnement d’exécution. `dist/` seul contient le client. Le serveur `scripts/server.mjs` charge aussi les modules de circulation et de dégâts par import dynamique dans `scripts/rooms.mjs`. Vérifier leur présence dans le paquet.
+3. Démarrer depuis le dossier extrait, sans accès aux disques de préparation, aux caches Python, aux sources LiDAR et aux données brutes. Vérifier la conduite, les tuiles, le GPS et un salon local. Les services en direct restent facultatifs. Exclure les identifiants, les fichiers de configuration privés et les journaux.
+
 ## Reprise manuelle de l’acquisition
 
 Lancer une seule instance depuis la racine du dépôt. Garder les mêmes repères, les relevés
