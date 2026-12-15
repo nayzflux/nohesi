@@ -6,7 +6,8 @@ public class Doua : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[] {
-            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent"
+            "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent",
+            "HTTP", "Json", "SlateCore", "ApplicationCore"
         });
     }
 }

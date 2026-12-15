@@ -30,7 +30,7 @@ void FStreetTraffic::Build(UWorld* World)
             Points.Add(FVector(Position));
         }
 
-        const int32 Spacing = Index == 0 ? 6 : 12;
+        const int32 Spacing = Index == 0 ? 12 : 24;
         for (int32 I = 0; I < Spacing; ++I)
         {
             const int32 First = I * Points.Num() / Spacing;
@@ -50,10 +50,30 @@ void FStreetTraffic::Build(UWorld* World)
             Box->RegisterComponent();
             Car->SetActorLocation(Points[First]);
             LoadDistrict(Car, FString::Printf(TEXT("Traffic%d"), Model), ECC_WorldDynamic, false);
-            Cars.Add(FCar{Car, Index, First, 0., 0.});
+            // Alternating slots keep the default flow evenly spaced on both loops.
+            const float Threshold = (I % 2) + float((I / 2 * 5) % (Spacing / 2) + 1) / (Spacing / 2);
+            Cars.Add(FCar{Car, Index, First, 0., 0., Threshold});
         }
     }
     Tick(0, Start);
+}
+
+void FStreetTraffic::SetDensity(float Density)
+{
+    if (CurrentDensity == Density)
+    {
+        return;
+    }
+    CurrentDensity = Density;
+    for (const auto& Car : Cars)
+    {
+        if (Car.Actor.IsValid())
+        {
+            const bool Enabled = Density >= Car.Threshold;
+            Car.Actor->SetActorHiddenInGame(!Enabled);
+            Car.Actor->SetActorEnableCollision(Enabled);
+        }
+    }
 }
 
 void FStreetTraffic::Tick(float Dt, FVector PlayerPosition)
@@ -61,7 +81,7 @@ void FStreetTraffic::Tick(float Dt, FVector PlayerPosition)
     for (FCar& Car : Cars)
     {
         auto* Actor = Car.Actor.Get();
-        if (!Actor) continue;
+        if (!Actor || Actor->IsHidden()) continue;
         const auto& Points = Routes[Car.Route];
         const int32 Count = Points.Num();
         const auto Ahead = [&](int32 Step) -> const FVector&
@@ -81,7 +101,7 @@ void FStreetTraffic::Tick(float Dt, FVector PlayerPosition)
         }
         for (const FCar& Other : Cars)
         {
-            if (&Other == &Car || !Other.Actor.IsValid()) continue;
+            if (&Other == &Car || !Other.Actor.IsValid() || Other.Actor->IsHidden()) continue;
             const FVector Offset = Other.Actor->GetActorLocation() - Position;
             const double Lead = FVector::DotProduct(Offset, Direction);
             if (Lead < 0 || Lead > 950) continue;

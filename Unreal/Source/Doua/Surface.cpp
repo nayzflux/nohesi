@@ -3,7 +3,10 @@
 UMaterialInstanceDynamic* DouaSurface(UObject* Outer, FLinearColor Color,
     float Roughness, float Metallic, const TCHAR* Finish)
 {
-    const FString Path = FString::Printf(TEXT("/Game/Drive/%s.%s"), Finish, Finish);
+    const bool Original = FCString::Strcmp(Finish, TEXT("Paint")) == 0
+        || FCString::Strcmp(Finish, TEXT("Masonry")) == 0;
+    const TCHAR* Folder = Original ? TEXT("Drive") : TEXT("Street");
+    const FString Path = FString::Printf(TEXT("/Game/%s/%s.%s"), Folder, Finish, Finish);
     auto* Parent = LoadObject<UMaterialInterface>(nullptr, *Path);
     if (!Parent)
     {

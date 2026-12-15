@@ -1,15 +1,18 @@
 // Run from the repository root with node Unreal/Tools/streets.mjs.
 // Reuse the game's surveyed alignments, draped paths and road cut geometry.
+import { readFileSync, writeFileSync } from 'node:fs'
+import { FontLoader } from 'three/addons/loaders/FontLoader.js'
 import * as THREE from 'three'
+import { nearest } from '../../src/road.js'
 import { size } from '../../src/lyon.js'
 import { terrain, surface, streets, streetBorders, water, paths } from '../../src/terrain.js'
 import { decal } from '../../src/map-mesh.js'
 import { paint } from '../../src/markings.js'
 import { cycleMaterial } from '../../src/cycle-markings.js'
-import { kit, bench, streetLamp } from '../../src/fixtures.js'
+import { kit, streetLamp } from '../../src/fixtures.js'
 import { fixtures } from '../../src/placement.js'
 import { treeProfile } from '../../src/tree.js'
-import { insideCourt, drawCampusGrounds } from '../../src/campus-grounds.js'
+import { drawCampusGrounds } from '../../src/campus-grounds.js'
 import { localBatches, writeCity } from './city.mjs'
 
 const within = (x, z) => x >= 2050 && x <= 3950 && z >= -3200 && z <= -2200
@@ -26,12 +29,39 @@ function material(tint, collision = false, roughness = 0.82, metallic = 0, surfa
   return groups.get(key).positions
 }
 
+const fontPath = import.meta.resolve('three/examples/fonts/helvetiker_bold.typeface.json')
+const font = new FontLoader().parse(JSON.parse(readFileSync(new URL(fontPath), 'utf8')))
+const instances = []
+const lighting = []
+const marking = material(0xebe8db, false, 0.63, 0, 3)
+
+// Map the two words from the browser's stencil atlas onto the lane plane.
+// STOP is submitted in three strips. Use the first strip to recover its frame.
+function lettering(a, b, d, uv) {
+  if (!d || !uv || uv[1] > 0) return
+  const stop = uv[0] >= 0.5
+  const geometry = new THREE.ShapeGeometry(font.generateShapes(stop ? 'STOP' : 'BUS', 1), 5)
+  geometry.computeBoundingBox()
+  const { min, max } = geometry.boundingBox
+  const points = geometry.attributes.position
+  for (const index of geometry.index.array) {
+    const across = 0.04 + 0.92 * (points.getX(index) - min.x) / (max.x - min.x)
+    const along = (0.05 + 0.9 * (points.getY(index) - min.y) / (max.y - min.y)) / uv[5]
+    for (let i = 0; i < 3; i++) {
+      marking.push(a[i] + (b[i] - a[i]) * across + (d[i] - a[i]) * along)
+    }
+  }
+  geometry.dispose()
+}
+
 // Translate the browser's texture-backed surfaces to physical base colours.
 // Skip transparent text and net quads, otherwise they form opaque rectangles.
 function face(a, b, c, d, tint, mat, u, v, uv) {
   const x = (a[0] + b[0] + c[0]) / 3
   const z = (a[2] + b[2] + c[2]) / 3
-  if (!within(x, z) || mat === paint || mat?.transparent) return
+  if (!within(x, z)) return
+  if (mat === paint) return lettering(a, b, d, uv)
+  if (mat?.transparent && mat !== decal) return
   let roughness = 0.82
   const collision = !mat?.polygonOffset
   if (mat === asphalt) {
@@ -48,7 +78,17 @@ function face(a, b, c, d, tint, mat, u, v, uv) {
     if (mat.alphaTest) return
     tint = mat.polygonOffset ? 0x73845a : 0xa39e94
   }
-  const p = material(tint, collision, roughness, 0, mat === asphalt ? 1 : 0)
+  let finish = 0
+  if (mat === asphalt) {
+    finish = 1
+    tint = 0xe9e9ea
+  } else if (mat === decal && (tint >> 16) > 200) {
+    finish = 3
+  } else if (tint === 0xc9c1b5 || tint === 0xa39e94) {
+    finish = 2
+    tint = 0xffffff
+  }
+  const p = material(tint, collision, roughness, 0, finish)
   p.push(...a, ...b, ...c)
   if (d) p.push(...a, ...c, ...d)
 }
@@ -132,8 +172,8 @@ function relief(x, z, step, n, h, land, fallback, openings, hidden, cuts) {
     return upper + (lower - upper) * (v - j) - 0.53
   }
 
-  const lawn = material(0x677c46, true)
-  const paving = material(0xa9a294, true, 0.82, 0, 2)
+  const lawn = material(0xb7ffc1, true, 0.88, 0, 4)
+  const paving = material(0xd0e2ff, true, 0.82, 0, 2)
   function groundTriangle(a, b, c) {
     const values = [lawnWeight(a), lawnWeight(b), lawnWeight(c)]
     if (Math.min(...values) >= 0) {
@@ -239,7 +279,13 @@ const rotation = new THREE.Euler()
 function prop(x, y, z, w, h, d, tint, yaw = 0, shape = 'box', pitch = 0, roll = 0) {
   if (!within(x, z)) return
   if (!obstacles.has(tint)) {
-    obstacles.set(tint, { positions: [], color: new THREE.Color(tint).toArray(), collision: true })
+    const steel = tint === 0x3c4143
+    obstacles.set(tint, {
+      positions: [],
+      color: new THREE.Color(steel ? 0x979fa3 : tint).toArray(),
+      surface: steel ? 5 : 0,
+      collision: true
+    })
   }
   const p = obstacles.get(tint).positions
   const vertices = shapes[shape].attributes.position
@@ -251,45 +297,6 @@ function prop(x, y, z, w, h, d, tint, yaw = 0, shape = 'box', pitch = 0, roll = 
   }
 }
 
-const leaves = [0x6a8739, 0x597c38, 0x738a42, 0x849e52, 0x466834, 0x52703a]
-const clusters = new Map()
-
-// Each card runs from the branch junction towards the outside of the crown.
-// Keep its six vertices together for the UV pattern in City.cpp.
-function tree({ x, y, z, point, kind }) {
-  if (kind === 'wood' && insideCourt(x, z)) return
-  const { h, diameter, thick, seed } = treeProfile(point)
-  const angle = seed % 628 / 100
-  prop(x, y + h * 0.31 - 0.15, z, thick, h * 0.62 + 0.3, thick, 0x584a3c, angle, 'trunk')
-  const canopy = Math.min(diameter, h * 0.8)
-  const shade = seed % leaves.length
-  const count = kind === 'wood' ? 8 : 15
-  const halfWidth = canopy * 0.41
-  for (let i = 0; i < count; i++) {
-    const a = angle + i * 2.4
-    const layer = i / count
-    const radius = canopy * 0.5 * (1 - layer ** 3)
-    const top = y + h * (0.62 + 0.51 * layer + 0.055 * Math.sin(i * 3.8))
-    const bottom = y + h * (0.32 + 0.23 * layer)
-    const tipX = x + Math.cos(a) * radius
-    const tipZ = z + Math.sin(a) * radius
-    const twist = a + 0.83 * Math.cos(i * 1.75)
-    const dx = Math.sin(twist) * halfWidth
-    const dz = -Math.cos(twist) * halfWidth
-    const lowLeft = [x - dx, bottom, z - dz]
-    const lowRight = [x + dx, bottom, z + dz]
-    const highLeft = [tipX - dx, top, tipZ - dz]
-    const highRight = [tipX + dx, top, tipZ + dz]
-    const tint = leaves[(shade + i % 2) % leaves.length]
-    const key = [tint, Math.floor(x / 300), Math.floor(z / 300)].join('/')
-    if (!clusters.has(key)) {
-      clusters.set(key, { positions: [], color: new THREE.Color(tint).toArray() })
-    }
-    const p = clusters.get(key).positions
-    p.push(...lowLeft, ...highLeft, ...highRight, ...lowLeft, ...highRight, ...lowRight)
-  }
-}
-
 function furniture(tile) {
   for (const f of fixtures(tile)) {
     const { x, y, z, kind, yaw, side } = f
@@ -298,16 +305,34 @@ function furniture(tile) {
     function add(offset, up, w, h, d, tint, shape) {
       prop(x + Math.cos(yaw) * offset, y + up, z + Math.sin(yaw) * offset, w, h, d, tint, yaw, shape)
     }
+    function place(model, rotation = yaw, scale = 1) {
+      instances.push(model, (x - 3000) * 100, (z + 2700) * 100, (y - 170) * 100,
+        rotation * 180 / Math.PI, scale)
+    }
     if (kind === 'tree' || kind === 'wood') {
-      tree(f)
+      // Narrow trunk collision proxy. The crown and bark are instanced separately.
+      const { thick } = treeProfile(f.point)
+      prop(x, y + 1, z, thick * 0.62, 2, thick * 0.62, 0x514136, yaw, 'trunk')
+    } else if (kind === 'waste_basket') {
+      place(1)
+    } else if (kind === 'fire_hydrant') {
+      place(2)
+    } else if (kind === 'street_lamp' && !nearest(x, z, -1, 7)) {
+      place(3)
+      lighting.push((x - 3000) * 100, (z + 2700) * 100, (y - 170) * 100 + 315)
     } else if (kind === 'street_lamp') {
       const lamp = kit({ prop, lamp() {} }, x, y, z, yaw)
       streetLamp(lamp, side, 'mast', 6.6)
+      const reach = -side * 1.35
+      lighting.push((x + Math.cos(yaw) * reach - 3000) * 100,
+        (z + Math.sin(yaw) * reach + 2700) * 100, (y - 170) * 100 + 640)
     } else if (kind === 'bench') {
-      bench(kit({ prop }, x, y, z, yaw))
+      place(0, yaw + Math.PI / 2, 1.1)
     } else if (kind === 'bollard') {
-      add(0, 0.42, 0.1, 1.17, 0.1, steel)
-      add(0, 0.9, 0.11, 0.09, 0.11, 0xe9e9de)
+      add(0, 0.44, 0.12, 0.98, 0.12, steel, 'drum')
+      add(0, 0.85, 0.124, 0.085, 0.124, 0xe9e9de, 'drum')
+      add(0, 0.94, 0.13, 0.06, 0.13, steel, 'dome')
+      add(0, 0.05, 0.2, 0.1, 0.2, steel, 'drum')
     } else if (kind === 'traffic_signals') {
       add(0, 1.5, 0.14, 3.35, 0.14, steel)
       add(0, 3.25, 0.37, 1.05, 0.33, 0x191c1f)
@@ -373,5 +398,7 @@ function* districts() {
 
 writeCity('Streets', districts())
 
-writeCity('Foliage', clusters.values())
+writeFileSync(new URL('../Content/City/Props.bin', import.meta.url), new Float32Array(instances))
+writeFileSync(new URL('../Content/City/Lamps.bin', import.meta.url), new Float32Array(lighting))
+console.log('Placed street props', instances.length / 6, 'lights', lighting.length / 3)
 writeCity('Furniture', localBatches(obstacles.values()))

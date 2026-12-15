@@ -1,5 +1,8 @@
 #include "City.h"
 #include "Surface.h"
+#include "Trees.h"
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -18,6 +21,54 @@ T* AddComponent(AActor* Owner)
     Component->SetupAttachment(Owner->GetRootComponent());
     Component->SetMobility(EComponentMobility::Movable);
     return Component;
+}
+
+void StreetProps(AActor* Owner)
+{
+    TArray<uint8> Bytes;
+    const FString File = FPaths::ProjectContentDir() / TEXT("City/Props.bin");
+    if (!FFileHelper::LoadFileToArray(Bytes, *File) || Bytes.Num() % (6 * sizeof(float)))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Invalid street furniture data"));
+        return;
+    }
+    const TCHAR* Models[] = {
+        TEXT("painted_wooden_bench"), TEXT("metal_trash_can"),
+        TEXT("fire_hydrant"), TEXT("street_lamp_01")
+    };
+    TArray<FTransform> Instances[4];
+    FMemoryReader Reader(Bytes);
+    while (!Reader.AtEnd())
+    {
+        float Type, X, Y, Z, Angle, Scale;
+        Reader << Type << X << Y << Z << Angle << Scale;
+        if (Type >= 0 && Type < 4)
+        {
+            Instances[int32(Type)].Emplace(FRotator(0, Angle, 0), FVector(X, Y, Z - 2), FVector(Scale));
+        }
+    }
+    for (int32 Index = 0; Index < 4; ++Index)
+    {
+        const auto* Name = Models[Index];
+        const FString Path = FString::Printf(TEXT("/Game/Street/SM_%s/StaticMeshes/SM_%s.SM_%s"), Name, Name, Name);
+        auto* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+        if (!Mesh)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Missing %s"), *Path);
+            continue;
+        }
+        auto* Group = AddComponent<UHierarchicalInstancedStaticMeshComponent>(Owner);
+        Group->SetStaticMesh(Mesh);
+        Group->SetCollisionObjectType(ECC_WorldDynamic);
+        Group->SetCollisionResponseToAllChannels(ECR_Block);
+        Group->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Group->SetGenerateOverlapEvents(false);
+        Group->SetCanEverAffectNavigation(false);
+        Group->SetCullDistances(13500, 18500);
+        Group->AddInstances(Instances[Index], false, false, false);
+        Group->RegisterComponent();
+        UE_LOG(LogTemp, Display, TEXT("La Doua %s: %d instances"), Name, Instances[Index].Num());
+    }
 }
 
 void Afternoon(AActor* Owner)
@@ -55,8 +106,11 @@ void Afternoon(AActor* Owner)
 // but reverse the cross product to recover the outward normal.
 void LoadDistrict(AActor* Owner, const FString& Name, ECollisionChannel Channel, bool bEnvironment)
 {
-    const bool bLeaves = Name == TEXT("Foliage");
-    const FVector2D LeafUV[] = {{0, 1}, {0, 0}, {1, 0}, {0, 1}, {1, 0}, {1, 1}};
+    const TCHAR* Surfaces[] = {
+        TEXT("Masonry"), TEXT("Bitumen"), TEXT("Sidewalk"),
+        TEXT("RoadPaint"), TEXT("Lawn"), TEXT("Steel")
+    };
+    const double Sizes[] = {425., 300., 200., 300., 230., 140.};
     TArray<uint8> Data;
     const FString Path = FPaths::ProjectContentDir() / TEXT("City") / (Name + TEXT(".bin"));
     if (!FFileHelper::LoadFileToArray(Data, *Path))
@@ -90,19 +144,10 @@ void LoadDistrict(AActor* Owner, const FString& Name, ECollisionChannel Channel,
         const uint32 GroundFinish = Flags >> 1;
         const TCHAR* Finish = bEnvironment ? TEXT("Masonry") : TEXT("Paint");
         double TileSize = 425.;
-        if (bLeaves)
+        if (GroundFinish > 0 && GroundFinish < UE_ARRAY_COUNT(Surfaces))
         {
-            Finish = TEXT("Canopy");
-        }
-        else if (GroundFinish == 1)
-        {
-            Finish = TEXT("Asphalt");
-            TileSize = 825.;
-        }
-        else if (GroundFinish == 2)
-        {
-            Finish = TEXT("Paving");
-            TileSize = 320.;
+            Finish = Surfaces[GroundFinish];
+            TileSize = Sizes[GroundFinish];
         }
 
         TArray<FVector> Points;
@@ -126,14 +171,7 @@ void LoadDistrict(AActor* Owner, const FString& Name, ECollisionChannel Channel,
                 Indices.Add(Points.Add(FVector(Point)));
                 Normals.Add(Normal);
                 const double U = bFlat || bAlongX ? Point.X : Point.Y;
-                if (bLeaves)
-                {
-                    UVs.Add(LeafUV[UVs.Num() % 6]);
-                }
-                else
-                {
-                    UVs.Add(FVector2D(U, bFlat ? Point.Y : Point.Z) / TileSize);
-                }
+                UVs.Add(FVector2D(U, bFlat ? Point.Y : Point.Z) / TileSize);
             }
         }
 
@@ -153,7 +191,7 @@ void LoadDistrict(AActor* Owner, const FString& Name, ECollisionChannel Channel,
     UE_LOG(LogTemp, Display, TEXT("La Doua %s: %d triangles"), *Name, Total);
 }
 
-void BuildCampus(UWorld* World)
+AActor* BuildCampus(UWorld* World)
 {
     auto* Campus = World->SpawnActor<AActor>();
     auto* Root = NewObject<USceneComponent>(Campus);
@@ -163,5 +201,7 @@ void BuildCampus(UWorld* World)
     LoadDistrict(Campus, TEXT("Streets"), ECC_WorldStatic);
     LoadDistrict(Campus, TEXT("Buildings"), ECC_WorldDynamic);
     LoadDistrict(Campus, TEXT("Furniture"), ECC_WorldDynamic);
-    LoadDistrict(Campus, TEXT("Foliage"), ECC_WorldStatic);
+    StreetProps(Campus);
+    BuildTrees(World);
+    return Campus;
 }
