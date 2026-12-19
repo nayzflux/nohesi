@@ -1,3 +1,9 @@
+# Lyon sur Unreal Engine 5.9
+
+Cette branche contient le **[projet Unreal dans le dossier Lyon](Lyon/README.md)**. Pour lancer la ville, consulter le [guide de transfert des ressources locales](Lyon/Documentation/Transfert.md). Les instructions ci-dessous concernent le jeu web.
+
+---
+
 # Rhône Rush
 
 Jeu de conduite solo et multijoueur en salon privé sur une carte de Lyon et des communes voisines de 174 km², avec une boucle de 32,75 km. La Porsche 911 GT3 RS, le trafic et les décors sont modélisés dans Three.js. Le moteur associe le ralenti enregistré d’une 911 Carrera S aux montées en régime d’une GT3 RS. Le mixage combine les échantillons de chocs avec des bruits synthétisés de roulement, de freinage et de dérapage. Un clic ou une touche du clavier active le son si le navigateur bloque la lecture automatique.

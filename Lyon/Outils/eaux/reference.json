@@ -1,0 +1,173 @@
+{
+  "version": 1,
+  "licence": "Licence Ouverte 2.0 pour les données publiques citées",
+  "fichiers": {
+    "Donnees/eaux/surfaces.geojson.gz": {
+      "sha256": "2352c126e70da84e96c79cbeb8e3bdf0a3449e0acf8bc2a208dfc9604b16ef35",
+      "octets": 21025439,
+      "sha256_decompresse": "3aef25dc75bcecde69437c252dd342634cc270e9e9e0ef2d8ff4b5496addde78",
+      "fiche": "https://www.data.gouv.fr/datasets/surface-en-eau-de-la-metropole-de-lyon",
+      "pages": [
+        "https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=metropole-de-lyon%3Afpc_fond_plan_communaut.fpcplandeaudetail&outputFormat=application%2Fjson&srsName=EPSG%3A2154&count=2000&sortBy=gid&startIndex=0"
+      ]
+    },
+    "Donnees/eaux/bdtopo.geojson.gz": {
+      "sha256": "14b6d834d34a37b34a66afa6bc586079c94f842c35a6080a3a5e479575f60976",
+      "octets": 956349,
+      "sha256_decompresse": "63e75d61f79a7c8cc363dee855fd2bb4b3370a8c27556d7f9d1515b320fc7c0e",
+      "fiche": "https://www.data.gouv.fr/datasets/bd-topo-r",
+      "pages": [
+        "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BDTOPO_V3%3Asurface_hydrographique&outputFormat=application%2Fjson&srsName=EPSG%3A2154&count=5000&sortBy=cleabs&startIndex=0&bbox=831000%2C6496000%2C861000%2C6540000%2CEPSG%3A2154"
+      ]
+    },
+    "Donnees/eaux/ouvrages.geojson.gz": {
+      "sha256": "99f44ebfdc878a49ee90a91ea3488f2d5c46cee97161b1def4449ffa92e27ba7",
+      "octets": 495359,
+      "sha256_decompresse": "56715416347f0feccbcc56b66aebcb891748efb7ad480a145ddefd6fa57ae6d5",
+      "fiche": "https://www.data.gouv.fr/datasets/bd-topo-r",
+      "pages": [
+        "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BDTOPO_V3%3Aconstruction_lineaire&outputFormat=application%2Fjson&srsName=EPSG%3A2154&count=5000&sortBy=cleabs&startIndex=0&bbox=831000%2C6496000%2C861000%2C6540000%2CEPSG%3A2154",
+        "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BDTOPO_V3%3Aconstruction_lineaire&outputFormat=application%2Fjson&srsName=EPSG%3A2154&count=5000&sortBy=cleabs&startIndex=5000&bbox=831000%2C6496000%2C861000%2C6540000%2CEPSG%3A2154"
+      ]
+    },
+    "Donnees/eaux/emprises.geojson.gz": {
+      "sha256": "7649565ef4d517b56b2cd405245906829e494747e964edd7f2aff938ce817480",
+      "octets": 55091,
+      "sha256_decompresse": "f67ccfe10055b4cabf3f8eaef56bcf92d0256731ca2ea0af46c7933e1a9fbe4f",
+      "fiche": "https://www.data.gouv.fr/datasets/bd-topo-r",
+      "pages": [
+        "https://data.geopf.fr/wfs/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=BDTOPO_V3%3Aconstruction_surfacique&outputFormat=application%2Fjson&srsName=EPSG%3A2154&count=5000&sortBy=cleabs&startIndex=0&bbox=831000%2C6496000%2C861000%2C6540000%2CEPSG%3A2154"
+      ]
+    },
+    "Donnees/eaux/lidar/18420_51845.laz": {
+      "sha256": "c56764bc247612cd4762734dd7a908e6e648f81da4e63fd5e0e190bd978116cf",
+      "octets": 44903367,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18420_51845.laz",
+      "fiche": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/"
+    },
+    "Donnees/eaux/lidar/18430_51675.laz": {
+      "sha256": "28bab969654ba2e574d8ee4040c42e4aa1f47f6f184f4dae23bc5cebf3b2c410",
+      "octets": 64404715,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51675.laz",
+      "fiche": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/"
+    },
+    "Donnees/eaux/lidar/18430_51685.laz": {
+      "sha256": "e99ecc2d6c2cb34014a7c17c106ad3573fe53c264fca411c19adc4d4d1fc9b06",
+      "octets": 33541144,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51685.laz",
+      "fiche": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/"
+    },
+    "Donnees/eaux/lidar/18485_51755.laz": {
+      "sha256": "e4acd03705c94a6f58c37f50b497cafa70e043e7e4bd8b1a0ed307023b079ff1",
+      "octets": 90820743,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18485_51755.laz",
+      "fiche": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/"
+    },
+    "Donnees/eaux/lidar/18570_51785.laz": {
+      "sha256": "b3098c8d80ccda721b0689a3394a4f93fb5673bbe37233a74ec50668f7a820a6",
+      "octets": 73555388,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18570_51785.laz",
+      "fiche": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/"
+    },
+    "Donnees/reseau/MNT2023_Altitude_50cm.tif": {
+      "sha256": "ec58e3b7a17786d0cdf717801dd12cdf381b6a1785d3180e75c92cda9ebc5a00",
+      "octets": 5399905347,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/relief/MNT2023_Altitude_50cm.tif",
+      "fiche": "https://www.data.gouv.fr/datasets/modele-numerique-de-terrain-2023-de-la-metropole-de-lyon"
+    },
+    "Donnees/reseau/communes.geojson.gz": {
+      "sha256": "4e48beba824163861fd6973a77a7aaeb212f4982de6ac95c6e681a0568544662",
+      "octets": 707246,
+      "sha256_decompresse": "6f9e1f8415c9575e01f0026978ec1cd8f9207e01256bc027462241e9910e133a",
+      "url": "https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?service=WFS&version=2.0.0&request=GetFeature&outputFormat=application%2Fjson&srsName=EPSG%3A2154&typeNames=metropole-de-lyon%3Aadr_voie_lieu.adrcomgl_2024&count=80",
+      "fiche": "https://www.data.gouv.fr/datasets/communes-de-la-metropole-de-lyon-a-partir-de-2024"
+    },
+    "Cache/terrain/rge_5m.tif": {
+      "sha256": "d9be35ffaf36c7f533c2eb7e9c9fd6c347aa4d05108b38e120985d606b07c31b",
+      "octets": 99739314
+    },
+    "Donnees/terrain/cosia/D069_2023_830_6500_vecto.gpkg": {
+      "sha256": "da5e4b1bc6aa2c06ab1e6cd18f33b8acfb1fed49e2cb02aa839feb04c59718ee",
+      "octets": 65380352
+    },
+    "Donnees/terrain/cosia/D069_2023_830_6510_vecto.gpkg": {
+      "sha256": "973a7d65570fde6f266f516fe7f1904f6863a6fb35ea23b0ed0c8c608878f1bb",
+      "octets": 134901760
+    },
+    "Donnees/terrain/cosia/D069_2023_830_6520_vecto.gpkg": {
+      "sha256": "baa31bc16d1620a5ceff796c6e75c939bd67d9a983ad49e59fbbd3002d7766e3",
+      "octets": 193384448
+    },
+    "Donnees/terrain/cosia/D069_2023_830_6530_vecto.gpkg": {
+      "sha256": "6a6f1b7c270095d6374a34e966c9a767f86e88bddd2eac724e37b49638c5a016",
+      "octets": 152256512
+    },
+    "Donnees/terrain/cosia/D069_2023_830_6540_vecto.gpkg": {
+      "sha256": "f47221d4ab04e1246f6086d03f42d8afd63fce42600dd98d5719e38445e8a003",
+      "octets": 110895104
+    },
+    "Donnees/terrain/cosia/D069_2023_840_6500_vecto.gpkg": {
+      "sha256": "718a4975e6794d1af6a7f29ff2de77c6dd1c43192ee2d941d29757eba4f6f9c1",
+      "octets": 29642752
+    },
+    "Donnees/terrain/cosia/D069_2023_840_6510_vecto.gpkg": {
+      "sha256": "752037b5a9a291f9ad9a2925ff9d6f6e0da0e73b163af8a798aefe7af8559b17",
+      "octets": 109047808
+    },
+    "Donnees/terrain/cosia/D069_2023_840_6520_vecto.gpkg": {
+      "sha256": "535aec98bb6e4acec6d61ace862cc81236fbf5d60008837584c927f89c0950e9",
+      "octets": 196190208
+    },
+    "Donnees/terrain/cosia/D069_2023_840_6530_vecto.gpkg": {
+      "sha256": "6a15e69f4b248e3f54b0cbae965ee445eb0ad864cdb874dd4ba28e3cb6c3c24d",
+      "octets": 173785088
+    },
+    "Donnees/terrain/cosia/D069_2023_840_6540_vecto.gpkg": {
+      "sha256": "a1b98c7c7f51619189c8f1fdcead84a1b83ee2ccf891bb1a6d2059b6f8bb34d6",
+      "octets": 40415232
+    },
+    "Donnees/terrain/cosia/D069_2023_850_6510_vecto.gpkg": {
+      "sha256": "6e0feac3be894fcfa97740b0ed54c4cc86c0fbee56b198564927f602570de9f1",
+      "octets": 65126400
+    },
+    "Donnees/terrain/cosia/D069_2023_850_6520_vecto.gpkg": {
+      "sha256": "897f51b8023828a08544cb7dfc385011907218b0d48c9c6a4e99a509bf4feb7a",
+      "octets": 154349568
+    },
+    "Donnees/terrain/cosia/D069_2023_850_6530_vecto.gpkg": {
+      "sha256": "1c1aaf5e67bbe21db5dc9db869b83583f5635a032b306ac4de11dc2cf5c51cd6",
+      "octets": 90595328
+    },
+    "Donnees/terrain/cosia/D069_2023_860_6530_vecto.gpkg": {
+      "sha256": "f71e8fdb8090dc2f33f4c949fb023050cb047f86845fb6f7f71c0fb0d1dcd6b1",
+      "octets": 9981952
+    },
+    "Donnees/terrain/COSIA_1-0__GPKG_LAMB93_D069_2023-01-01.7z": {
+      "sha256": "a042bf958ebb678b18c5422c2d087c3e2d9eb7ea70c2aeaf07d84a7a8ff5fba1",
+      "octets": 593735411,
+      "url": "https://data.geopf.fr/telechargement/download/COSIA/COSIA_1-0__GPKG_LAMB93_D069_2023-01-01/COSIA_1-0__GPKG_LAMB93_D069_2023-01-01.7z",
+      "fiche": "https://www.data.gouv.fr/datasets/cosia",
+      "facultatif": true
+    },
+    "Donnees/terrain/RGEALTI_2-0_5M_ASC_LAMB93-IGN69_D069_2023-08-10.7z": {
+      "sha256": "f15e522f03808c1e36ca83e345de34e0dddb22a77e5e48f0c5dfb0695cb50351",
+      "octets": 276183196,
+      "url": "https://data.geopf.fr/telechargement/download/RGEALTI/RGEALTI_2-0_5M_ASC_LAMB93-IGN69_D069_2023-08-10/RGEALTI_2-0_5M_ASC_LAMB93-IGN69_D069_2023-08-10.7z",
+      "fiche": "https://www.data.gouv.fr/datasets/rge-alti-r",
+      "facultatif": true
+    },
+    "Cache/rhone/meshes/water_decor.npz": {
+      "sha256": "567f0585e2d137da4f2ccfdc17b31fb91e54c4968b354ea11f2c576b59fd0bdd",
+      "octets": 87745
+    },
+    "Cache/rhone/eau.json": {
+      "sha256": "63772b2ae55bec22f7b375d0bcd2d8eb2c1a3b2ee17a100b60d83f2baa357f52",
+      "octets": 1915
+    }
+  },
+  "terrain": {
+    "chemin": "Cache/terrain/index.json",
+    "nombre": 825,
+    "sha256_bbox": "f525888a5eef021382e903d78ae4f6684d83edbcf583a48ffc1d972d1ab8ee03"
+  }
+}

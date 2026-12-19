@@ -1,0 +1,207 @@
+{
+  "licence": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/",
+  "catalogue": [
+    {
+      "title": "Ponts de la Métropole de Lyon",
+      "page": "https://www.data.gouv.fr/datasets/ponts-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "id": "56ec0904c751df73c4cc714b",
+      "last_modified": "2026-01-15T23:18:28.992000+00:00",
+      "extras": {
+        "inspire:identifier": "0293af4b-6a8f-4ac2-b2e1-f164d9d20013",
+        "inspire:resource_identifier": "https://data.grandlyon.com/geonetwork/srv/api/records/0293af4b-6a8f-4ac2-b2e1-f164d9d20013"
+      },
+      "publisher": "Métropole de Lyon",
+      "url": "https://www.data.gouv.fr/api/1/datasets/ponts-de-la-metropole-de-lyon/",
+      "checked": "2026-12-19T08:38:25.938488+00:00",
+      "licence_link": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    },
+    {
+      "title": "PCRS de la Métropole de Lyon - Limite de voirie",
+      "page": "https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-limite-de-voirie",
+      "license": "lov2",
+      "id": "694093c748184dbb411bf625",
+      "last_modified": "2026-12-18T23:04:13.093000+00:00",
+      "extras": {
+        "inspire:identifier": "ff026c25-18f1-4e9d-a99a-15c62b55d491",
+        "inspire:resource_identifier": "https://data.grandlyon.com/geonetwork/srv/api/records/ff026c25-18f1-4e9d-a99a-15c62b55d491"
+      },
+      "publisher": "Métropole de Lyon",
+      "url": "https://www.data.gouv.fr/api/1/datasets/pcrs-de-la-metropole-de-lyon-limite-de-voirie/",
+      "checked": "2026-12-19T08:38:26.886282+00:00",
+      "licence_link": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    },
+    {
+      "title": "Nuage de points LiDAR 2023 de la Métropole de Lyon",
+      "page": "https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "id": "67f59d2966c82acad240a1cb",
+      "last_modified": "2026-12-18T23:05:49.754000+00:00",
+      "extras": {
+        "inspire:identifier": "ba7811cc-5d59-4a15-85de-329eb914ad4e",
+        "inspire:resource_identifier": "https://data.grandlyon.com/geonetwork/srv/api/records/ba7811cc-5d59-4a15-85de-329eb914ad4e"
+      },
+      "publisher": "Métropole de Lyon",
+      "url": "https://www.data.gouv.fr/api/1/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon/",
+      "checked": "2026-12-19T08:38:27.697772+00:00",
+      "licence_link": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    },
+    {
+      "title": "Dalles d'orthophotographie 2023 de la Métropole de Lyon",
+      "page": "https://www.data.gouv.fr/datasets/dalles-dorthophotographie-2023-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "id": "67dc9ed1876883f59f11d83e",
+      "last_modified": "2026-12-18T23:05:48.569000+00:00",
+      "extras": {
+        "inspire:identifier": "d3116507-5094-4128-a609-ca9a4c60a971",
+        "inspire:resource_identifier": "https://data.grandlyon.com/geonetwork/srv/api/records/d3116507-5094-4128-a609-ca9a4c60a971"
+      },
+      "publisher": "Métropole de Lyon",
+      "url": "https://www.data.gouv.fr/api/1/datasets/dalles-dorthophotographie-2023-de-la-metropole-de-lyon/",
+      "checked": "2026-12-19T08:38:28.510387+00:00",
+      "licence_link": "https://www.etalab.gouv.fr/licence-ouverte-open-licence/"
+    }
+  ],
+  "releves": {
+    "18425_51745.laz": {
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18425_51745.laz",
+      "size": 80406274,
+      "etag": "\"67dab36b-4cae702\"",
+      "last_modified": "Wed, 19 Mar 2025 12:07:07 GMT",
+      "sha256": "4d0d5286e6f95fd6e87559a16d9f6b9a5e745b9bb9f60bf04307eeccc463c1fe",
+      "downloaded": "2026-12-19T08:09:19.398207+00:00",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1200"
+    },
+    "18425_51745_5cm_CC46.tif": {
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18425_51745_5cm_CC46.tif",
+      "size": 224626593,
+      "etag": "\"67d8560e-d6387a1\"",
+      "last_modified": "Mon, 17 Mar 2025 17:04:14 GMT",
+      "sha256": "5473959d9df973f1f98cc9cca342c420b6e7b7a2816961a409b90b699f301376",
+      "downloaded": "2026-12-19T08:09:40.418134+00:00",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1403"
+    },
+    "18430_51745.laz": {
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51745.laz",
+      "size": 81934886,
+      "etag": "\"67dab3ea-4e23a26\"",
+      "last_modified": "Wed, 19 Mar 2025 12:09:14 GMT",
+      "sha256": "32447570911614c503916f610fcc2c060d22292e210b944ff5607bd40fa029c2",
+      "downloaded": "2026-12-19T08:08:42.148050+00:00",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1267"
+    },
+    "18430_51745_5cm_CC46.tif": {
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18430_51745_5cm_CC46.tif",
+      "size": 217385168,
+      "etag": "\"67d8774f-cf508d0\"",
+      "last_modified": "Mon, 17 Mar 2025 19:26:07 GMT",
+      "sha256": "c382cc714e9ac82e4f31bcbb4b4331e0553296487ba6ff0ff4c1f20086648776",
+      "downloaded": "2026-12-19T08:09:10.545894+00:00",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1404"
+    }
+  },
+  "vecteurs": {
+    "fpcpont": {
+      "id": "fpc_fond_plan_communaut.fpcpont",
+      "bbox": [
+        842200,
+        6518500,
+        843800,
+        6519700
+      ],
+      "crs": "EPSG:2154",
+      "producer": "Métropole de Lyon",
+      "utc": "2026-12-19T08:09:18.277395+00:00",
+      "features": 8,
+      "sha256": "913e0a6122c57363b7b2c4b81e3e3c90d9db9deb0b4652c92c308c23957ffaaa",
+      "url": "https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=metropole-de-lyon%3Afpc_fond_plan_communaut.fpcpont&srsName=EPSG%3A2154&outputFormat=application%2Fjson&bbox=842200%2C6518500%2C843800%2C6519700%2CEPSG%3A2154&count=16000&sortBy=gid&startIndex=0"
+    },
+    "limitevoiriepcrs": {
+      "id": "pub_pcrs.limitevoiriepcrs",
+      "bbox": [
+        842200,
+        6518500,
+        843800,
+        6519700
+      ],
+      "crs": "EPSG:2154",
+      "producer": "Métropole de Lyon",
+      "utc": "2026-12-19T08:09:22.115442+00:00",
+      "features": 10388,
+      "sha256": "de14532f8034f349ed730c158f285aad3184dc67b3bc487fe8a227796ac60e00",
+      "url": "https://data.grandlyon.com/geoserver/metropole-de-lyon/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=metropole-de-lyon%3Apub_pcrs.limitevoiriepcrs&srsName=EPSG%3A2154&outputFormat=application%2Fjson&bbox=842200%2C6518500%2C843800%2C6519700%2CEPSG%3A2154&count=16000&sortBy=gid&startIndex=0"
+    }
+  },
+  "panoramax": {
+    "vue-104-0-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:04.735000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/e826f854-7934-4f4a-b1c1-bc776e7ed2cd/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "2e9572b135c0defefbe5f712ede0b4985a86dfc292a07a5eabd54c2f2899b85d"
+    },
+    "vue-104-0-2026.jpg": {
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:48+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/7a88fc8e-6968-4be1-8f73-99359b5f9e83/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "5f9d0d6fdef546c77d1d2bb981410c4db48977d84f269eab336c0548f26cbe4c"
+    },
+    "vue-186--29-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:42:22.063000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/c3b16584-fd92-4349-8b00-787b3e7f7a5a/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "08d247507ddafcaa010fcd0102f9389a76ca31178203cb58ea72268b63d371cb"
+    },
+    "vue-188--3-2026.jpg": {
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:54+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/50393cb1-2911-4949-a55a-314a13b304bd/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "823f1585b9c90faa19de66c281d6138abe768791fd4f736004516cb5931625be"
+    },
+    "vue-188-30-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:42:14.063000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/b276190c-93ca-48dd-9763-be6a7f61b7d8/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "a6984889f9639bce0a32592bd8ab23bef29586818d4dca773952bc085b343ab2"
+    },
+    "vue-193--96-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:42:40.730000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/2c04d89b-7874-4b52-b5de-d898dbb3a955/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "f99cdd3ec727de747e0d942c233544bb28a4464641ab255f054f4fc916ef70e0"
+    },
+    "vue-194-0-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:42:18.063000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/b49d017f-2de5-485f-a7cc-5e4e80052ba7/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "67b6af11a0554095d6b06114290cbc1c49f56398dd5177d3a73adc322918b969"
+    },
+    "vue-194-121-2023.jpg": {
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:43:13.064000+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/0e7aa4d4-a389-4a5e-8579-fb9ce3d8dac1/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "9d4f28a85c88747e20eff51e6a628a669021d0fcc57c1aa199813a0607181a97"
+    },
+    "vue-4-6-2026.jpg": {
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:40+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/78ab93ab-6e56-41e1-a532-92a20ed8d734/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "639f83911637590f98e180ff6d514077009d665660909163467bcb6041b048cf"
+    },
+    "vue-47-11-2026.jpg": {
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:44+00:00",
+      "url": "https://panoramax.ign.fr/api/pictures/81d5ec99-a76a-4a94-a955-1bd24dfc56cf/hd.jpg",
+      "license": "etalab-2.0",
+      "sha256": "b580f9fa6c70324bb3b336b997d943543c48020432f6f9a58fad76178e63afde"
+    }
+  }
+}

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lyon • Coupe de la Guillotière</title>
+<style>
+:root{font:16px/1.35 "Segoe UI",sans-serif;color:#102638;background:#e8eef1;accent-color:#02786d}
+*{box-sizing:border-box}main{margin:1% auto 60px;width:min(99%,1350px);background:#f7f9fa}
+figure{margin:0;position:relative;cursor:crosshair;touch-action:pan-y}img{display:block;width:100%;user-select:none}
+#cursor{position:absolute;top:13.9%;height:73.15%;width:2px;background:#d23e22;border-left:1px solid white;pointer-events:none}
+#mark{position:absolute;left:50%;top:22.8%;transform:translate(-50%,-50%);width:12px;height:12px;background:#d23e22;border:2px solid white;border-radius:50%}
+nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 5% 12px}
+button{color:#102638;background:none;border:1px solid #879da8;padding:.5em 1em;cursor:pointer;border-radius:4px;font:inherit}
+button:hover,button:focus{color:white;background:#02786d}input{display:block;margin:0 auto;width:90%}
+output{display:grid;grid-template-columns:repeat(4,1fr);padding:16px 5%;font-variant-numeric:tabular-nums;gap:12px}
+output b{display:block;font-size:1.28em} small{color:#50667a}footer{padding:10px 5% 24px;color:#50667a}
+a{color:#02786d}@media(max-width:850px){output{grid-template-columns:1fr 1fr}nav{gap:6px}body{margin:0}button{padding:.35em .6em}}
+@media print{body{margin:0}main{width:100%;margin:0}nav,input,output,footer,#cursor{display:none}}
+</style></head>
+<body><main>
+<nav aria-label="Raccourcis"><strong>Explorer le profil</strong>
+<button data-s="-34">Trémie</button><button data-s="0">Culée ouest</button>
+<button data-s="103">Rhône</button><button data-s="205.5">Culée est</button>
+<small>Cliquer sur la coupe ou utiliser le curseur.</small></nav>
+<input id="station" aria-label="Distance à la culée ouest en mètres" type="range" min="-80" max="280" step="0.25" value="103">
+<output for="station" id="readout"><span>Abscisse<b id="dist"></b></span><span>Surface<b id="haut"></b></span>
+<span><span id="niveau"></span><b id="bas"></b></span><span>Est / Nord en mètres<b id="en"></b></span></output>
+<figure id="chart"><img alt="Orthophotographie du pont de la Guillotière et coupe du Rhône alignée sur son axe, d’ouest en est." src="data:image/png;base64,_PNG_" draggable="false">
+<div id="cursor"><div id="mark"></div></div></figure>
+<footer>Lambert-93, EPSG:2154. Le trait suit l’axe géométrique du pont et le prolonge sur les deux rives.
+Les données représentent les conditions du relevé. <a href="https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon">LiDAR</a> ·
+<a href="https://www.data.gouv.fr/datasets/dalles-dorthophotographie-2023-de-la-metropole-de-lyon">Orthophotographie</a></footer>
+</main><script>
+"use strict";
+const rows=/* TABLE */;
+const byId=id=>document.getElementById(id);
+const slider=byId('station'), chart=byId('chart');
+const fmt=n=>n.toLocaleString("fr-FR",{minimumFractionDigits:2,maximumFractionDigits:2});
+function afficher(s) {
+  const idx=Math.max(0,Math.min(rows.length-1,Math.round((s+80)*4)));
+  const [dist,e,n,z,eau,tunnel]=rows[idx];
+  slider.value=dist;
+  byId('cursor').style.left=((idx+80)/16)+'%';
+  byId('dist').textContent=fmt(dist)+' m';
+  byId('en').textContent=fmt(e)+' / '+fmt(n);
+  byId('haut').textContent=fmt(z)+' m';
+  byId('niveau').textContent=tunnel!==null?'Trémie estimée':eau!==null?'Rhône':'Niveau inférieur';
+  byId('bas').textContent=tunnel!==null?fmt(tunnel)+' m':eau!==null?fmt(eau)+' m':'—';
+}
+slider.oninput=()=>afficher(Number(slider.value));
+document.querySelectorAll('button[data-s]').forEach(b=>b.onclick=()=>afficher(Number(b.dataset.s)));
+chart.onpointerdown=e=>{
+  const r=chart.getBoundingClientRect();
+  afficher(((e.clientX-r.left)/r.width*1600-80)/4-80);
+};
+afficher(Number(slider.value));
+</script></body></html>

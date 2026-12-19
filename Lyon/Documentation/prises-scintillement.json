@@ -1,0 +1,272 @@
+[
+  {
+    "nom": "Pont0",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont1",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont2",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont3",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont4",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont5",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Pont6",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12
+  },
+  {
+    "nom": "Barre0",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre1",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre2",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre3",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre4",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre5",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Barre6",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Quai0",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai1",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai2",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai3",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai4",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai5",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Quai6",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Gambetta0",
+    "vue": 3,
+    "etape": 395
+  },
+  {
+    "nom": "Gambetta1",
+    "vue": 3,
+    "etape": 395
+  },
+  {
+    "nom": "Gambetta2",
+    "vue": 3,
+    "etape": 395
+  },
+  {
+    "nom": "Gambetta3",
+    "vue": 3,
+    "etape": 395
+  },
+  {
+    "nom": "Jutard0",
+    "vue": 0,
+    "etape": 585
+  },
+  {
+    "nom": "Jutard1",
+    "vue": 0,
+    "etape": 585
+  },
+  {
+    "nom": "Jutard2",
+    "vue": 0,
+    "etape": 585
+  },
+  {
+    "nom": "Jutard3",
+    "vue": 0,
+    "etape": 585
+  },
+  {
+    "nom": "Poste0",
+    "vue": 1,
+    "etape": 802
+  },
+  {
+    "nom": "Poste1",
+    "vue": 1,
+    "etape": 802
+  },
+  {
+    "nom": "Poste2",
+    "vue": 1,
+    "etape": 802
+  },
+  {
+    "nom": "Poste3",
+    "vue": 1,
+    "etape": 802
+  }
+]

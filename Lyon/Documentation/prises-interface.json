@@ -1,0 +1,106 @@
+[
+  {
+    "nom": "Pont",
+    "etape": 739,
+    "hud": true
+  },
+  {
+    "nom": "Siege",
+    "etape": 739,
+    "vue": 1,
+    "hud": true
+  },
+  {
+    "nom": "Pause",
+    "etape": 739,
+    "pause": true,
+    "selection": 3
+  },
+  {
+    "nom": "Carte",
+    "carte": true,
+    "selection": 2
+  },
+  {
+    "nom": "Reglages",
+    "options": true,
+    "selection": 0
+  },
+  {
+    "nom": "Aide",
+    "aide": true,
+    "selection": 1
+  },
+  {
+    "nom": "Libre",
+    "oeil": [
+      -39,
+      -161,
+      15.2
+    ],
+    "visee": [
+      -183,
+      -253,
+      23.5
+    ],
+    "angle": 75,
+    "hud": true
+  },
+  {
+    "nom": "Barre",
+    "etape": 1020,
+    "vue": 1,
+    "yaw": 35,
+    "pitch": 9
+  },
+  {
+    "nom": "Miroir",
+    "vue": 1,
+    "etape": 695,
+    "conduire": true,
+    "vitesse": 7.8,
+    "balayage": 58,
+    "frames": 55,
+    "hud": true
+  },
+  {
+    "nom": "Nuit",
+    "vue": 1,
+    "etape": 754,
+    "jour": 2,
+    "hud": true,
+    "frames": 76
+  },
+  {
+    "nom": "PontNuit",
+    "etape": 739,
+    "jour": 2
+  },
+  {
+    "nom": "Jutard",
+    "etape": 550,
+    "jour": 2,
+    "vue": 3
+  },
+  {
+    "nom": "Quai",
+    "jour": 2,
+    "oeil": [
+      -39,
+      -155,
+      26
+    ],
+    "visee": [
+      47,
+      -235,
+      8
+    ],
+    "angle": 78
+  },
+  {
+    "nom": "Ouest",
+    "etape": 919,
+    "jour": 2,
+    "vue": 3
+  }
+]

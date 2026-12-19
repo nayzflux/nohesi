@@ -1,0 +1,72 @@
+// Une seule surface visible, en espace tangent. L'axe V de la vitre va vers le bas.
+// Les imposteurs sont déterministes, aucune pièce ou mobilier en géométrie.
+float3 tint=Colour.rgb;
+float2 opening=UV;
+float cover=1;
+float3 wall=tint;
+float id=Colour.a;
+float3 ray=Vue.xyz;
+float2 pixelSize=max(fwidth(UV),float2(.0001,.0001));
+if(Generic>0.5) {
+    // Murs du LoD2, U et V normalisés en travées et étages, V ascendant.
+    float2 cell=floor(UV+float2(0,-.0001));
+    float2 s=frac(UV);
+    bool ground=(cell.y<.5);
+    float style=frac(id*49.7449);
+    float width=lerp(.415,.55,style);
+    float height=ground?.690:.602;
+    float start=ground?.070:.205;
+    float2 dims=float2(width,height);
+    float2 mid=float2(.5,start+height*.5);
+    float2 dist=abs(s-mid)-dims*.5;
+    float aa=max(pixelSize.x,pixelSize.y);
+    float sd=max(dist.x,dist.y);
+    cover=1.-smoothstep(-aa*.5,aa*.5,sd);
+    // Appuis en pierre et encadrement légèrement saillant.
+    float trim=1.-smoothstep(.030-aa*.5,.030+aa*.5,sd);
+    float lintel=(1.-smoothstep(.028-aa*.5,.028+aa*.5,abs(s.y-start+.022)))*(1.-smoothstep(.060-aa*.5,.06+aa*.5,dist.x));
+    float bande=1.-smoothstep(.024-aa*.5,.024+aa*.5,abs(s.y-.96));
+    float joints=(1.-smoothstep(.008,.015+aa,abs(frac(s.y*7)-.5)))*saturate(1.-aa*27.);
+    float ombre=(1.-smoothstep(.00,.09,abs(s.y-.906)))*.16;
+    float edge=1.-smoothstep(.009-aa*.5,.009+aa*.5,abs(sd-.007));
+    wall=tint*(1.-ombre-.08*joints-.19*edge);
+    wall=lerp(wall,float3(.65,.58,.47),saturate(.31*trim+.61*lintel+.31*bande));
+    wall*=ground?.84:1.;
+    opening=(s-mid)/dims+.5;
+    opening.y=1.-opening.y;
+    pixelSize/=dims;
+    ray.y=-ray.y;
+    id=frac(id*9.23445+dot(cell,float2(.176371,.734985)));
+}
+float rand=frac(17.317*id+.225);
+float2 uvWin=saturate(opening);
+float2 duv=-ray.xy/max(abs(ray.z),.075);
+float2 travel=duv*float2(.77,.475);
+float2 tSide=(lerp(float2(-.17,-.205),float2(1.17,1.295),step(0.,travel))-uvWin)/(travel+float2(1.e-6,1.e-6));
+float z=min(min(tSide.x,tSide.y),2.85);
+float2 pos=uvWin+travel*z;
+float3 room=lerp(float3(.083,.090,.079),float3(.12,.098,.064),rand);
+room*=z>=2.84?.52:(tSide.y<tSide.x?(pos.y<0?.94:.35):.71);
+room*=1.-.6*saturate(z/2.85);
+float2 jamb=min(uvWin,1.-uvWin);
+float ao=saturate(min(jamb.x*8.,jamb.y*12.));
+float veil=1.-smoothstep(.06,.17+rand*.265,min(uvWin.x,1.-uvWin.x));
+float pleats=.73+.095*sin(uvWin.x*88.+id*5.)*saturate(1.-pixelSize.x*27.);
+float curtain=step(.49,rand)*veil;
+room=lerp(room,float3(.25,.235,.215)*pleats,curtain);
+float shutter=(rand<.155?.95:(rand>.76?.245:0.));
+float blind=step(uvWin.y,shutter);
+room=lerp(room,float3(.255,.244,.21)*(.97+.08*cos(uvWin.y*174.)*saturate(1.-pixelSize.y*55.)),blind);
+room*=.56+.44*ao;
+float3 pane=lerp(room,tint,Generic>.5?.026:.25);
+pane+=float3(.016,.039,.066)*(.6+.4*saturate(1.-uvWin.y));
+// Les montants ne sont ajoutés que sur les murs n'ayant pas de menuiserie mesurée.
+float frameDist=min(min(jamb.x,jamb.y*1.53),min(abs(uvWin.x-.5)*1.8,abs(uvWin.y-.26)*2.65));
+float beam=Generic*(1.-smoothstep(.027,.051+pixelSize.x*.53,frameDist))*saturate(1.-pixelSize.x*6.);
+float3 jambColor=lerp(float3(.08,.063,.050),float3(.48,.44,.38),step(.51,id));
+float3 rgb=lerp(wall,lerp(pane,jambColor,beam),cover);
+// Une travée plus petite qu’un pixel converge vers sa couverture moyenne.
+float farMix=Generic*smoothstep(.72,2.1,max(pixelSize.x,pixelSize.y));
+rgb=lerp(rgb,lerp(tint,float3(.095,.111,.13),.30),farMix);
+cover=lerp(cover,.30,farMix);
+return float4(rgb,cover*(1.-beam));

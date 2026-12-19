@@ -1,0 +1,678 @@
+{
+  "crs": "EPSG:2154",
+  "source": "Panoramax IGN",
+  "vues": [
+    {
+      "id": "0a0419d1-1177-45c0-975e-4b917bdf514a",
+      "seq": "e42d7d8e-8ac1-48dd-93b6-67ca62c17b18",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:04:16+00:00",
+      "pos": [
+        843059.4113956331,
+        6519092.517316325
+      ],
+      "az": 214,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/0a0419d1-1177-45c0-975e-4b917bdf514a/hd.jpg",
+      "sha256": "d5cb0c8cd82c01d4b7acd83a7e9d07927301801b5d677b9e95ec7c97ee786236"
+    },
+    {
+      "id": "0d1a574c-8abb-499e-bb5f-45399e59dd1a",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:46:40.068000+00:00",
+      "pos": [
+        843061.1732596294,
+        6519109.3316257205
+      ],
+      "az": 18,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/0d1a574c-8abb-499e-bb5f-45399e59dd1a/hd.jpg",
+      "sha256": "21f43844d7963ac968197cec2980234da5900d3dae2370403bfd3ea66dad25d3"
+    },
+    {
+      "id": "0ee8d112-ab6c-40e5-83cb-3e1a93fb045e",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:47.069000+00:00",
+      "pos": [
+        842694.3958782593,
+        6519199.653833477
+      ],
+      "az": 109,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/0ee8d112-ab6c-40e5-83cb-3e1a93fb045e/hd.jpg",
+      "sha256": "78febbf4aebca9be207ec5c5938d3344714bc3ccd256f2e874272e85e656ca2f"
+    },
+    {
+      "id": "0ef782dc-f8f1-4002-84c7-f28d25b5e91c",
+      "seq": "e42d7d8e-8ac1-48dd-93b6-67ca62c17b18",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:04:26+00:00",
+      "pos": [
+        843034.0174180613,
+        6519080.450695311
+      ],
+      "az": 284,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/0ef782dc-f8f1-4002-84c7-f28d25b5e91c/hd.jpg",
+      "sha256": "bfaaf050ba9f463cf6af18f0b3d4349b0aa62233a552c416a0b206a91804304d"
+    },
+    {
+      "id": "1099b4bc-768b-475f-8995-6106512c3798",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:41.736000+00:00",
+      "pos": [
+        842741.4110641896,
+        6519184.085158234
+      ],
+      "az": 106,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/1099b4bc-768b-475f-8995-6106512c3798/hd.jpg",
+      "sha256": "ec7b6cb24755fd19cb8754f2dcd17b40236e5433ac7dc447ff6cba1eb2c91f77"
+    },
+    {
+      "id": "14b7ccfd-d77b-40d6-8ea8-5ec0ac4cc16e",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:41:59+00:00",
+      "pos": [
+        843051.1093170738,
+        6519063.731521625
+      ],
+      "az": 131,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/14b7ccfd-d77b-40d6-8ea8-5ec0ac4cc16e/hd.jpg",
+      "sha256": "08335291e3b8647489fff120951beae4bfa3668f1275a44e2e79346c62015095"
+    },
+    {
+      "id": "19a28f86-9f2f-4e6f-ad1c-326612ae5069",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:13:18+00:00",
+      "pos": [
+        843022.9947674309,
+        6519074.972974971
+      ],
+      "az": 287,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/19a28f86-9f2f-4e6f-ad1c-326612ae5069/hd.jpg",
+      "sha256": "2fcf47408e3f42f237cbaaf2802e21b3c7f0e2e2d57033c362c27528b4e2d0f9"
+    },
+    {
+      "id": "21512160-7de9-46d9-b683-d2ef76f0f5a6",
+      "seq": "a8a24e96-2f3b-41bd-a8a1-47ac944bb6bb",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:34:15+00:00",
+      "pos": [
+        843180.537959837,
+        6519016.652473791
+      ],
+      "az": 231,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/21512160-7de9-46d9-b683-d2ef76f0f5a6/hd.jpg",
+      "sha256": "17bf5427913327bf89131cf3cc94bed99cb06e5317f16a8ce1a96e00a6c29405"
+    },
+    {
+      "id": "321b098f-0d0e-454f-8a25-d12240a5cf1f",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:38+00:00",
+      "pos": [
+        842782.8460044513,
+        6519170.086531461
+      ],
+      "az": 286,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/321b098f-0d0e-454f-8a25-d12240a5cf1f/hd.jpg",
+      "sha256": "8e84b48eefa20963ec961cb21633c7770f58ce358884a1188fc56f7adda59327"
+    },
+    {
+      "id": "34829c01-a6b4-4855-9198-d985f66e8267",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:42:19+00:00",
+      "pos": [
+        843192.5335917096,
+        6518998.759504632
+      ],
+      "az": 108,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/34829c01-a6b4-4855-9198-d985f66e8267/hd.jpg",
+      "sha256": "ea7b651332b778bc0eaf3a9e45c1bfac338d61f47e21e5f1e9d07d27aabfe51c"
+    },
+    {
+      "id": "34b8ae2c-b49b-4462-b96f-680d90681387",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:36.402000+00:00",
+      "pos": [
+        842785.1887941699,
+        6519173.995551485
+      ],
+      "az": 107,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/34b8ae2c-b49b-4462-b96f-680d90681387/hd.jpg",
+      "sha256": "8cc716e31d07f460903c4ad0311a7f7ba25518fb8a960448c579121e9c777e09"
+    },
+    {
+      "id": "36a2ce10-9361-4a92-849c-7c0bcd6b4878",
+      "seq": "d52c7d28-8cd9-479f-a26c-f428d08c0e32",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T11:06:14.422000+00:00",
+      "pos": [
+        842741.1504272695,
+        6519161.862917639
+      ],
+      "az": 204,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/36a2ce10-9361-4a92-849c-7c0bcd6b4878/hd.jpg",
+      "sha256": "ded55017569e54da747d2f7374d660032c4cc37974bad2a2fba1b374c4322284"
+    },
+    {
+      "id": "40d0870d-1635-4fbe-b05b-8707a9097bc2",
+      "seq": "cd419656-96fc-4e57-8bfc-79017d332b8d",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-02-11T08:44:46+00:00",
+      "pos": [
+        842761.5773999066,
+        6519143.121111926
+      ],
+      "az": 12,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/40d0870d-1635-4fbe-b05b-8707a9097bc2/hd.jpg",
+      "sha256": "166127b32700f4c3fdc2760fb027413db6141bff82e1618da3df411dc63ab063"
+    },
+    {
+      "id": "44186c52-4591-4318-96ac-3234eee6a912",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:25+00:00",
+      "pos": [
+        843032.190738502,
+        6519044.395652485
+      ],
+      "az": 214,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/44186c52-4591-4318-96ac-3234eee6a912/hd.jpg",
+      "sha256": "5904d0b249255388084fc4c90caa73556c2cce84336d76b19640400faef1d532"
+    },
+    {
+      "id": "4f4b5401-3750-490d-a531-9d1f6b80ffe2",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:41.069000+00:00",
+      "pos": [
+        842746.8768157453,
+        6519183.10149235
+      ],
+      "az": 104,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/4f4b5401-3750-490d-a531-9d1f6b80ffe2/hd.jpg",
+      "sha256": "8d2e70b44158a473547ec2bd0dd48302b3abc29098ba35427d952bd5be55240b"
+    },
+    {
+      "id": "6b565c5b-0352-4fea-a1cd-59323b212ed2",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:23+00:00",
+      "pos": [
+        843037.2862559241,
+        6519055.300388833
+      ],
+      "az": 215,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/6b565c5b-0352-4fea-a1cd-59323b212ed2/hd.jpg",
+      "sha256": "1ac8d1ae502bd8eb2e2b191ad099a5b03a0694d430b451e27fd5b7601d0a6d59"
+    },
+    {
+      "id": "72571d66-c1b1-439c-b966-5e0748744da1",
+      "seq": "a8a24e96-2f3b-41bd-a8a1-47ac944bb6bb",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:34:23+00:00",
+      "pos": [
+        843176.1589546336,
+        6519014.373114168
+      ],
+      "az": 293,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/72571d66-c1b1-439c-b966-5e0748744da1/hd.jpg",
+      "sha256": "c272a32ca4cf25874b021c363b1f48c28e2407298a9ede937b1eba194a4f31e6"
+    },
+    {
+      "id": "7287602a-65fc-48ef-98a5-171cfa5a00e6",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:40.402000+00:00",
+      "pos": [
+        842753.119701651,
+        6519182.13590989
+      ],
+      "az": 104,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/7287602a-65fc-48ef-98a5-171cfa5a00e6/hd.jpg",
+      "sha256": "4d01f913ad2f94ddaaee2d55e48e20eab2af84269b1366afc8da4a92a6344846"
+    },
+    {
+      "id": "760ef77f-4dce-4e07-95aa-893beb6b1364",
+      "seq": "cd419656-96fc-4e57-8bfc-79017d332b8d",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-02-11T08:46:10+00:00",
+      "pos": [
+        842724.2865285894,
+        6519191.8957199855
+      ],
+      "az": 286,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/760ef77f-4dce-4e07-95aa-893beb6b1364/hd.jpg",
+      "sha256": "8e3baa1d8515f43252de7d376c2ba88e031e2f3a9559e62a7f1ed8ed14edc687"
+    },
+    {
+      "id": "78ab93ab-6e56-41e1-a532-92a20ed8d734",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:40+00:00",
+      "pos": [
+        842800.9807363092,
+        6519162.977231531
+      ],
+      "az": 286,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/78ab93ab-6e56-41e1-a532-92a20ed8d734/hd.jpg",
+      "sha256": "639f83911637590f98e180ff6d514077009d665660909163467bcb6041b048cf"
+    },
+    {
+      "id": "7a7497a5-d8df-4757-8a42-c68db910a796",
+      "seq": "b426208f-b13b-4e99-be4e-eb37ee9bcaf1",
+      "producer": "ecartip",
+      "date": "2026-03-03T13:07:03+00:00",
+      "pos": [
+        842744.4140831699,
+        6519186.687657445
+      ],
+      "az": 276,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/7a7497a5-d8df-4757-8a42-c68db910a796/hd.jpg",
+      "sha256": "1ee49425213a010bebeaa7f7889fb4b63b75eab77b6f0b6c74e7492d1f7b2a45"
+    },
+    {
+      "id": "7d04f3ca-9309-4e7a-8053-98864a058fd7",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:42:03+00:00",
+      "pos": [
+        843071.9241761639,
+        6519050.420514579
+      ],
+      "az": 108,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/7d04f3ca-9309-4e7a-8053-98864a058fd7/hd.jpg",
+      "sha256": "a189a7e8cc9afe2dd74691de246a8755a30a3a5a6d59d6ccc490c17279423ad4"
+    },
+    {
+      "id": "840aea82-ce16-4e51-9c78-c163f8d56a55",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:36+00:00",
+      "pos": [
+        842766.1001821771,
+        6519175.317605744
+      ],
+      "az": 283,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/840aea82-ce16-4e51-9c78-c163f8d56a55/hd.jpg",
+      "sha256": "b8d506ea7e1eb93f92f00a724244e1b8c0c023a723f9db348d00ab099d07af28"
+    },
+    {
+      "id": "86b29286-96ca-404d-b10b-484fddb310d7",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:42:17+00:00",
+      "pos": [
+        843177.2112036399,
+        6519005.60004323
+      ],
+      "az": 108,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/86b29286-96ca-404d-b10b-484fddb310d7/hd.jpg",
+      "sha256": "3acff61ac3cecc41d46a8cc37cbb8cf9ddd16eff15807e02a9940adfbaf92d22"
+    },
+    {
+      "id": "8d96613e-0010-4e8d-ada6-719ff10ba102",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:15+00:00",
+      "pos": [
+        843080.3772467226,
+        6519051.717303252
+      ],
+      "az": 290,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/8d96613e-0010-4e8d-ada6-719ff10ba102/hd.jpg",
+      "sha256": "a50c0a4ea76bdbb4a7e4862cdd1b61d7528173235c50efdb865eabe6b5dccb78"
+    },
+    {
+      "id": "905ee994-8686-432e-a240-1df30bd06861",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:36.736000+00:00",
+      "pos": [
+        842782.8573935889,
+        6519173.94130393
+      ],
+      "az": 106,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/905ee994-8686-432e-a240-1df30bd06861/hd.jpg",
+      "sha256": "5085127aae28c56f457194103d7e87b3901f7168b88a990d9ac099e87a242560"
+    },
+    {
+      "id": "91f3299b-3240-412f-a860-5484afaddfc2",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:34.069000+00:00",
+      "pos": [
+        842800.0835079644,
+        6519168.78810025
+      ],
+      "az": 112,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/91f3299b-3240-412f-a860-5484afaddfc2/hd.jpg",
+      "sha256": "a32c35e4255e8a99959669e9973ca61e2beb0b86fe7d314b9d09031133ce6a8b"
+    },
+    {
+      "id": "9b294554-b6b9-41a8-ad97-72aba0b44f88",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:13:48+00:00",
+      "pos": [
+        843052.7837711357,
+        6519061.948826783
+      ],
+      "az": 288,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/9b294554-b6b9-41a8-ad97-72aba0b44f88/hd.jpg",
+      "sha256": "5e53fa6fff83817bcc28197fab9b9eda88c7aa59cf2ad98c274e20b43841c82c"
+    },
+    {
+      "id": "9cb3f71d-6fa0-482f-a15f-ca9a891a9975",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:03+00:00",
+      "pos": [
+        843183.2318229568,
+        6519006.5069767
+      ],
+      "az": 287,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/9cb3f71d-6fa0-482f-a15f-ca9a891a9975/hd.jpg",
+      "sha256": "c6e4d8ca7c7dce26671ca74dc405cdbd59e64ebed92ad2b42db0e24a3cc6aad4"
+    },
+    {
+      "id": "a7d5043b-ac7f-4434-9680-f251e7b8f3ec",
+      "seq": "cd419656-96fc-4e57-8bfc-79017d332b8d",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-02-11T08:46:00+00:00",
+      "pos": [
+        842764.3896777654,
+        6519151.91749742
+      ],
+      "az": 29,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/a7d5043b-ac7f-4434-9680-f251e7b8f3ec/hd.jpg",
+      "sha256": "361e6ae7d86f63b5e604778c68aec904229aab97a8364dd612af7cabe454ef79"
+    },
+    {
+      "id": "ab77192f-5540-4f1b-ad2f-761750b1e9fb",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:21+00:00",
+      "pos": [
+        843042.6806387631,
+        6519063.723881441
+      ],
+      "az": 223,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/ab77192f-5540-4f1b-ad2f-761750b1e9fb/hd.jpg",
+      "sha256": "47faaccb388d5106937af929dd8d311b821a18d0baa17664fe1fa370170efb64"
+    },
+    {
+      "id": "ad13afa8-7760-4220-afb4-765f1313c51c",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:13:46+00:00",
+      "pos": [
+        843039.325276921,
+        6519067.900072082
+      ],
+      "az": 288,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/ad13afa8-7760-4220-afb4-765f1313c51c/hd.jpg",
+      "sha256": "78d64746f1f93b06fc339b615681abfcded226be384be66e353e2a80fa005380"
+    },
+    {
+      "id": "ade11c8e-e30f-4029-b29a-8964d8e7b7c9",
+      "seq": "e1abb957-b68d-4963-9d7c-bf3484124f33",
+      "producer": "ecartip",
+      "date": "2026-08-18T07:45:13+00:00",
+      "pos": [
+        843052.906800958,
+        6519109.038941228
+      ],
+      "az": 215,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/ade11c8e-e30f-4029-b29a-8964d8e7b7c9/hd.jpg",
+      "sha256": "272161360b584e58480d1143b644da47710a5b2f5b6a5332c2dee4847305cda5"
+    },
+    {
+      "id": "b6191d67-1dfc-43b6-a4d0-7ad313e908e5",
+      "seq": "e42d7d8e-8ac1-48dd-93b6-67ca62c17b18",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:04:14+00:00",
+      "pos": [
+        843063.7623110097,
+        6519103.00482606
+      ],
+      "az": 212,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/b6191d67-1dfc-43b6-a4d0-7ad313e908e5/hd.jpg",
+      "sha256": "38dac59bd850d5c55a37136bc8648f234c7ad3553cf93856269433ef637d010d"
+    },
+    {
+      "id": "b8df5b48-53d5-4597-bf7b-92044c6a9ec2",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:44.069000+00:00",
+      "pos": [
+        842721.0248762664,
+        6519191.3866440905
+      ],
+      "az": 107,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/b8df5b48-53d5-4597-bf7b-92044c6a9ec2/hd.jpg",
+      "sha256": "d2f63b76e7d52dcbfd4bcec80749225d7d7d53ec17a145fe158245aa745d146b"
+    },
+    {
+      "id": "bb03daa2-4814-4c82-81dc-a5096b2b1a24",
+      "seq": "cd419656-96fc-4e57-8bfc-79017d332b8d",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-02-11T08:46:02+00:00",
+      "pos": [
+        842768.080457936,
+        6519162.056185883
+      ],
+      "az": 339,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/bb03daa2-4814-4c82-81dc-a5096b2b1a24/hd.jpg",
+      "sha256": "2e5b0e44701b7121c483635b4991418a7364f9e4484f9d9a36204301d854b024"
+    },
+    {
+      "id": "c1292602-45ea-44b2-8b7f-6eb7ff368437",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:42:05+00:00",
+      "pos": [
+        843087.1567030067,
+        6519043.755353076
+      ],
+      "az": 107,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/c1292602-45ea-44b2-8b7f-6eb7ff368437/hd.jpg",
+      "sha256": "65cb14044121a17d418b9f4f281cc25a6000f4fbf14650954569401f9f0bb027"
+    },
+    {
+      "id": "c399f7ed-4932-4549-9d28-1692c692d581",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:45.736000+00:00",
+      "pos": [
+        842706.1561064328,
+        6519195.484078837
+      ],
+      "az": 108,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/c399f7ed-4932-4549-9d28-1692c692d581/hd.jpg",
+      "sha256": "8f5b3c1334c1bade4b0c99d5540bde65f6f7fb792ea84c25427501683a63bb24"
+    },
+    {
+      "id": "c9417d78-0589-4ddb-ad54-27884d1e7b1b",
+      "seq": "61eba328-a627-487b-a99d-30d8303d6a74",
+      "producer": "ecartip",
+      "date": "2026-08-03T11:41:57+00:00",
+      "pos": [
+        843053.6531563103,
+        6519074.687871068
+      ],
+      "az": 200,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/c9417d78-0589-4ddb-ad54-27884d1e7b1b/hd.jpg",
+      "sha256": "0bcef2fc74b9fc9b99710329c3556fa48b2288725d07dcd70e8083a91c52ac1c"
+    },
+    {
+      "id": "c947345f-6df7-41a8-9736-9b8ac0eee8ad",
+      "seq": "a8a24e96-2f3b-41bd-a8a1-47ac944bb6bb",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:34:07+00:00",
+      "pos": [
+        843189.9039544277,
+        6519014.149524003
+      ],
+      "az": 289,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/c947345f-6df7-41a8-9736-9b8ac0eee8ad/hd.jpg",
+      "sha256": "ef3bd3ef4e94b02a2d0db9e4dd9e6148a0ac6018304875939b1c26c645d7d5cc"
+    },
+    {
+      "id": "dbadfb54-4870-4ac9-8e25-017670f730a6",
+      "seq": "e42d7d8e-8ac1-48dd-93b6-67ca62c17b18",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:04:22+00:00",
+      "pos": [
+        843049.8542576096,
+        6519076.876474117
+      ],
+      "az": 267,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/dbadfb54-4870-4ac9-8e25-017670f730a6/hd.jpg",
+      "sha256": "006835a02455a488b979d244e34734b72c38681ff23ed3125943efc941b18821"
+    },
+    {
+      "id": "e5cacefa-a404-41eb-8df8-85751ce2e7f2",
+      "seq": "057669d1-a317-483c-ac7b-2fe6634ca737",
+      "producer": "grand-lyon",
+      "date": "2023-04-13T10:47:39.069000+00:00",
+      "pos": [
+        842764.0770432769,
+        6519179.058395771
+      ],
+      "az": 102,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/e5cacefa-a404-41eb-8df8-85751ce2e7f2/hd.jpg",
+      "sha256": "c2f961e659db0fd10ae86f78329341d6067522288865372d2aa517e7d3df851e"
+    },
+    {
+      "id": "ee810465-e6c7-42a7-9446-4d3bd3496584",
+      "seq": "b426208f-b13b-4e99-be4e-eb37ee9bcaf1",
+      "producer": "ecartip",
+      "date": "2026-03-03T13:06:59+00:00",
+      "pos": [
+        842758.6555957478,
+        6519202.870201269
+      ],
+      "az": 217,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/ee810465-e6c7-42a7-9446-4d3bd3496584/hd.jpg",
+      "sha256": "1e80d8435b1bc3fbba04544b5114d78a6da77ca47667910b5f73fc838ef39052"
+    },
+    {
+      "id": "ef7d7f5e-1757-44b2-bb28-db86f2017d21",
+      "seq": "38662564-de5b-4817-84cf-fb422929d004",
+      "producer": "ign_ddc_dtce_np",
+      "date": "2026-06-03T14:12:32+00:00",
+      "pos": [
+        842747.9070890179,
+        6519165.552461754
+      ],
+      "az": 250,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/ef7d7f5e-1757-44b2-bb28-db86f2017d21/hd.jpg",
+      "sha256": "4c1c6bbd7a3610e42c01e2f2048aa8c10b59c6b7ccb2744687a49fdb91f50b5f"
+    },
+    {
+      "id": "f0c1c577-fecf-46e9-a5c1-d7c27ca8b15f",
+      "seq": "b426208f-b13b-4e99-be4e-eb37ee9bcaf1",
+      "producer": "ecartip",
+      "date": "2026-03-03T13:07:01+00:00",
+      "pos": [
+        842753.193438936,
+        6519192.001608617
+      ],
+      "az": 248,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/f0c1c577-fecf-46e9-a5c1-d7c27ca8b15f/hd.jpg",
+      "sha256": "ce97c4448d3060f9ca83684c87886c216dcddb6e4943c413122b24102eb64386"
+    },
+    {
+      "id": "f41b8c0c-1034-4c39-8ded-4747f5a3a042",
+      "seq": "cd419656-96fc-4e57-8bfc-79017d332b8d",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-02-11T08:46:04+00:00",
+      "pos": [
+        842764.557493296,
+        6519174.115365367
+      ],
+      "az": 293,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/f41b8c0c-1034-4c39-8ded-4747f5a3a042/hd.jpg",
+      "sha256": "6dc8b576632dd7384b9dc8e6be9c4722f5e573d775af838c8fd8f374a151e475"
+    },
+    {
+      "id": "fb840795-b60e-4d19-8292-17dfbb0e54cf",
+      "seq": "1192c4b1-eb75-4e21-a180-dc24a268b554",
+      "producer": "ign_ddc_dtce_fa",
+      "date": "2026-06-02T13:14:13+00:00",
+      "pos": [
+        843097.7883641733,
+        6519043.3256677305
+      ],
+      "az": 289,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/fb840795-b60e-4d19-8292-17dfbb0e54cf/hd.jpg",
+      "sha256": "4b8f8ac892ad65d6cc4a273063beae99272b247ca52a61a816c4030fc238915b"
+    },
+    {
+      "id": "fbc48ce3-a082-46c4-91b4-43bf515f1e4f",
+      "seq": "a8a24e96-2f3b-41bd-a8a1-47ac944bb6bb",
+      "producer": "ecartip",
+      "date": "2026-08-05T12:33:51+00:00",
+      "pos": [
+        843199.7551638319,
+        6519009.514045919
+      ],
+      "az": 290,
+      "license": "etalab-2.0",
+      "url": "https://panoramax.ign.fr/api/pictures/fbc48ce3-a082-46c4-91b4-43bf515f1e4f/hd.jpg",
+      "sha256": "c5fbae65a32bcf98050f0ba07dd289d7df5d176b761ef50decb9602e7469f07e"
+    }
+  ]
+}

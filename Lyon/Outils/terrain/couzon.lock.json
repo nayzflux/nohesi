@@ -1,0 +1,12 @@
+{
+  "18410_51845.laz": {
+    "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18410_51845.laz",
+    "sha256": "ec09806bbfacdfea8afed61d3396bfddfa3718ac755ba312de7c8e0d94fc312f",
+    "size": 99329132
+  },
+  "18420_51855.laz": {
+    "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18420_51855.laz",
+    "sha256": "b1eb80f47e2b193c8ea982197fd61c86089498fd64b6dee8cb963ac21114303a",
+    "size": 69687022
+  }
+}

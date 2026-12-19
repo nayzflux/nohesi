@@ -1,0 +1,188 @@
+{
+  "bbox_epsg2154": [
+    842350,
+    6518650,
+    843650,
+    6519550
+  ],
+  "fichiers": {
+    "18420_51740.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1133",
+      "sha256": "6e6ca0c70c8462185c27a3afe1829ea7ba85c1738b9ae582da1f1680b0e63b11",
+      "size": 96118185,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18420_51740.laz"
+    },
+    "18420_51740_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1457",
+      "sha256": "b13c0cc0edc296aa36da1668b68314e12dca3309157c3ab91c32644b3ff859b5",
+      "size": 247854918,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18420_51740_5cm_CC46.tif"
+    },
+    "18420_51745.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1134",
+      "sha256": "d101c0dba07c62afbe34de2d190a331cc77e65c8b2f5ff8dbc64946fce8bfa63",
+      "size": 74382497,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18420_51745.laz"
+    },
+    "18420_51745_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1402",
+      "sha256": "98ed82c7b41cb362fd5a07593dddec9b9551e34724aee155a0aa2f479c45c5e3",
+      "size": 221214064,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18420_51745_5cm_CC46.tif"
+    },
+    "18420_51750.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1135",
+      "sha256": "372273f5e4bd88d07d2d7311b74309a16e3d07178bccf82fa1988efeef0e6025",
+      "size": 76461042,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18420_51750.laz"
+    },
+    "18420_51750_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1347",
+      "sha256": "45f63c19d3bc21bec4b08c6b21ceef7c7552b75c63420ec3a16ed48076740846",
+      "size": 222928731,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18420_51750_5cm_CC46.tif"
+    },
+    "18425_51740.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1199",
+      "sha256": "60944f33db1a7aee97399f78dc6bb2a6ca5107f2e6ed8556f0c2de6f88a9af07",
+      "size": 62659762,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18425_51740.laz"
+    },
+    "18425_51740_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1458",
+      "sha256": "1137b649d6272cc3cb779f70a60c63a5bf979d13fc167f4a9a5a89e5a5f6ac46",
+      "size": 195588650,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18425_51740_5cm_CC46.tif"
+    },
+    "18425_51745.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1200",
+      "sha256": "4d0d5286e6f95fd6e87559a16d9f6b9a5e745b9bb9f60bf04307eeccc463c1fe",
+      "size": 80406274,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18425_51745.laz"
+    },
+    "18425_51745_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1403",
+      "sha256": "5473959d9df973f1f98cc9cca342c420b6e7b7a2816961a409b90b699f301376",
+      "size": 224626593,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18425_51745_5cm_CC46.tif"
+    },
+    "18425_51750.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1201",
+      "sha256": "432730c5348501e5dd88b84cb8961dae6128e1f047eda45b7702a3a20ce61d33",
+      "size": 96437143,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18425_51750.laz"
+    },
+    "18425_51750_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1348",
+      "sha256": "c80d13907bdafee9e61444e3cfcbc912fd480d6bb29c3b3a7a16d96961bc5a44",
+      "size": 241168357,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18425_51750_5cm_CC46.tif"
+    },
+    "18430_51740.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1266",
+      "sha256": "6907632b6aac9b7f06f6f718dc58676fd93d6c1a22649cc36d65d3f1725bc051",
+      "size": 100242767,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51740.laz"
+    },
+    "18430_51740_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1459",
+      "sha256": "bc1c056c321b227ca9d7d5c78275eee85dad2036a525156f01e608c65af1857b",
+      "size": 248235997,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18430_51740_5cm_CC46.tif"
+    },
+    "18430_51745.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1267",
+      "sha256": "32447570911614c503916f610fcc2c060d22292e210b944ff5607bd40fa029c2",
+      "size": 81934886,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51745.laz"
+    },
+    "18430_51745_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1404",
+      "sha256": "c382cc714e9ac82e4f31bcbb4b4331e0553296487ba6ff0ff4c1f20086648776",
+      "size": 217385168,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18430_51745_5cm_CC46.tif"
+    },
+    "18430_51750.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1268",
+      "sha256": "3b723d7ae21defbac263760f770c85b70e061363571c597d71f5b7ed4da67ccd",
+      "size": 81877883,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18430_51750.laz"
+    },
+    "18430_51750_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1349",
+      "sha256": "de70817cb3550336d5a5497a758b34974af92a50f972fcad24251a9db1875443",
+      "size": 206268046,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18430_51750_5cm_CC46.tif"
+    },
+    "18435_51740.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1333",
+      "sha256": "4c6aa598dd8161d9e6676f6cf07505e694a50e93bd867f81ad5a0d4300c50c47",
+      "size": 107798682,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18435_51740.laz"
+    },
+    "18435_51740_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1460",
+      "sha256": "f0be28fd3dbd76f55fc1be46fb6d51128e07dc344ade50896d7f21e10da83d0d",
+      "size": 244781052,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18435_51740_5cm_CC46.tif"
+    },
+    "18435_51745.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1334",
+      "sha256": "f4aca87c63b2d54514e8a09b06117b562a191b3c3bc3d8bd1ed48038dc4a3b70",
+      "size": 104824712,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18435_51745.laz"
+    },
+    "18435_51745_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1405",
+      "sha256": "4bae9ba15793f7dc49634233c50f1c1c4ed7dc3d38e9a517846f375116feb066",
+      "size": 242152698,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18435_51745_5cm_CC46.tif"
+    },
+    "18435_51750.laz": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imamnt2023laz500mcc46.1335",
+      "sha256": "b2acf7887f1569733ad9387a99586e6648897eab42ec2953fb17e3c0d331a179",
+      "size": 103620899,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/mnt2023/lidar/laz/18435_51750.laz"
+    },
+    "18435_51750_5cm_CC46.tif": {
+      "campagne": "2023",
+      "feature_id": "ima_gestion_images.imaortho2023tif500m5cmcc46.1350",
+      "sha256": "3247af3784073a203d168245bede65cc7544695f346a38c82e7a96b02b305f3f",
+      "size": 235735475,
+      "url": "https://data.grandlyon.com/files/grandlyon/imagerie/ortho2023/ortho/tiff/500m_5cm_cc46/18435_51750_5cm_CC46.tif"
+    }
+  },
+  "licence": "Métropole de Lyon / CRAIG, Licence Ouverte 2.0",
+  "manquants": [],
+  "octets": {
+    "dalles": 2747939749,
+    "nuage": 1066764732
+  },
+  "sources": {
+    "dalles": "https://www.data.gouv.fr/datasets/dalles-dorthophotographie-2023-de-la-metropole-de-lyon",
+    "nuage": "https://www.data.gouv.fr/datasets/nuage-de-points-lidar-2023-de-la-metropole-de-lyon"
+  }
+}

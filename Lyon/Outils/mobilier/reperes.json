@@ -1,0 +1,8573 @@
+{
+  "crs": "EPSG:2154",
+  "cle": [
+    "couche",
+    "gid",
+    "E",
+    "N",
+    "attributs"
+  ],
+  "sources": {
+    "point": {
+      "layer": "pub_pcrs.affleurantpointpcrs",
+      "source": "Métropole de Lyon",
+      "source_url": "https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-affleurant-point",
+      "license": "lov2",
+      "acquired": "2026-12-19T08:15:21.885931+00:00",
+      "last_update": "2026-12-15T23:30:21.207000+00:00",
+      "sha256": "7c29c59af3f58064e1f1b2b197fc1c5a6dfa4311477362e015976629c13efc67",
+      "count": 5840
+    },
+    "mobilier": {
+      "layer": "pvo_patrimoine_voirie.pvomobilierurbain",
+      "source": "Métropole de Lyon",
+      "source_url": "https://www.data.gouv.fr/datasets/mobilier-urbain-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "acquired": "2026-12-19T08:15:25.639326+00:00",
+      "last_update": "2026-12-15T23:16:06.891000+00:00",
+      "sha256": "c0bc2ec86045245a6445f1c88ad4a97a53468b87197d8d350bb79a425aa85f83",
+      "count": 66
+    },
+    "habillage": {
+      "layer": "pub_pcrs.habillagepointpcrs",
+      "source": "Métropole de Lyon",
+      "source_url": "https://www.data.gouv.fr/datasets/pcrs-de-la-metropole-de-lyon-habillage-point",
+      "license": "lov2",
+      "acquired": "2026-12-19T08:15:29.270410+00:00",
+      "last_update": "2026-12-15T14:40:18.330000+00:00",
+      "sha256": "d35c581bed86f2633f295cb293faa9950b3830dfe12ee5b2f559765bd635f587",
+      "count": 5481
+    },
+    "arceaux": {
+      "layer": "pvo_patrimoine_voirie.pvostationnementvelo",
+      "source": "Métropole de Lyon",
+      "source_url": "https://www.data.gouv.fr/datasets/parcs-de-stationnement-velos-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "acquired": "2026-12-19T08:15:31.433857+00:00",
+      "last_update": "2026-12-15T15:46:35.264000+00:00",
+      "sha256": "5bcaf55cec444310e8a329510cc4a7578e6259fd60a9ca9a21ff1b7d4d2e049b",
+      "count": 284
+    },
+    "fontaines": {
+      "layer": "eau.bornefontaine",
+      "source": "Métropole de Lyon",
+      "source_url": "https://www.data.gouv.fr/datasets/fontaines-deau-potable-de-la-metropole-de-lyon",
+      "license": "lov2",
+      "acquired": "2026-12-19T08:15:35.774171+00:00",
+      "last_update": "2026-01-22T01:20:07.607000+00:00",
+      "sha256": "2752e6cb397e089066b6f21a73b14d6a03fc6f521ecd490edfff9eeef139a784",
+      "count": 11
+    }
+  },
+  "reperes": {
+    "WL1": [
+      "point",
+      12022402,
+      842786.80567681,
+      6519352.49288755,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL2": [
+      "point",
+      12022408,
+      842786.17980012,
+      6519350.91098259,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL3": [
+      "point",
+      12022407,
+      842785.49855262,
+      6519348.27828431,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL4": [
+      "point",
+      12022401,
+      842785.29090375,
+      6519346.6553827,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL5": [
+      "point",
+      12022406,
+      842781.71445844,
+      6519336.4953267,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL6": [
+      "point",
+      12022405,
+      842781.18792161,
+      6519334.4739877,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL7": [
+      "point",
+      12022306,
+      842807.40034892,
+      6519332.36642819,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL8": [
+      "point",
+      12022403,
+      842779.01039826,
+      6519329.15464284,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL9": [
+      "point",
+      12018613,
+      842778.76014543,
+      6519327.33116367,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL10": [
+      "point",
+      12018612,
+      842778.32180751,
+      6519325.62767854,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL11": [
+      "point",
+      12018611,
+      842777.39594944,
+      6519322.02957447,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL12": [
+      "point",
+      12018610,
+      842776.95543858,
+      6519320.31764479,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL13": [
+      "point",
+      1233248,
+      842682.07718013,
+      6519318.47428864,
+      {
+        "dateleve": "2022-11-29",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL14": [
+      "point",
+      12022382,
+      842826.53856163,
+      6519317.56728959,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL15": [
+      "point",
+      12018609,
+      842776.01110647,
+      6519316.64774623,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL16": [
+      "point",
+      12018608,
+      842775.56976869,
+      6519314.93260295,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL17": [
+      "point",
+      12018607,
+      842774.6378882,
+      6519311.3110944,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL18": [
+      "point",
+      12018606,
+      842774.21067083,
+      6519309.65082639,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL19": [
+      "point",
+      12018605,
+      842773.26935696,
+      6519305.99917728,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL20": [
+      "point",
+      12018604,
+      842772.83131807,
+      6519304.30116159,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL21": [
+      "point",
+      12018586,
+      842772.37094468,
+      6519302.51656837,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL22": [
+      "point",
+      12018603,
+      842771.8925043,
+      6519300.6619402,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL23": [
+      "point",
+      12018602,
+      842771.45208137,
+      6519298.95468301,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL24": [
+      "point",
+      12018489,
+      842789.39482336,
+      6519295.55062606,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL25": [
+      "point",
+      12018601,
+      842770.50865447,
+      6519295.2975793,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL26": [
+      "point",
+      12018600,
+      842770.06698109,
+      6519293.58547487,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL27": [
+      "point",
+      12018486,
+      842806.76196017,
+      6519291.77448148,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL28": [
+      "point",
+      12018488,
+      842820.70017943,
+      6519290.67183045,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL29": [
+      "point",
+      12018599,
+      842769.12976316,
+      6519289.95243966,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL30": [
+      "point",
+      1232480,
+      842672.96433368,
+      6519288.47071948,
+      {
+        "dateleve": "2022-11-29",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL31": [
+      "point",
+      12018598,
+      842768.70083744,
+      6519288.29327315,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL32": [
+      "point",
+      12018597,
+      842767.75474937,
+      6519284.63976972,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL33": [
+      "point",
+      12018596,
+      842767.31083167,
+      6519282.92549501,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL34": [
+      "point",
+      12018595,
+      842766.36775406,
+      6519279.28361705,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL35": [
+      "point",
+      12018594,
+      842765.93017207,
+      6519277.59380893,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL36": [
+      "point",
+      12018585,
+      842765.46088477,
+      6519275.78156458,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL37": [
+      "point",
+      12018593,
+      842764.800726,
+      6519270.20689189,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL38": [
+      "point",
+      12018592,
+      842764.19634946,
+      6519267.86058278,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL39": [
+      "point",
+      12018490,
+      842782.5559364,
+      6519267.5006638,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL40": [
+      "point",
+      12018500,
+      842763.80482005,
+      6519266.34257857,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL41": [
+      "point",
+      12018591,
+      842763.44275834,
+      6519264.93882403,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL42": [
+      "point",
+      12018487,
+      842814.38355033,
+      6519263.0702831,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL43": [
+      "point",
+      12018485,
+      842799.79958744,
+      6519262.82978655,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL44": [
+      "point",
+      12018590,
+      842762.82056991,
+      6519262.52652852,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL45": [
+      "point",
+      12018499,
+      842762.45677445,
+      6519261.17191517,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL46": [
+      "point",
+      1235751,
+      842663.70402812,
+      6519259.68317428,
+      {
+        "dateleve": "2022-11-29",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL47": [
+      "point",
+      12018588,
+      842762.03050295,
+      6519259.46334882,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL48": [
+      "point",
+      12018589,
+      842761.46685817,
+      6519257.27803373,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL49": [
+      "point",
+      17686615,
+      842595.87332065,
+      6519256.30435007,
+      {
+        "dateleve": "2017-09-25",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL50": [
+      "point",
+      17686609,
+      842594.87473774,
+      6519252.81736692,
+      {
+        "dateleve": "2017-09-25",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL51": [
+      "point",
+      12018584,
+      842756.97457313,
+      6519250.47044797,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL52": [
+      "point",
+      17686590,
+      842593.87063341,
+      6519249.39904828,
+      {
+        "dateleve": "2017-09-25",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL53": [
+      "point",
+      17686144,
+      842603.43744284,
+      6519246.02012117,
+      {
+        "dateleve": "2017-09-25",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL54": [
+      "point",
+      12018491,
+      842774.80089942,
+      6519239.10165785,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL55": [
+      "point",
+      17686157,
+      842625.22032197,
+      6519237.88636394,
+      {
+        "dateleve": "2017-09-25",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL56": [
+      "point",
+      12018473,
+      842792.02928383,
+      6519234.3669972,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL57": [
+      "point",
+      12018474,
+      842807.98794909,
+      6519233.73057802,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL58": [
+      "point",
+      12159883,
+      842655.55679532,
+      6519230.99629713,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL59": [
+      "point",
+      12018583,
+      842748.30643245,
+      6519225.13825819,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL60": [
+      "point",
+      12160061,
+      842607.53031095,
+      6519223.44908994,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL61": [
+      "point",
+      12160093,
+      842635.24131319,
+      6519213.17419076,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL62": [
+      "point",
+      12018492,
+      842765.72039479,
+      6519210.69803381,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL63": [
+      "point",
+      12159909,
+      842708.90212877,
+      6519207.74237001,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL64": [
+      "point",
+      12018472,
+      842800.19223278,
+      6519207.68012197,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL65": [
+      "point",
+      12018471,
+      842782.61882986,
+      6519204.03515289,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL66": [
+      "point",
+      12159952,
+      842662.27263523,
+      6519202.72946678,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL67": [
+      "point",
+      12018582,
+      842740.30025166,
+      6519201.34677671,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL68": [
+      "point",
+      12018581,
+      842733.99832671,
+      6519198.2778353,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL69": [
+      "point",
+      12018470,
+      842778.56298015,
+      6519192.5884746,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL70": [
+      "point",
+      12159945,
+      842691.65037994,
+      6519191.54981906,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL71": [
+      "point",
+      12018465,
+      842800.21267459,
+      6519184.24588394,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL72": [
+      "point",
+      12018580,
+      842719.98470752,
+      6519181.07004711,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL73": [
+      "point",
+      12163545,
+      842808.07047508,
+      6519180.04949674,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL74": [
+      "point",
+      12163551,
+      842827.10318518,
+      6519172.41048764,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL75": [
+      "point",
+      12163552,
+      842846.15670835,
+      6519164.75231481,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL76": [
+      "point",
+      12018579,
+      842726.48715511,
+      6519163.68250618,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL77": [
+      "point",
+      12018560,
+      842737.0360341,
+      6519159.81538292,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL78": [
+      "point",
+      12163553,
+      842867.92059875,
+      6519155.90001579,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL79": [
+      "point",
+      12018459,
+      842787.32619306,
+      6519152.68779763,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL80": [
+      "point",
+      12163546,
+      842796.15317768,
+      6519150.19687261,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL81": [
+      "point",
+      12163554,
+      842886.80950187,
+      6519148.27021996,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL82": [
+      "point",
+      12163547,
+      842815.23768558,
+      6519142.54043259,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL83": [
+      "point",
+      12029043,
+      842728.15902643,
+      6519138.82831676,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL84": [
+      "point",
+      12163548,
+      842834.35128863,
+      6519134.89872794,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL85": [
+      "point",
+      12163086,
+      842773.33678966,
+      6519134.53266546,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL86": [
+      "point",
+      12163550,
+      842856.08634966,
+      6519126.29844845,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL87": [
+      "point",
+      12163549,
+      842875.00966639,
+      6519118.60441186,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL88": [
+      "point",
+      12028808,
+      842717.40265744,
+      6519112.96647639,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL89": [
+      "point",
+      12163090,
+      842764.1395834,
+      6519111.98709397,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL90": [
+      "point",
+      12162245,
+      842706.14465582,
+      6519086.23180023,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL91": [
+      "point",
+      12162860,
+      842751.71083162,
+      6519084.77802256,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL92": [
+      "point",
+      1233982,
+      842644.7384042,
+      6519072.82522524,
+      {
+        "dateleve": "2023-04-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL93": [
+      "point",
+      12162442,
+      842699.92938068,
+      6519071.59780535,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL94": [
+      "point",
+      12161809,
+      842667.05378727,
+      6519064.23044886,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL95": [
+      "point",
+      12161800,
+      842678.30631935,
+      6519060.04601019,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL96": [
+      "point",
+      12162879,
+      842740.58332818,
+      6519059.99090663,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL97": [
+      "point",
+      12161644,
+      842692.66347114,
+      6519054.48381169,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL98": [
+      "point",
+      12162617,
+      842728.73877394,
+      6519035.43584407,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WL99": [
+      "point",
+      12162649,
+      842718.27662121,
+      6519014.50218639,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WH1": [
+      "point",
+      1233249,
+      842683.72593855,
+      6519321.5450145,
+      {
+        "dateleve": "2022-11-29",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH2": [
+      "point",
+      12165597,
+      842731.45974429,
+      6519256.4630401,
+      {
+        "dateleve": "2011-02-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH3": [
+      "point",
+      12007274,
+      842602.37248416,
+      6519247.28893167,
+      {
+        "dateleve": "2022-11-23",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH4": [
+      "point",
+      12159885,
+      842654.492411,
+      6519227.10935079,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH5": [
+      "point",
+      12160017,
+      842622.67150528,
+      6519217.34564359,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH6": [
+      "point",
+      12018507,
+      842733.94335608,
+      6519198.08646544,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH7": [
+      "point",
+      12018557,
+      842726.92497767,
+      6519163.48366596,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WH8": [
+      "point",
+      12161969,
+      842689.76360746,
+      6519068.8636241,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WU1": [
+      "point",
+      1236837,
+      842702.28738479,
+      6519349.25226432,
+      {
+        "dateleve": "2022-11-29",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "WU2": [
+      "point",
+      12022404,
+      842784.14105811,
+      6519330.3640779,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU3": [
+      "point",
+      12018567,
+      842761.69250318,
+      6519165.84974365,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU4": [
+      "point",
+      12162317,
+      842698.9912941,
+      6519096.32566354,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU5": [
+      "point",
+      12162318,
+      842701.7381388,
+      6519094.71448235,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU6": [
+      "point",
+      12162319,
+      842704.71120876,
+      6519092.96559879,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU7": [
+      "point",
+      12162434,
+      842694.16443403,
+      6519080.19265926,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WU8": [
+      "point",
+      12163220,
+      842746.62641865,
+      6519039.50735954,
+      {
+        "dateleve": "2019-11-18",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "EL1": [
+      "point",
+      15147451,
+      843085.70350859,
+      6519226.89385744,
+      {
+        "dateleve": "2017-01-19",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL2": [
+      "point",
+      1373342,
+      843040.21853215,
+      6519224.48527445,
+      {
+        "dateleve": "2023-04-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL3": [
+      "point",
+      15147391,
+      843061.34899791,
+      6519218.51992261,
+      {
+        "dateleve": "2017-01-19",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL4": [
+      "point",
+      14357090,
+      843119.33524454,
+      6519207.84367202,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL5": [
+      "point",
+      14525246,
+      843083.92302966,
+      6519196.25457844,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL6": [
+      "point",
+      14357036,
+      843098.41350475,
+      6519190.59331459,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL7": [
+      "point",
+      14525607,
+      843058.64476845,
+      6519188.98903597,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL8": [
+      "point",
+      1379593,
+      843030.86911758,
+      6519184.90458948,
+      {
+        "dateleve": "2023-04-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL9": [
+      "point",
+      14357055,
+      843118.03840541,
+      6519183.22906988,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL10": [
+      "point",
+      14357050,
+      843127.78284589,
+      6519178.98694237,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL11": [
+      "point",
+      14356996,
+      843096.01138688,
+      6519172.28661016,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL12": [
+      "point",
+      14357114,
+      843152.6813571,
+      6519169.17760841,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL13": [
+      "point",
+      14525944,
+      843055.05732833,
+      6519163.2826827,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL14": [
+      "point",
+      14525800,
+      843066.21516365,
+      6519160.29327195,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL15": [
+      "point",
+      14357247,
+      843128.88515958,
+      6519159.47949905,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL16": [
+      "point",
+      14357137,
+      843181.48437167,
+      6519157.8384253,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL17": [
+      "point",
+      14356986,
+      843116.62399706,
+      6519154.59837035,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL18": [
+      "point",
+      14357279,
+      843135.89967002,
+      6519153.55532753,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL19": [
+      "point",
+      15137997,
+      842989.68720091,
+      6519151.18174692,
+      {
+        "dateleve": "1994-11-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL20": [
+      "point",
+      14357209,
+      843161.49243194,
+      6519146.45170532,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL21": [
+      "point",
+      12163557,
+      842908.71595821,
+      6519139.61751823,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL22": [
+      "point",
+      14525901,
+      843049.42295407,
+      6519137.39089012,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL23": [
+      "point",
+      14525870,
+      843062.07957066,
+      6519134.60961668,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL24": [
+      "point",
+      1377200,
+      843013.29141502,
+      6519133.82783773,
+      {
+        "dateleve": "2023-04-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL25": [
+      "point",
+      14357180,
+      843193.73434368,
+      6519133.6963022,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL26": [
+      "point",
+      14354713,
+      843110.4318847,
+      6519133.69276628,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL27": [
+      "point",
+      14354720,
+      843113.23374695,
+      6519133.5387567,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL28": [
+      "point",
+      12163555,
+      842927.75311885,
+      6519131.91751073,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL29": [
+      "point",
+      14356858,
+      843182.57875292,
+      6519130.86084616,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL30": [
+      "point",
+      14354716,
+      843110.2798137,
+      6519130.47841111,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL31": [
+      "point",
+      14356980,
+      843113.06000184,
+      6519130.31587931,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL32": [
+      "point",
+      14354724,
+      843110.09337565,
+      6519127.30732906,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL33": [
+      "point",
+      14354722,
+      843112.90157035,
+      6519127.1405402,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL34": [
+      "point",
+      14354726,
+      843109.94504148,
+      6519124.19211516,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL35": [
+      "point",
+      14354728,
+      843112.70107134,
+      6519124.01018438,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL36": [
+      "point",
+      12163558,
+      842949.58292968,
+      6519123.18253072,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL37": [
+      "point",
+      14357231,
+      843109.76955915,
+      6519121.03088684,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL38": [
+      "point",
+      14357233,
+      843112.52719065,
+      6519120.8778085,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL39": [
+      "point",
+      14357232,
+      843109.60341323,
+      6519118.03784943,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL40": [
+      "point",
+      14357234,
+      843112.36104475,
+      6519117.88477109,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL41": [
+      "point",
+      12163556,
+      842896.70219414,
+      6519109.93854767,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL42": [
+      "point",
+      1378300,
+      842987.17391622,
+      6519106.87732942,
+      {
+        "dateleve": "2023-04-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL43": [
+      "point",
+      14357265,
+      843138.73495084,
+      6519103.15941896,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL44": [
+      "point",
+      12163543,
+      842915.75318087,
+      6519102.22043463,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL45": [
+      "point",
+      14356847,
+      843186.86351741,
+      6519097.31138439,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL46": [
+      "point",
+      13634818,
+      843038.07874806,
+      6519093.92006886,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL47": [
+      "point",
+      12163544,
+      842937.60182178,
+      6519093.35140837,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL48": [
+      "point",
+      14356742,
+      843118.50198049,
+      6519087.58117365,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL49": [
+      "point",
+      13636154,
+      843064.25642088,
+      6519081.22829665,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL50": [
+      "point",
+      14357264,
+      843141.02216386,
+      6519080.53840212,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL51": [
+      "point",
+      14357291,
+      843156.19624897,
+      6519072.01607721,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL52": [
+      "point",
+      13663655,
+      843089.89667275,
+      6519069.4129306,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL53": [
+      "point",
+      14357285,
+      843185.49189437,
+      6519068.55104141,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL54": [
+      "point",
+      14357286,
+      843172.09934014,
+      6519062.78096067,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL55": [
+      "point",
+      13636157,
+      843020.56781375,
+      6519057.83769157,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL56": [
+      "point",
+      13663682,
+      843107.78939261,
+      6519053.58886642,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL57": [
+      "point",
+      14357280,
+      843190.10801015,
+      6519052.74612752,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL58": [
+      "point",
+      14357993,
+      843178.53184191,
+      6519052.51996317,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL59": [
+      "point",
+      13635336,
+      843018.5028699,
+      6519048.77770179,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL60": [
+      "point",
+      13663677,
+      843119.67498872,
+      6519048.23692844,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL61": [
+      "point",
+      13635334,
+      843017.84529326,
+      6519047.18569569,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL62": [
+      "point",
+      13635332,
+      843017.56425057,
+      6519046.57164994,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL63": [
+      "point",
+      13635330,
+      843016.82145607,
+      6519044.78420903,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL64": [
+      "point",
+      13636160,
+      843046.71891287,
+      6519043.72625632,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL65": [
+      "point",
+      14357256,
+      843205.67011999,
+      6519043.71377491,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL66": [
+      "point",
+      13663687,
+      843131.32445343,
+      6519042.84504444,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL67": [
+      "point",
+      13663692,
+      843141.95238208,
+      6519037.98542725,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL68": [
+      "point",
+      13635322,
+      843014.59385273,
+      6519033.95123403,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL69": [
+      "point",
+      13663696,
+      843152.60183564,
+      6519033.07267195,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL70": [
+      "point",
+      13636163,
+      843071.89794478,
+      6519032.24251272,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL71": [
+      "point",
+      13663667,
+      843093.29549462,
+      6519029.6100387,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL72": [
+      "point",
+      13663670,
+      843105.14834037,
+      6519021.59273517,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL73": [
+      "point",
+      13663671,
+      843107.45235489,
+      6519021.13443152,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL74": [
+      "point",
+      13663701,
+      843178.0824462,
+      6519021.07830317,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL75": [
+      "point",
+      12163561,
+      843117.10322737,
+      6519019.55926916,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL76": [
+      "point",
+      12163794,
+      843191.60476461,
+      6519016.92030299,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL77": [
+      "point",
+      15190887,
+      843013.02733404,
+      6519015.51913165,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL78": [
+      "point",
+      12163739,
+      843129.83397922,
+      6519010.21962156,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL79": [
+      "point",
+      15190963,
+      843002.97288973,
+      6519010.14028319,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL80": [
+      "point",
+      15190958,
+      843026.76642441,
+      6519009.09877557,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL81": [
+      "point",
+      12163771,
+      843141.09970135,
+      6519008.44581957,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL82": [
+      "point",
+      14360907,
+      843206.16291804,
+      6519008.09016639,
+      {
+        "dateleve": "2000-01-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL83": [
+      "point",
+      13635965,
+      843045.81354495,
+      6519000.97377175,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL84": [
+      "point",
+      12163588,
+      843150.92707781,
+      6519000.39586575,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL85": [
+      "point",
+      12163691,
+      843166.48227012,
+      6518996.67109215,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL86": [
+      "point",
+      15190888,
+      843001.48826635,
+      6518991.08699371,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL87": [
+      "point",
+      12163690,
+      843178.49620865,
+      6518987.63030593,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL88": [
+      "point",
+      15190964,
+      842991.06795673,
+      6518986.08047124,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL89": [
+      "point",
+      15190957,
+      843014.99435941,
+      6518984.46821187,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL90": [
+      "point",
+      14360929,
+      843194.60517987,
+      6518983.72784907,
+      {
+        "dateleve": "2000-01-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL91": [
+      "point",
+      13630843,
+      843194.63172018,
+      6518983.66266525,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL92": [
+      "point",
+      13663623,
+      843051.37015314,
+      6518980.34123303,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL93": [
+      "point",
+      13663641,
+      843033.92377509,
+      6518975.06813885,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL94": [
+      "point",
+      15190891,
+      842990.58219477,
+      6518969.86172626,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL95": [
+      "point",
+      15190954,
+      843008.46925079,
+      6518964.88569082,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL96": [
+      "point",
+      15190955,
+      843017.83974542,
+      6518960.8112563,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL97": [
+      "point",
+      13663639,
+      843020.83851986,
+      6518957.51060536,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL98": [
+      "point",
+      13663622,
+      843041.78707419,
+      6518956.38539596,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL99": [
+      "point",
+      13663617,
+      843033.42030351,
+      6518953.65938073,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL100": [
+      "point",
+      13663640,
+      843019.2405913,
+      6518948.80697387,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL101": [
+      "point",
+      15190892,
+      842978.07473089,
+      6518945.81000955,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL102": [
+      "point",
+      15190950,
+      842995.59872027,
+      6518939.33709958,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL103": [
+      "point",
+      14523997,
+      843029.39059971,
+      6518933.20716312,
+      {
+        "dateleve": "2003-10-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL104": [
+      "point",
+      14524014,
+      843010.98954933,
+      6518930.94167463,
+      {
+        "dateleve": "2003-10-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL105": [
+      "point",
+      15190893,
+      842965.05623705,
+      6518920.76585402,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL106": [
+      "point",
+      14523998,
+      843021.07929437,
+      6518915.23207752,
+      {
+        "dateleve": "2003-10-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL107": [
+      "point",
+      14524013,
+      843003.3809409,
+      6518914.5045136,
+      {
+        "dateleve": "2003-10-20",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EL108": [
+      "point",
+      15190946,
+      842982.10479435,
+      6518913.11827027,
+      {
+        "dateleve": "2021-07-13",
+        "idnaturereseau": "ELECECL",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "EU1": [
+      "point",
+      14525847,
+      843061.66140195,
+      6519161.92096873,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "EU2": [
+      "point",
+      13663660,
+      843097.92247345,
+      6519063.91314134,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU3": [
+      "point",
+      3359105,
+      843171.50740917,
+      6518963.49336785,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU4": [
+      "point",
+      3362122,
+      843172.98547568,
+      6518962.88734377,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU5": [
+      "point",
+      3359108,
+      843135.13755767,
+      6518962.44795356,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU6": [
+      "point",
+      3362123,
+      843179.38587324,
+      6518959.69619845,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU7": [
+      "point",
+      3359107,
+      843133.56201183,
+      6518959.61579877,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU8": [
+      "point",
+      3359106,
+      843127.60396682,
+      6518945.82747649,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU9": [
+      "point",
+      3359104,
+      843126.69471404,
+      6518944.61807823,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU10": [
+      "point",
+      3359103,
+      843125.82176459,
+      6518942.76015488,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU11": [
+      "point",
+      3359102,
+      843123.13071363,
+      6518936.47065932,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU12": [
+      "point",
+      3357097,
+      843118.62892862,
+      6518927.66160074,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU13": [
+      "point",
+      3355974,
+      843103.70462402,
+      6518920.6174781,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU14": [
+      "point",
+      3355973,
+      843118.52059778,
+      6518917.18879057,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU15": [
+      "point",
+      3355971,
+      843114.01917817,
+      6518916.56930739,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU16": [
+      "point",
+      3355969,
+      843113.37009028,
+      6518915.99959398,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU17": [
+      "point",
+      3355970,
+      843114.17246649,
+      6518915.69965212,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU18": [
+      "point",
+      3355968,
+      843113.30287638,
+      6518915.22176268,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU19": [
+      "point",
+      3355967,
+      843119.08486412,
+      6518913.16507474,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU20": [
+      "point",
+      3355972,
+      843110.50511669,
+      6518909.44575072,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU21": [
+      "point",
+      3355965,
+      843109.29927754,
+      6518905.97288899,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EU22": [
+      "point",
+      3355966,
+      843108.78501825,
+      6518904.96223505,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "00",
+        "idnatureaffleurant": "04"
+      }
+    ],
+    "EH1": [
+      "point",
+      14353823,
+      843116.85083818,
+      6519157.68545984,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "EH2": [
+      "point",
+      14354419,
+      843187.08683283,
+      6519093.87615306,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "EH3": [
+      "point",
+      14354847,
+      843116.82433422,
+      6519089.29511866,
+      {
+        "dateleve": "2013-03-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "EH4": [
+      "point",
+      12163793,
+      843185.11183161,
+      6519018.00089052,
+      {
+        "dateleve": "1998-06-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "EH5": [
+      "point",
+      13663653,
+      843078.73801533,
+      6519010.58737951,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "EH6": [
+      "point",
+      3357096,
+      843116.88611934,
+      6518928.57591405,
+      {
+        "dateleve": "2021-04-16",
+        "idnaturereseau": "INCE",
+        "idnatureaffleurant": "05"
+      }
+    ],
+    "WS1": [
+      "point",
+      12160000,
+      842615.90483386,
+      6519211.72478675,
+      {
+        "dateleve": "2013-04-03",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS2": [
+      "point",
+      12018502,
+      842754.06144421,
+      6519200.87866183,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS3": [
+      "point",
+      12018494,
+      842761.43645895,
+      6519198.76738157,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WS4": [
+      "point",
+      12018506,
+      842732.86295304,
+      6519192.2260934,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS5": [
+      "point",
+      12018469,
+      842787.23174283,
+      6519189.35963158,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS6": [
+      "point",
+      12018546,
+      842729.32365546,
+      6519180.71219263,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS7": [
+      "point",
+      12018468,
+      842789.02578274,
+      6519180.03877828,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS8": [
+      "point",
+      12018554,
+      842735.01102343,
+      6519175.217946,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS9": [
+      "point",
+      12018561,
+      842738.60846464,
+      6519167.42459186,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS10": [
+      "point",
+      12018563,
+      842741.24991387,
+      6519166.1560356,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS11": [
+      "point",
+      12018566,
+      842750.74628408,
+      6519163.03294919,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WS12": [
+      "point",
+      12018568,
+      842765.60546754,
+      6519162.03222279,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS13": [
+      "point",
+      12018569,
+      842765.89712543,
+      6519156.80292578,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "07"
+      }
+    ],
+    "WS14": [
+      "point",
+      12018457,
+      842776.60856673,
+      6519153.33231881,
+      {
+        "dateleve": "2021-07-06",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WS15": [
+      "point",
+      12161694,
+      842694.86328421,
+      6519052.96706863,
+      {
+        "dateleve": "2012-12-20",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES1": [
+      "point",
+      14526711,
+      843073.19006994,
+      6519198.20389119,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES2": [
+      "point",
+      14526710,
+      843081.99519641,
+      6519197.98583112,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES3": [
+      "point",
+      14526709,
+      843087.0766915,
+      6519190.58266775,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES4": [
+      "point",
+      14525537,
+      843071.59932272,
+      6519183.25231752,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES5": [
+      "point",
+      14525726,
+      843086.11037333,
+      6519181.01099301,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES6": [
+      "point",
+      14525713,
+      843080.9200639,
+      6519177.95834851,
+      {
+        "dateleve": "2021-06-12",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES7": [
+      "point",
+      13634850,
+      843049.88912248,
+      6519087.54360194,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES8": [
+      "point",
+      13634877,
+      843035.68887012,
+      6519084.84793872,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES9": [
+      "point",
+      13635622,
+      843059.01200144,
+      6519083.09411302,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES10": [
+      "point",
+      13635072,
+      843030.18758711,
+      6519072.78767978,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES11": [
+      "point",
+      13635596,
+      843062.81474305,
+      6519068.72588416,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES12": [
+      "point",
+      13635094,
+      843025.4467639,
+      6519062.10311346,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES13": [
+      "point",
+      13635436,
+      843059.30384881,
+      6519060.94966493,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES14": [
+      "point",
+      13635425,
+      843055.20700395,
+      6519052.15131551,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES15": [
+      "point",
+      13663676,
+      843099.65482666,
+      6519051.73208898,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES16": [
+      "point",
+      13635106,
+      843032.98929484,
+      6519051.10826461,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES17": [
+      "point",
+      13635780,
+      843042.1778369,
+      6519046.53185425,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES18": [
+      "point",
+      13663675,
+      843096.01175907,
+      6519043.96911239,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES19": [
+      "point",
+      13635699,
+      843081.31575464,
+      6519040.08909346,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES20": [
+      "point",
+      13663668,
+      843091.90625352,
+      6519035.17000781,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES21": [
+      "point",
+      13636082,
+      843076.85947169,
+      6519030.57923591,
+      {
+        "dateleve": "2023-02-24",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "ES22": [
+      "point",
+      13663650,
+      843081.68784502,
+      6519028.43137227,
+      {
+        "dateleve": "2007-06-01",
+        "idnaturereseau": "ELECSLT",
+        "idnatureaffleurant": "06"
+      }
+    ],
+    "WP1": [
+      "habillage",
+      584233,
+      842784.65199935,
+      6519343.42967606,
+      {}
+    ],
+    "WP2": [
+      "habillage",
+      584047,
+      842781.63180893,
+      6519311.04063059,
+      {}
+    ],
+    "WP3": [
+      "habillage",
+      584046,
+      842781.23323068,
+      6519309.4948149,
+      {}
+    ],
+    "WP4": [
+      "habillage",
+      584045,
+      842780.83228276,
+      6519307.95203077,
+      {}
+    ],
+    "WP5": [
+      "habillage",
+      584044,
+      842780.43205695,
+      6519306.40621671,
+      {}
+    ],
+    "WP6": [
+      "habillage",
+      584043,
+      842780.0385125,
+      6519304.83923345,
+      {}
+    ],
+    "WP7": [
+      "habillage",
+      584042,
+      842779.25271801,
+      6519301.77380024,
+      {}
+    ],
+    "WP8": [
+      "habillage",
+      584041,
+      842778.8362936,
+      6519300.1969861,
+      {}
+    ],
+    "WP9": [
+      "habillage",
+      584040,
+      842778.42927883,
+      6519298.63687739,
+      {}
+    ],
+    "WP10": [
+      "habillage",
+      584039,
+      842778.04842398,
+      6519297.10219908,
+      {}
+    ],
+    "WP11": [
+      "habillage",
+      584038,
+      842777.65491411,
+      6519295.54877881,
+      {}
+    ],
+    "WP12": [
+      "habillage",
+      584072,
+      842765.72594195,
+      6519265.02750335,
+      {}
+    ],
+    "WP13": [
+      "habillage",
+      584071,
+      842764.61364116,
+      6519260.96090984,
+      {}
+    ],
+    "WP14": [
+      "habillage",
+      917688,
+      842595.32208959,
+      6519256.33691813,
+      {}
+    ],
+    "WP15": [
+      "habillage",
+      917701,
+      842597.42321209,
+      6519256.258325,
+      {}
+    ],
+    "WP16": [
+      "habillage",
+      917687,
+      842595.1511192,
+      6519255.62781117,
+      {}
+    ],
+    "WP17": [
+      "habillage",
+      917700,
+      842597.21274489,
+      6519255.55992173,
+      {}
+    ],
+    "WP18": [
+      "habillage",
+      917686,
+      842594.9801488,
+      6519254.9187042,
+      {}
+    ],
+    "WP19": [
+      "habillage",
+      917699,
+      842597.00227769,
+      6519254.86151846,
+      {}
+    ],
+    "WP20": [
+      "habillage",
+      917685,
+      842594.85975036,
+      6519254.19950075,
+      {}
+    ],
+    "WP21": [
+      "habillage",
+      917698,
+      842596.79181048,
+      6519254.16311519,
+      {}
+    ],
+    "WP22": [
+      "habillage",
+      917684,
+      842594.6394526,
+      6519253.5056523,
+      {}
+    ],
+    "WP23": [
+      "habillage",
+      917697,
+      842596.58134328,
+      6519253.46471192,
+      {}
+    ],
+    "WP24": [
+      "habillage",
+      917696,
+      842596.37087608,
+      6519252.76630865,
+      {}
+    ],
+    "WP25": [
+      "habillage",
+      917695,
+      842596.16040887,
+      6519252.06790539,
+      {}
+    ],
+    "WP26": [
+      "habillage",
+      917694,
+      842595.94994167,
+      6519251.36950211,
+      {}
+    ],
+    "WP27": [
+      "habillage",
+      917693,
+      842595.73947446,
+      6519250.67109884,
+      {}
+    ],
+    "WP28": [
+      "habillage",
+      917692,
+      842595.52900726,
+      6519249.97269557,
+      {}
+    ],
+    "WP29": [
+      "habillage",
+      594912,
+      842588.01069768,
+      6519234.67564314,
+      {}
+    ],
+    "WP30": [
+      "habillage",
+      594911,
+      842589.22946583,
+      6519234.22660214,
+      {}
+    ],
+    "WP31": [
+      "habillage",
+      594902,
+      842590.76017112,
+      6519233.66263152,
+      {}
+    ],
+    "WP32": [
+      "habillage",
+      594901,
+      842592.59190032,
+      6519232.97121912,
+      {}
+    ],
+    "WP33": [
+      "habillage",
+      584021,
+      842801.60343055,
+      6519232.94049223,
+      {}
+    ],
+    "WP34": [
+      "habillage",
+      594909,
+      842594.1161161,
+      6519232.38569028,
+      {}
+    ],
+    "WP35": [
+      "habillage",
+      584020,
+      842801.40518142,
+      6519232.24868564,
+      {}
+    ],
+    "WP36": [
+      "habillage",
+      594908,
+      842595.32848843,
+      6519231.91995639,
+      {}
+    ],
+    "WP37": [
+      "habillage",
+      584019,
+      842801.20698514,
+      6519231.56062143,
+      {}
+    ],
+    "WP38": [
+      "habillage",
+      594907,
+      842596.54086075,
+      6519231.4542225,
+      {}
+    ],
+    "WP39": [
+      "habillage",
+      594535,
+      842596.72486297,
+      6519231.39061402,
+      {}
+    ],
+    "WP40": [
+      "habillage",
+      594536,
+      842597.87499899,
+      6519230.9471032,
+      {}
+    ],
+    "WP41": [
+      "habillage",
+      584018,
+      842800.99099864,
+      6519230.86924702,
+      {}
+    ],
+    "WP42": [
+      "habillage",
+      584017,
+      842800.79462963,
+      6519230.18277108,
+      {}
+    ],
+    "WP43": [
+      "habillage",
+      594537,
+      842599.92668671,
+      6519230.16286897,
+      {}
+    ],
+    "WP44": [
+      "habillage",
+      594538,
+      842601.52235039,
+      6519229.56277344,
+      {}
+    ],
+    "WP45": [
+      "habillage",
+      584016,
+      842800.59994973,
+      6519229.49078253,
+      {}
+    ],
+    "WP46": [
+      "habillage",
+      594539,
+      842602.67248641,
+      6519229.11926263,
+      {}
+    ],
+    "WP47": [
+      "habillage",
+      584015,
+      842800.38917426,
+      6519228.80262693,
+      {}
+    ],
+    "WP48": [
+      "habillage",
+      594540,
+      842603.82262243,
+      6519228.67575182,
+      {}
+    ],
+    "WP49": [
+      "habillage",
+      584014,
+      842800.19981274,
+      6519228.10010037,
+      {}
+    ],
+    "WP50": [
+      "habillage",
+      594541,
+      842605.41769253,
+      6519228.07547924,
+      {}
+    ],
+    "WP51": [
+      "habillage",
+      594542,
+      842607.27841659,
+      6519227.41137352,
+      {}
+    ],
+    "WP52": [
+      "habillage",
+      584013,
+      842800.00147448,
+      6519227.40486178,
+      {}
+    ],
+    "WP53": [
+      "habillage",
+      594543,
+      842608.86819163,
+      6519226.80992835,
+      {}
+    ],
+    "WP54": [
+      "habillage",
+      584012,
+      842799.78545501,
+      6519226.7312594,
+      {}
+    ],
+    "WP55": [
+      "habillage",
+      594544,
+      842610.01862445,
+      6519226.36650607,
+      {}
+    ],
+    "WP56": [
+      "habillage",
+      584011,
+      842799.60498988,
+      6519226.00014023,
+      {}
+    ],
+    "WP57": [
+      "habillage",
+      594545,
+      842611.16905727,
+      6519225.9230838,
+      {}
+    ],
+    "WP58": [
+      "habillage",
+      584010,
+      842799.36205069,
+      6519225.34436002,
+      {}
+    ],
+    "WP59": [
+      "habillage",
+      594546,
+      842612.75823874,
+      6519225.32146157,
+      {}
+    ],
+    "WP60": [
+      "habillage",
+      584009,
+      842799.17803912,
+      6519224.64022317,
+      {}
+    ],
+    "WP61": [
+      "habillage",
+      594547,
+      842614.57153789,
+      6519224.62332512,
+      {}
+    ],
+    "WP62": [
+      "habillage",
+      594548,
+      842615.93994857,
+      6519224.12246809,
+      {}
+    ],
+    "WP63": [
+      "habillage",
+      584008,
+      842798.98701679,
+      6519223.94865255,
+      {}
+    ],
+    "WP64": [
+      "habillage",
+      594549,
+      842617.30835925,
+      6519223.62161107,
+      {}
+    ],
+    "WP65": [
+      "habillage",
+      584007,
+      842798.79052784,
+      6519223.25146968,
+      {}
+    ],
+    "WP66": [
+      "habillage",
+      584006,
+      842798.57440167,
+      6519222.56862111,
+      {}
+    ],
+    "WP67": [
+      "habillage",
+      584005,
+      842798.37625081,
+      6519221.86808251,
+      {}
+    ],
+    "WP68": [
+      "habillage",
+      584004,
+      842798.15818176,
+      6519221.18542796,
+      {}
+    ],
+    "WP69": [
+      "habillage",
+      584003,
+      842797.96354506,
+      6519220.49888879,
+      {}
+    ],
+    "WP70": [
+      "habillage",
+      594550,
+      842626.26192533,
+      6519220.19318234,
+      {}
+    ],
+    "WP71": [
+      "habillage",
+      584002,
+      842797.77418573,
+      6519219.80520783,
+      {}
+    ],
+    "WP72": [
+      "habillage",
+      594551,
+      842627.57962327,
+      6519219.68408142,
+      {}
+    ],
+    "WP73": [
+      "habillage",
+      594552,
+      842628.72988263,
+      6519219.24006558,
+      {}
+    ],
+    "WP74": [
+      "habillage",
+      584001,
+      842797.56880331,
+      6519219.11517902,
+      {}
+    ],
+    "WP75": [
+      "habillage",
+      594553,
+      842630.19220157,
+      6519218.6746953,
+      {}
+    ],
+    "WP76": [
+      "habillage",
+      584000,
+      842797.36523675,
+      6519218.43600808,
+      {}
+    ],
+    "WP77": [
+      "habillage",
+      594554,
+      842632.43683552,
+      6519217.85846503,
+      {}
+    ],
+    "WP78": [
+      "habillage",
+      583999,
+      842797.16518435,
+      6519217.74420296,
+      {}
+    ],
+    "WP79": [
+      "habillage",
+      594593,
+      842668.88440412,
+      6519217.55999127,
+      {}
+    ],
+    "WP80": [
+      "habillage",
+      594555,
+      842634.0187466,
+      6519217.24297586,
+      {}
+    ],
+    "WP81": [
+      "habillage",
+      583998,
+      842796.96161686,
+      6519217.0560803,
+      {}
+    ],
+    "WP82": [
+      "habillage",
+      594556,
+      842635.16917945,
+      6519216.79955362,
+      {}
+    ],
+    "WP83": [
+      "habillage",
+      594594,
+      842668.42859563,
+      6519216.41467324,
+      {}
+    ],
+    "WP84": [
+      "habillage",
+      583997,
+      842796.76514502,
+      6519216.36077172,
+      {}
+    ],
+    "WP85": [
+      "habillage",
+      594557,
+      842636.3196123,
+      6519216.35613139,
+      {}
+    ],
+    "WP86": [
+      "habillage",
+      594595,
+      842669.13888312,
+      6519216.08611755,
+      {}
+    ],
+    "WP87": [
+      "habillage",
+      594558,
+      842637.9009298,
+      6519215.74046517,
+      {}
+    ],
+    "WP88": [
+      "habillage",
+      583996,
+      842796.55961469,
+      6519215.66307193,
+      {}
+    ],
+    "WP89": [
+      "habillage",
+      594596,
+      842670.29038314,
+      6519215.6461602,
+      {}
+    ],
+    "WP90": [
+      "habillage",
+      594597,
+      842671.35528842,
+      6519215.22438948,
+      {}
+    ],
+    "WP91": [
+      "habillage",
+      594559,
+      842639.74104688,
+      6519215.08752562,
+      {}
+    ],
+    "WP92": [
+      "habillage",
+      583995,
+      842796.36511967,
+      6519214.97304604,
+      {}
+    ],
+    "WP93": [
+      "habillage",
+      594604,
+      842676.34820406,
+      6519214.90080883,
+      {}
+    ],
+    "WP94": [
+      "habillage",
+      594598,
+      842672.50678844,
+      6519214.78443214,
+      {}
+    ],
+    "WP95": [
+      "habillage",
+      594560,
+      842641.28164375,
+      6519214.48564029,
+      {}
+    ],
+    "WP96": [
+      "habillage",
+      594599,
+      842673.6373668,
+      6519214.37430343,
+      {}
+    ],
+    "WP97": [
+      "habillage",
+      583994,
+      842796.15960996,
+      6519214.28896484,
+      {}
+    ],
+    "WP98": [
+      "habillage",
+      594561,
+      842642.43207662,
+      6519214.04221806,
+      {}
+    ],
+    "WP99": [
+      "habillage",
+      594602,
+      842678.3658202,
+      6519214.03792917,
+      {}
+    ],
+    "WP100": [
+      "habillage",
+      594600,
+      842674.78886683,
+      6519213.93434609,
+      {}
+    ],
+    "WP101": [
+      "habillage",
+      594603,
+      842675.93120525,
+      6519213.74048187,
+      {}
+    ],
+    "WP102": [
+      "habillage",
+      594562,
+      842643.58250948,
+      6519213.59879583,
+      {}
+    ],
+    "WP103": [
+      "habillage",
+      583993,
+      842795.96284788,
+      6519213.59876856,
+      {}
+    ],
+    "WP104": [
+      "habillage",
+      594606,
+      842680.22650832,
+      6519213.26812233,
+      {}
+    ],
+    "WP105": [
+      "habillage",
+      594563,
+      842645.19308049,
+      6519212.97050762,
+      {}
+    ],
+    "WP106": [
+      "habillage",
+      583992,
+      842795.75656497,
+      6519212.91194195,
+      {}
+    ],
+    "WP107": [
+      "habillage",
+      594601,
+      842677.94883861,
+      6519212.87791145,
+      {}
+    ],
+    "WP108": [
+      "habillage",
+      594608,
+      842682.08519149,
+      6519212.51717062,
+      {}
+    ],
+    "WP109": [
+      "habillage",
+      583991,
+      842795.5564276,
+      6519212.21646762,
+      {}
+    ],
+    "WP110": [
+      "habillage",
+      594605,
+      842679.80954394,
+      6519212.10841384,
+      {}
+    ],
+    "WP111": [
+      "habillage",
+      594610,
+      842683.9837419,
+      6519211.83332517,
+      {}
+    ],
+    "WP112": [
+      "habillage",
+      594533,
+      842648.85033693,
+      6519211.62867321,
+      {}
+    ],
+    "WP113": [
+      "habillage",
+      583990,
+      842795.35938123,
+      6519211.52228822,
+      {}
+    ],
+    "WP114": [
+      "habillage",
+      594607,
+      842681.66822712,
+      6519211.35746212,
+      {}
+    ],
+    "WP115": [
+      "habillage",
+      594612,
+      842685.89217083,
+      6519211.09817301,
+      {}
+    ],
+    "WP116": [
+      "habillage",
+      583989,
+      842795.15383727,
+      6519210.82730297,
+      {}
+    ],
+    "WP117": [
+      "habillage",
+      594534,
+      842651.08901666,
+      6519210.7672473,
+      {}
+    ],
+    "WP118": [
+      "habillage",
+      594609,
+      842683.56677753,
+      6519210.67361667,
+      {}
+    ],
+    "WP119": [
+      "habillage",
+      583988,
+      842794.9436895,
+      6519210.14661256,
+      {}
+    ],
+    "WP120": [
+      "habillage",
+      594611,
+      842685.47520647,
+      6519209.93846451,
+      {}
+    ],
+    "WP121": [
+      "habillage",
+      594532,
+      842653.38877229,
+      6519209.89638305,
+      {}
+    ],
+    "WP122": [
+      "habillage",
+      583987,
+      842794.74580057,
+      6519209.44544818,
+      {}
+    ],
+    "WP123": [
+      "habillage",
+      583986,
+      842794.54633601,
+      6519208.76202307,
+      {}
+    ],
+    "WP124": [
+      "habillage",
+      594528,
+      842695.69924077,
+      6519208.59377111,
+      {}
+    ],
+    "WP125": [
+      "habillage",
+      594529,
+      842658.02987453,
+      6519208.14158215,
+      {}
+    ],
+    "WP126": [
+      "habillage",
+      583985,
+      842794.34465247,
+      6519208.06727562,
+      {}
+    ],
+    "WP127": [
+      "habillage",
+      583984,
+      842794.13595013,
+      6519207.37984905,
+      {}
+    ],
+    "WP128": [
+      "habillage",
+      594530,
+      842660.31070235,
+      6519207.28923458,
+      {}
+    ],
+    "WP129": [
+      "habillage",
+      583983,
+      842793.94078399,
+      6519206.69500894,
+      {}
+    ],
+    "WP130": [
+      "habillage",
+      594531,
+      842662.63821432,
+      6519206.38288179,
+      {}
+    ],
+    "WP131": [
+      "habillage",
+      583982,
+      842793.73099429,
+      6519206.00367002,
+      {}
+    ],
+    "WP132": [
+      "habillage",
+      594588,
+      842665.02442178,
+      6519205.54472567,
+      {}
+    ],
+    "WP133": [
+      "habillage",
+      583981,
+      842793.52748992,
+      6519205.32432546,
+      {}
+    ],
+    "WP134": [
+      "habillage",
+      594589,
+      842666.17455787,
+      6519205.10121495,
+      {}
+    ],
+    "WP135": [
+      "habillage",
+      594590,
+      842667.32499077,
+      6519204.65779275,
+      {}
+    ],
+    "WP136": [
+      "habillage",
+      583980,
+      842793.33215147,
+      6519204.61845914,
+      {}
+    ],
+    "WP137": [
+      "habillage",
+      594591,
+      842668.47542366,
+      6519204.21437056,
+      {}
+    ],
+    "WP138": [
+      "habillage",
+      583979,
+      842793.13034964,
+      6519203.92272729,
+      {}
+    ],
+    "WP139": [
+      "habillage",
+      594592,
+      842670.05620734,
+      6519203.59293336,
+      {}
+    ],
+    "WP140": [
+      "habillage",
+      583978,
+      842792.92969115,
+      6519203.24337083,
+      {}
+    ],
+    "WP141": [
+      "habillage",
+      594583,
+      842672.49438691,
+      6519202.71021169,
+      {}
+    ],
+    "WP142": [
+      "habillage",
+      583977,
+      842792.72217554,
+      6519202.54451111,
+      {}
+    ],
+    "WP143": [
+      "habillage",
+      594584,
+      842673.64452302,
+      6519202.26670097,
+      {}
+    ],
+    "WP144": [
+      "habillage",
+      583976,
+      842792.53551267,
+      6519201.84515656,
+      {}
+    ],
+    "WP145": [
+      "habillage",
+      594585,
+      842674.79495592,
+      6519201.82327879,
+      {}
+    ],
+    "WP146": [
+      "habillage",
+      594586,
+      842675.94538883,
+      6519201.3798566,
+      {}
+    ],
+    "WP147": [
+      "habillage",
+      583975,
+      842792.31777532,
+      6519201.16403377,
+      {}
+    ],
+    "WP148": [
+      "habillage",
+      594587,
+      842677.52617251,
+      6519200.75841942,
+      {}
+    ],
+    "WP149": [
+      "habillage",
+      583974,
+      842792.12784676,
+      6519200.48023731,
+      {}
+    ],
+    "WP150": [
+      "habillage",
+      594578,
+      842679.92207212,
+      6519199.89170573,
+      {}
+    ],
+    "WP151": [
+      "habillage",
+      583973,
+      842791.92809939,
+      6519199.78820731,
+      {}
+    ],
+    "WP152": [
+      "habillage",
+      594579,
+      842681.07220824,
+      6519199.44819502,
+      {}
+    ],
+    "WP153": [
+      "habillage",
+      584037,
+      842753.59225462,
+      6519199.08572291,
+      {}
+    ],
+    "WP154": [
+      "habillage",
+      583972,
+      842791.73943308,
+      6519199.08280503,
+      {}
+    ],
+    "WP155": [
+      "habillage",
+      594580,
+      842682.22264115,
+      6519199.00477285,
+      {}
+    ],
+    "WP156": [
+      "habillage",
+      594581,
+      842683.37307406,
+      6519198.56135067,
+      {}
+    ],
+    "WP157": [
+      "habillage",
+      594582,
+      842684.95385776,
+      6519197.93991351,
+      {}
+    ],
+    "WP158": [
+      "habillage",
+      584036,
+      842753.08329422,
+      6519197.46029524,
+      {}
+    ],
+    "WP159": [
+      "habillage",
+      594573,
+      842687.37854705,
+      6519197.07176273,
+      {}
+    ],
+    "WP160": [
+      "habillage",
+      594574,
+      842688.52868318,
+      6519196.62825203,
+      {}
+    ],
+    "WP161": [
+      "habillage",
+      594575,
+      842689.6791161,
+      6519196.18482986,
+      {}
+    ],
+    "WP162": [
+      "habillage",
+      594576,
+      842690.82954902,
+      6519195.7414077,
+      {}
+    ],
+    "WP163": [
+      "habillage",
+      584032,
+      842759.81517515,
+      6519195.18915161,
+      {}
+    ],
+    "WP164": [
+      "habillage",
+      594577,
+      842692.41033274,
+      6519195.11997055,
+      {}
+    ],
+    "WP165": [
+      "habillage",
+      594568,
+      842694.37072086,
+      6519194.39505076,
+      {}
+    ],
+    "WP166": [
+      "habillage",
+      594569,
+      842695.95150458,
+      6519193.77361362,
+      {}
+    ],
+    "WP167": [
+      "habillage",
+      594570,
+      842697.10193751,
+      6519193.33019146,
+      {}
+    ],
+    "WP168": [
+      "habillage",
+      594571,
+      842698.25237044,
+      6519192.88676931,
+      {}
+    ],
+    "WP169": [
+      "habillage",
+      594572,
+      842699.83315417,
+      6519192.26533217,
+      {}
+    ],
+    "WP170": [
+      "habillage",
+      594564,
+      842701.85047399,
+      6519191.5483236,
+      {}
+    ],
+    "WP171": [
+      "habillage",
+      584062,
+      842734.43824421,
+      6519191.40689445,
+      {}
+    ],
+    "WP172": [
+      "habillage",
+      594565,
+      842703.39857521,
+      6519190.97321034,
+      {}
+    ],
+    "WP173": [
+      "habillage",
+      584063,
+      842736.01460364,
+      6519190.79418091,
+      {}
+    ],
+    "WP174": [
+      "habillage",
+      594566,
+      842704.54900815,
+      6519190.5297882,
+      {}
+    ],
+    "WP175": [
+      "habillage",
+      584023,
+      842778.09975795,
+      6519190.1942481,
+      {}
+    ],
+    "WP176": [
+      "habillage",
+      594567,
+      842705.69944109,
+      6519190.08636605,
+      {}
+    ],
+    "WP177": [
+      "habillage",
+      584022,
+      842777.51568429,
+      6519188.71773232,
+      {}
+    ],
+    "WP178": [
+      "habillage",
+      584272,
+      842709.48498768,
+      6519188.64519129,
+      {}
+    ],
+    "WP179": [
+      "habillage",
+      584273,
+      842710.84838953,
+      6519188.12354322,
+      {}
+    ],
+    "WP180": [
+      "habillage",
+      584274,
+      842712.06160058,
+      6519187.65935932,
+      {}
+    ],
+    "WP181": [
+      "habillage",
+      584275,
+      842713.27481162,
+      6519187.19517542,
+      {}
+    ],
+    "WP182": [
+      "habillage",
+      583971,
+      842786.20944493,
+      6519187.13416792,
+      {}
+    ],
+    "WP183": [
+      "habillage",
+      584276,
+      842714.63841216,
+      6519186.67345134,
+      {}
+    ],
+    "WP184": [
+      "habillage",
+      584280,
+      842716.87417689,
+      6519185.82314609,
+      {}
+    ],
+    "WP185": [
+      "habillage",
+      583970,
+      842785.79125797,
+      6519185.62240013,
+      {}
+    ],
+    "WP186": [
+      "habillage",
+      584277,
+      842718.23757875,
+      6519185.30149803,
+      {}
+    ],
+    "WP187": [
+      "habillage",
+      584278,
+      842719.45078981,
+      6519184.83731414,
+      {}
+    ],
+    "WP188": [
+      "habillage",
+      584279,
+      842720.66400086,
+      6519184.37313025,
+      {}
+    ],
+    "WP189": [
+      "habillage",
+      584271,
+      842721.97971607,
+      6519183.88011086,
+      {}
+    ],
+    "WP190": [
+      "habillage",
+      584065,
+      842730.7105705,
+      6519180.53232443,
+      {}
+    ],
+    "WP191": [
+      "habillage",
+      584066,
+      842732.54468285,
+      6519179.82110824,
+      {}
+    ],
+    "WP192": [
+      "habillage",
+      584068,
+      842734.44395725,
+      6519179.09492186,
+      {}
+    ],
+    "WP193": [
+      "habillage",
+      584067,
+      842734.26844164,
+      6519172.27574162,
+      {}
+    ],
+    "WP194": [
+      "habillage",
+      584262,
+      842732.8107147,
+      6519169.04421595,
+      {}
+    ],
+    "WP195": [
+      "habillage",
+      584053,
+      842758.34364515,
+      6519168.17044292,
+      {}
+    ],
+    "WP196": [
+      "habillage",
+      584054,
+      842759.83463943,
+      6519168.04763531,
+      {}
+    ],
+    "WP197": [
+      "habillage",
+      584052,
+      842756.82997965,
+      6519168.03888489,
+      {}
+    ],
+    "WP198": [
+      "habillage",
+      584263,
+      842732.27814291,
+      6519167.85943111,
+      {}
+    ],
+    "WP199": [
+      "habillage",
+      584051,
+      842755.43063971,
+      6519167.62557829,
+      {}
+    ],
+    "WP200": [
+      "habillage",
+      584055,
+      842761.26823806,
+      6519167.60834536,
+      {}
+    ],
+    "WP201": [
+      "habillage",
+      584056,
+      842762.56167602,
+      6519166.96844765,
+      {}
+    ],
+    "WP202": [
+      "habillage",
+      584264,
+      842731.74557112,
+      6519166.67464627,
+      {}
+    ],
+    "WP203": [
+      "habillage",
+      584050,
+      842753.47693299,
+      6519166.60265755,
+      {}
+    ],
+    "WP204": [
+      "habillage",
+      584057,
+      842763.82491712,
+      6519166.05174609,
+      {}
+    ],
+    "WP205": [
+      "habillage",
+      584049,
+      842752.34608862,
+      6519165.73137105,
+      {}
+    ],
+    "WP206": [
+      "habillage",
+      584265,
+      842731.21299933,
+      6519165.48986143,
+      {}
+    ],
+    "WP207": [
+      "habillage",
+      584058,
+      842764.8332007,
+      6519164.97403319,
+      {}
+    ],
+    "WP208": [
+      "habillage",
+      584048,
+      842751.53117965,
+      6519164.65183024,
+      {}
+    ],
+    "WP209": [
+      "habillage",
+      584261,
+      842730.59316082,
+      6519164.11388346,
+      {}
+    ],
+    "WP210": [
+      "habillage",
+      584260,
+      842730.05951174,
+      6519162.92958345,
+      {}
+    ],
+    "WP211": [
+      "habillage",
+      584059,
+      842766.35683383,
+      6519161.87185736,
+      {}
+    ],
+    "WP212": [
+      "habillage",
+      584259,
+      842729.52586266,
+      6519161.74528345,
+      {}
+    ],
+    "WP213": [
+      "habillage",
+      584258,
+      842728.99221357,
+      6519160.56098344,
+      {}
+    ],
+    "WP214": [
+      "habillage",
+      584060,
+      842766.61514227,
+      6519160.34206198,
+      {}
+    ],
+    "WP215": [
+      "habillage",
+      585269,
+      842728.5712084,
+      6519159.67714085,
+      {}
+    ],
+    "WP216": [
+      "habillage",
+      584061,
+      842766.55312709,
+      6519158.74716932,
+      {}
+    ],
+    "WP217": [
+      "habillage",
+      585270,
+      842727.97871917,
+      6519158.39210668,
+      {}
+    ],
+    "WP218": [
+      "habillage",
+      585271,
+      842727.4335566,
+      6519157.21295151,
+      {}
+    ],
+    "WP219": [
+      "habillage",
+      585268,
+      842726.83653328,
+      6519155.92462316,
+      {}
+    ],
+    "WP220": [
+      "habillage",
+      585277,
+      842726.29718323,
+      6519154.79540046,
+      {}
+    ],
+    "WP221": [
+      "habillage",
+      585278,
+      842725.72529554,
+      6519153.50106635,
+      {}
+    ],
+    "WP222": [
+      "habillage",
+      585279,
+      842725.19903727,
+      6519152.31335367,
+      {}
+    ],
+    "WP223": [
+      "habillage",
+      585276,
+      842724.6226687,
+      6519151.01565338,
+      {}
+    ],
+    "WP224": [
+      "habillage",
+      585275,
+      842722.07210261,
+      6519145.31192897,
+      {}
+    ],
+    "WP225": [
+      "habillage",
+      585272,
+      842721.44661067,
+      6519143.98363516,
+      {}
+    ],
+    "WP226": [
+      "habillage",
+      585273,
+      842720.89801334,
+      6519142.80602605,
+      {}
+    ],
+    "WP227": [
+      "habillage",
+      585240,
+      842717.59664526,
+      6519142.21354124,
+      {}
+    ],
+    "WP228": [
+      "habillage",
+      585239,
+      842718.97568204,
+      6519141.61428827,
+      {}
+    ],
+    "WP229": [
+      "habillage",
+      585274,
+      842720.26788668,
+      6519141.4785112,
+      {}
+    ],
+    "WP230": [
+      "habillage",
+      585238,
+      842715.83882094,
+      6519138.24630544,
+      {}
+    ],
+    "WP231": [
+      "habillage",
+      585237,
+      842717.17788713,
+      6519137.65703662,
+      {}
+    ],
+    "WP232": [
+      "habillage",
+      585267,
+      842717.85757307,
+      6519136.02845298,
+      {}
+    ],
+    "WP233": [
+      "habillage",
+      585264,
+      842717.26546144,
+      6519134.68494693,
+      {}
+    ],
+    "WP234": [
+      "habillage",
+      585265,
+      842716.74645584,
+      6519133.49399964,
+      {}
+    ],
+    "WP235": [
+      "habillage",
+      585266,
+      842716.14969149,
+      6519132.15115651,
+      {}
+    ],
+    "WP236": [
+      "habillage",
+      585261,
+      842715.58037495,
+      6519130.97196873,
+      {}
+    ],
+    "WP237": [
+      "habillage",
+      585262,
+      842714.99570673,
+      6519129.65059675,
+      {}
+    ],
+    "WP238": [
+      "habillage",
+      585263,
+      842714.47086041,
+      6519128.46221186,
+      {}
+    ],
+    "WP239": [
+      "habillage",
+      585260,
+      842713.88247749,
+      6519127.13464284,
+      {}
+    ],
+    "WP240": [
+      "habillage",
+      585258,
+      842713.28329086,
+      6519125.95544818,
+      {}
+    ],
+    "WP241": [
+      "habillage",
+      585257,
+      842712.72598125,
+      6519124.75183917,
+      {}
+    ],
+    "WP242": [
+      "habillage",
+      585259,
+      842712.18509036,
+      6519123.57067053,
+      {}
+    ],
+    "WP243": [
+      "habillage",
+      585256,
+      842711.62491209,
+      6519122.34786454,
+      {}
+    ],
+    "WP244": [
+      "habillage",
+      585242,
+      842708.49779481,
+      6519122.23740998,
+      {}
+    ],
+    "WP245": [
+      "habillage",
+      585241,
+      842710.06656647,
+      6519122.21773973,
+      {}
+    ],
+    "WP246": [
+      "habillage",
+      585245,
+      842707.18937914,
+      6519119.45933005,
+      {}
+    ],
+    "WP247": [
+      "habillage",
+      585244,
+      842708.26873345,
+      6519118.45033886,
+      {}
+    ],
+    "WP248": [
+      "habillage",
+      594774,
+      842709.48314976,
+      6519117.52783017,
+      {}
+    ],
+    "WP249": [
+      "habillage",
+      594773,
+      842708.86097781,
+      6519116.1455099,
+      {}
+    ],
+    "WP250": [
+      "habillage",
+      594732,
+      842705.60565396,
+      6519115.998962,
+      {}
+    ],
+    "WP251": [
+      "habillage",
+      594744,
+      842706.99304936,
+      6519115.44449984,
+      {}
+    ],
+    "WP252": [
+      "habillage",
+      585243,
+      842706.99034823,
+      6519115.40247684,
+      {}
+    ],
+    "WP253": [
+      "habillage",
+      594772,
+      842708.23880585,
+      6519114.76318963,
+      {}
+    ],
+    "WP254": [
+      "habillage",
+      594734,
+      842703.71496582,
+      6519111.88566805,
+      {}
+    ],
+    "WP255": [
+      "habillage",
+      594733,
+      842705.06773533,
+      6519111.24795978,
+      {}
+    ],
+    "WP256": [
+      "habillage",
+      594771,
+      842706.13061607,
+      6519110.18838758,
+      {}
+    ],
+    "WP257": [
+      "habillage",
+      594793,
+      842705.42480454,
+      6519108.62653802,
+      {}
+    ],
+    "WP258": [
+      "habillage",
+      594794,
+      842704.88987213,
+      6519107.44281701,
+      {}
+    ],
+    "WP259": [
+      "habillage",
+      594795,
+      842704.35493972,
+      6519106.259096,
+      {}
+    ],
+    "WP260": [
+      "habillage",
+      594796,
+      842703.8200073,
+      6519105.07537499,
+      {}
+    ],
+    "WP261": [
+      "habillage",
+      594770,
+      842703.11419576,
+      6519103.51352543,
+      {}
+    ],
+    "WP262": [
+      "habillage",
+      594768,
+      842701.28505209,
+      6519101.15926532,
+      {}
+    ],
+    "WP263": [
+      "habillage",
+      594739,
+      842708.49142854,
+      6519101.00481699,
+      {}
+    ],
+    "WP264": [
+      "habillage",
+      594730,
+      842698.7427015,
+      6519100.93469076,
+      {}
+    ],
+    "WP265": [
+      "habillage",
+      594731,
+      842700.11287531,
+      6519100.26266547,
+      {}
+    ],
+    "WP266": [
+      "habillage",
+      594769,
+      842700.74506635,
+      6519099.91586018,
+      {}
+    ],
+    "WP267": [
+      "habillage",
+      594738,
+      842708.57467478,
+      6519099.3910883,
+      {}
+    ],
+    "WP268": [
+      "habillage",
+      594735,
+      842712.75692057,
+      6519098.54249482,
+      {}
+    ],
+    "WP269": [
+      "habillage",
+      594737,
+      842709.69098039,
+      6519098.1110222,
+      {}
+    ],
+    "WP270": [
+      "habillage",
+      594736,
+      842711.20767931,
+      6519097.9791408,
+      {}
+    ],
+    "WP271": [
+      "habillage",
+      594740,
+      842706.32801754,
+      6519092.60722275,
+      {}
+    ],
+    "WP272": [
+      "habillage",
+      594741,
+      842707.3482806,
+      6519092.25940999,
+      {}
+    ],
+    "WP273": [
+      "habillage",
+      1207453,
+      842641.86276213,
+      6519073.9077503,
+      {}
+    ],
+    "WP274": [
+      "habillage",
+      1207452,
+      842647.48255211,
+      6519071.76396555,
+      {}
+    ],
+    "WP275": [
+      "habillage",
+      1207451,
+      842650.29401056,
+      6519070.73293239,
+      {}
+    ],
+    "WP276": [
+      "habillage",
+      1207450,
+      842653.09936619,
+      6519069.66214432,
+      {}
+    ],
+    "WP277": [
+      "habillage",
+      1207449,
+      842655.90928553,
+      6519068.59031726,
+      {}
+    ],
+    "WP278": [
+      "habillage",
+      1207448,
+      842658.7030819,
+      6519067.56640475,
+      {}
+    ],
+    "WP279": [
+      "habillage",
+      594745,
+      842685.03098493,
+      6519066.54958009,
+      {}
+    ],
+    "WP280": [
+      "habillage",
+      594710,
+      842661.4531961,
+      6519066.36268946,
+      {}
+    ],
+    "WP281": [
+      "habillage",
+      594746,
+      842685.86522182,
+      6519066.23444071,
+      {}
+    ],
+    "WP282": [
+      "habillage",
+      594747,
+      842686.68903328,
+      6519065.91741973,
+      {}
+    ],
+    "WP283": [
+      "habillage",
+      594748,
+      842687.52562136,
+      6519065.59210682,
+      {}
+    ],
+    "WP284": [
+      "habillage",
+      594709,
+      842664.30186706,
+      6519065.3171272,
+      {}
+    ],
+    "WP285": [
+      "habillage",
+      594725,
+      842669.99864595,
+      6519063.22358649,
+      {}
+    ],
+    "WP286": [
+      "habillage",
+      594724,
+      842672.6718094,
+      6519062.16004223,
+      {}
+    ],
+    "WP287": [
+      "habillage",
+      594707,
+      842683.67512329,
+      6519061.99445422,
+      {}
+    ],
+    "WP288": [
+      "habillage",
+      594705,
+      842700.46344409,
+      6519061.56140434,
+      {}
+    ],
+    "WP289": [
+      "habillage",
+      594783,
+      842685.11356505,
+      6519061.44257481,
+      {}
+    ],
+    "WP290": [
+      "habillage",
+      594708,
+      842675.48750385,
+      6519061.07679899,
+      {}
+    ],
+    "WP291": [
+      "habillage",
+      594784,
+      842686.52999609,
+      6519060.91068329,
+      {}
+    ],
+    "WP292": [
+      "habillage",
+      594785,
+      842687.95837741,
+      6519060.35551346,
+      {}
+    ],
+    "WP293": [
+      "habillage",
+      594704,
+      842699.8320034,
+      6519060.04707323,
+      {}
+    ],
+    "WP294": [
+      "habillage",
+      594786,
+      842689.36810839,
+      6519059.79037371,
+      {}
+    ],
+    "WP295": [
+      "habillage",
+      594787,
+      842690.77850644,
+      6519059.25717503,
+      {}
+    ],
+    "WP296": [
+      "habillage",
+      594723,
+      842681.0282875,
+      6519058.96742555,
+      {}
+    ],
+    "WP297": [
+      "habillage",
+      594788,
+      842692.16661292,
+      6519058.74932896,
+      {}
+    ],
+    "WP298": [
+      "habillage",
+      594729,
+      842699.18077261,
+      6519058.52094943,
+      {}
+    ],
+    "WP299": [
+      "habillage",
+      594790,
+      842693.55549912,
+      6519058.20488779,
+      {}
+    ],
+    "WP300": [
+      "habillage",
+      594722,
+      842683.81068957,
+      6519057.89193359,
+      {}
+    ],
+    "WP301": [
+      "habillage",
+      594789,
+      842695.05231956,
+      6519057.67041642,
+      {}
+    ],
+    "WP302": [
+      "habillage",
+      594792,
+      842697.80684537,
+      6519057.18116028,
+      {}
+    ],
+    "WP303": [
+      "habillage",
+      594791,
+      842696.45728904,
+      6519057.14235415,
+      {}
+    ],
+    "WP304": [
+      "habillage",
+      594721,
+      842686.61328579,
+      6519056.83637902,
+      {}
+    ],
+    "WP305": [
+      "habillage",
+      594706,
+      842689.42773829,
+      6519055.78297614,
+      {}
+    ],
+    "WP306": [
+      "habillage",
+      594703,
+      842695.17782603,
+      6519053.61670041,
+      {}
+    ],
+    "WP307": [
+      "habillage",
+      1207457,
+      842695.71422634,
+      6519050.31358951,
+      {}
+    ],
+    "WP308": [
+      "habillage",
+      1207458,
+      842695.18667785,
+      6519049.05135072,
+      {}
+    ],
+    "WP309": [
+      "habillage",
+      1207459,
+      842694.65912476,
+      6519047.81205981,
+      {}
+    ],
+    "WP310": [
+      "habillage",
+      1207460,
+      842694.06276938,
+      6519046.36622424,
+      {}
+    ],
+    "WP311": [
+      "habillage",
+      1207461,
+      842693.44346153,
+      6519044.94333195,
+      {}
+    ],
+    "WP312": [
+      "habillage",
+      1207462,
+      842692.77825448,
+      6519043.53764138,
+      {}
+    ],
+    "WP313": [
+      "habillage",
+      1207463,
+      842692.158965,
+      6519042.02295758,
+      {}
+    ],
+    "WP314": [
+      "habillage",
+      1207464,
+      842691.56265324,
+      6519040.35911718,
+      {}
+    ],
+    "WP315": [
+      "habillage",
+      1207465,
+      842691.00070129,
+      6519039.00507999,
+      {}
+    ],
+    "WP316": [
+      "habillage",
+      1207466,
+      842690.35849493,
+      6519037.33549343,
+      {}
+    ],
+    "WP317": [
+      "habillage",
+      1207467,
+      842689.63592851,
+      6519035.87815864,
+      {}
+    ],
+    "WP318": [
+      "habillage",
+      1207468,
+      842689.09693132,
+      6519034.48970423,
+      {}
+    ],
+    "WP319": [
+      "habillage",
+      1207469,
+      842688.59234216,
+      6519033.17010032,
+      {}
+    ],
+    "WP320": [
+      "habillage",
+      1207470,
+      842687.91567952,
+      6519031.67261593,
+      {}
+    ],
+    "WP321": [
+      "habillage",
+      1207471,
+      842687.27342836,
+      6519030.22677115,
+      {}
+    ],
+    "WP322": [
+      "habillage",
+      1207472,
+      842686.75740659,
+      6519028.70063406,
+      {}
+    ],
+    "WP323": [
+      "habillage",
+      1207473,
+      842686.01187391,
+      6519027.33508617,
+      {}
+    ],
+    "WP324": [
+      "habillage",
+      1207456,
+      842685.39222139,
+      6519025.83275903,
+      {}
+    ],
+    "WP325": [
+      "habillage",
+      1207455,
+      842684.789294,
+      6519024.37047696,
+      {}
+    ],
+    "EP1": [
+      "habillage",
+      773501,
+      843062.14039779,
+      6519236.15002905,
+      {}
+    ],
+    "EP2": [
+      "habillage",
+      773502,
+      843062.94728301,
+      6519235.9613974,
+      {}
+    ],
+    "EP3": [
+      "habillage",
+      773500,
+      843062.14613758,
+      6519235.76306147,
+      {}
+    ],
+    "EP4": [
+      "habillage",
+      773504,
+      843068.15859169,
+      6519217.31355841,
+      {}
+    ],
+    "EP5": [
+      "habillage",
+      773503,
+      843068.96284596,
+      6519216.80745433,
+      {}
+    ],
+    "EP6": [
+      "habillage",
+      773505,
+      843068.08049046,
+      6519216.42188191,
+      {}
+    ],
+    "EP7": [
+      "habillage",
+      731798,
+      843108.29369354,
+      6519205.64989204,
+      {}
+    ],
+    "EP8": [
+      "habillage",
+      741641,
+      843070.23388228,
+      6519200.74330245,
+      {}
+    ],
+    "EP9": [
+      "habillage",
+      741593,
+      843068.34317008,
+      6519196.74806137,
+      {}
+    ],
+    "EP10": [
+      "habillage",
+      741591,
+      843071.68059142,
+      6519196.53290073,
+      {}
+    ],
+    "EP11": [
+      "habillage",
+      741590,
+      843073.44822818,
+      6519196.40635519,
+      {}
+    ],
+    "EP12": [
+      "habillage",
+      741594,
+      843068.29150148,
+      6519195.30018844,
+      {}
+    ],
+    "EP13": [
+      "habillage",
+      741592,
+      843071.59696017,
+      6519195.02406927,
+      {}
+    ],
+    "EP14": [
+      "habillage",
+      741640,
+      843081.52826313,
+      6519194.50147463,
+      {}
+    ],
+    "EP15": [
+      "habillage",
+      741636,
+      843082.08916528,
+      6519192.79492796,
+      {}
+    ],
+    "EP16": [
+      "habillage",
+      741637,
+      843082.99863202,
+      6519191.89281933,
+      {}
+    ],
+    "EP17": [
+      "habillage",
+      741638,
+      843084.1478223,
+      6519191.42941422,
+      {}
+    ],
+    "EP18": [
+      "habillage",
+      741639,
+      843085.2850172,
+      6519190.98998786,
+      {}
+    ],
+    "EP19": [
+      "habillage",
+      731880,
+      843139.44426281,
+      6519189.03034919,
+      {}
+    ],
+    "EP20": [
+      "habillage",
+      741597,
+      843071.6605201,
+      6519182.03028981,
+      {}
+    ],
+    "EP21": [
+      "habillage",
+      741604,
+      843083.79699005,
+      6519182.00974371,
+      {}
+    ],
+    "EP22": [
+      "habillage",
+      741605,
+      843085.22494971,
+      6519181.60434902,
+      {}
+    ],
+    "EP23": [
+      "habillage",
+      741596,
+      843071.47296648,
+      6519180.54142177,
+      {}
+    ],
+    "EP24": [
+      "habillage",
+      732095,
+      843087.72632501,
+      6519179.45252325,
+      {}
+    ],
+    "EP25": [
+      "habillage",
+      741635,
+      843080.81385451,
+      6519179.41618194,
+      {}
+    ],
+    "EP26": [
+      "habillage",
+      732094,
+      843088.53020106,
+      6519179.1813016,
+      {}
+    ],
+    "EP27": [
+      "habillage",
+      732093,
+      843089.41983815,
+      6519178.84284777,
+      {}
+    ],
+    "EP28": [
+      "habillage",
+      732092,
+      843090.25652897,
+      6519178.5495405,
+      {}
+    ],
+    "EP29": [
+      "habillage",
+      732091,
+      843091.10080648,
+      6519178.20820469,
+      {}
+    ],
+    "EP30": [
+      "habillage",
+      741706,
+      843066.95016048,
+      6519177.35002044,
+      {}
+    ],
+    "EP31": [
+      "habillage",
+      741672,
+      843070.76721714,
+      6519177.07500315,
+      {}
+    ],
+    "EP32": [
+      "habillage",
+      741673,
+      843069.46613455,
+      6519175.58732196,
+      {}
+    ],
+    "EP33": [
+      "habillage",
+      741699,
+      843064.08799143,
+      6519174.44972398,
+      {}
+    ],
+    "EP34": [
+      "habillage",
+      741671,
+      843068.16585826,
+      6519174.09981788,
+      {}
+    ],
+    "EP35": [
+      "habillage",
+      741700,
+      843063.96128363,
+      6519173.49045211,
+      {}
+    ],
+    "EP36": [
+      "habillage",
+      741675,
+      843067.33830361,
+      6519173.11034043,
+      {}
+    ],
+    "EP37": [
+      "habillage",
+      741701,
+      843063.8815237,
+      6519172.60713,
+      {}
+    ],
+    "EP38": [
+      "habillage",
+      741674,
+      843066.47159027,
+      6519172.10304619,
+      {}
+    ],
+    "EP39": [
+      "habillage",
+      731878,
+      843134.09643994,
+      6519171.72750427,
+      {}
+    ],
+    "EP40": [
+      "habillage",
+      741702,
+      843063.75480246,
+      6519171.71480553,
+      {}
+    ],
+    "EP41": [
+      "habillage",
+      731879,
+      843135.5528712,
+      6519171.14754614,
+      {}
+    ],
+    "EP42": [
+      "habillage",
+      741676,
+      843065.42624323,
+      6519170.93166789,
+      {}
+    ],
+    "EP43": [
+      "habillage",
+      731792,
+      843108.05645988,
+      6519170.29507274,
+      {}
+    ],
+    "EP44": [
+      "habillage",
+      741677,
+      843064.54514234,
+      6519169.90130035,
+      {}
+    ],
+    "EP45": [
+      "habillage",
+      741678,
+      843063.52917248,
+      6519168.74600385,
+      {}
+    ],
+    "EP46": [
+      "habillage",
+      732007,
+      843115.13051171,
+      6519168.73374394,
+      {}
+    ],
+    "EP47": [
+      "habillage",
+      732013,
+      843107.97249514,
+      6519168.67794829,
+      {}
+    ],
+    "EP48": [
+      "habillage",
+      731799,
+      843116.77609998,
+      6519168.64271881,
+      {}
+    ],
+    "EP49": [
+      "habillage",
+      741607,
+      843067.59869682,
+      6519168.58812176,
+      {}
+    ],
+    "EP50": [
+      "habillage",
+      741679,
+      843062.6490722,
+      6519167.70864201,
+      {}
+    ],
+    "EP51": [
+      "habillage",
+      731793,
+      843107.88875215,
+      6519167.12331409,
+      {}
+    ],
+    "EP52": [
+      "habillage",
+      731800,
+      843112.60505034,
+      6519166.8898338,
+      {}
+    ],
+    "EP53": [
+      "habillage",
+      741681,
+      843070.20980729,
+      6519166.35930907,
+      {}
+    ],
+    "EP54": [
+      "habillage",
+      731794,
+      843107.81959839,
+      6519165.53528911,
+      {}
+    ],
+    "EP55": [
+      "habillage",
+      741680,
+      843069.34168436,
+      6519165.38789781,
+      {}
+    ],
+    "EP56": [
+      "habillage",
+      731801,
+      843112.16320156,
+      6519165.38702883,
+      {}
+    ],
+    "EP57": [
+      "habillage",
+      731881,
+      843150.96483942,
+      6519165.05491317,
+      {}
+    ],
+    "EP58": [
+      "habillage",
+      741633,
+      843068.61841772,
+      6519164.56539866,
+      {}
+    ],
+    "EP59": [
+      "habillage",
+      731882,
+      843152.43136304,
+      6519164.50481865,
+      {}
+    ],
+    "EP60": [
+      "habillage",
+      731795,
+      843107.71136381,
+      6519163.90584076,
+      {}
+    ],
+    "EP61": [
+      "habillage",
+      731829,
+      843112.05073462,
+      6519163.82124162,
+      {}
+    ],
+    "EP62": [
+      "habillage",
+      731877,
+      843130.99831795,
+      6519163.02577694,
+      {}
+    ],
+    "EP63": [
+      "habillage",
+      732011,
+      843115.63188258,
+      6519162.60314817,
+      {}
+    ],
+    "EP64": [
+      "habillage",
+      732062,
+      843132.47279555,
+      6519162.47031208,
+      {}
+    ],
+    "EP65": [
+      "habillage",
+      731796,
+      843107.61886717,
+      6519162.32742476,
+      {}
+    ],
+    "EP66": [
+      "habillage",
+      731802,
+      843111.9564669,
+      6519162.19298187,
+      {}
+    ],
+    "EP67": [
+      "habillage",
+      731797,
+      843107.55320286,
+      6519160.69478375,
+      {}
+    ],
+    "EP68": [
+      "habillage",
+      732010,
+      843111.8561516,
+      6519160.63962518,
+      {}
+    ],
+    "EP69": [
+      "habillage",
+      732024,
+      843107.46107198,
+      6519159.08439048,
+      {}
+    ],
+    "EP70": [
+      "habillage",
+      732009,
+      843111.74733077,
+      6519159.02285822,
+      {}
+    ],
+    "EP71": [
+      "habillage",
+      732025,
+      843107.37994131,
+      6519157.51273445,
+      {}
+    ],
+    "EP72": [
+      "habillage",
+      731876,
+      843138.41260598,
+      6519157.46174061,
+      {}
+    ],
+    "EP73": [
+      "habillage",
+      731830,
+      843111.64946619,
+      6519157.41335182,
+      {}
+    ],
+    "EP74": [
+      "habillage",
+      731883,
+      843146.42074333,
+      6519156.88084719,
+      {}
+    ],
+    "EP75": [
+      "habillage",
+      732049,
+      843147.89280974,
+      6519156.31976268,
+      {}
+    ],
+    "EP76": [
+      "habillage",
+      731831,
+      843111.5681171,
+      6519156.10303862,
+      {}
+    ],
+    "EP77": [
+      "habillage",
+      732026,
+      843107.30414406,
+      6519155.8915881,
+      {}
+    ],
+    "EP78": [
+      "habillage",
+      732050,
+      843149.35761204,
+      6519155.72515451,
+      {}
+    ],
+    "EP79": [
+      "habillage",
+      731994,
+      843138.29335877,
+      6519155.71501079,
+      {}
+    ],
+    "EP80": [
+      "habillage",
+      731884,
+      843144.0509032,
+      6519155.22843993,
+      {}
+    ],
+    "EP81": [
+      "habillage",
+      731832,
+      843111.95908918,
+      6519154.51959936,
+      {}
+    ],
+    "EP82": [
+      "habillage",
+      732027,
+      843107.20663546,
+      6519154.32401315,
+      {}
+    ],
+    "EP83": [
+      "habillage",
+      731993,
+      843138.14860328,
+      6519153.93729786,
+      {}
+    ],
+    "EP84": [
+      "habillage",
+      731885,
+      843143.94258703,
+      6519153.42497241,
+      {}
+    ],
+    "EP85": [
+      "habillage",
+      732014,
+      843112.43921087,
+      6519152.7948836,
+      {}
+    ],
+    "EP86": [
+      "habillage",
+      732028,
+      843107.11644847,
+      6519152.70183494,
+      {}
+    ],
+    "EP87": [
+      "habillage",
+      731875,
+      843138.06556976,
+      6519152.36610582,
+      {}
+    ],
+    "EP88": [
+      "habillage",
+      731886,
+      843143.8666119,
+      6519151.81967421,
+      {}
+    ],
+    "EP89": [
+      "habillage",
+      732015,
+      843112.83937525,
+      6519151.28400541,
+      {}
+    ],
+    "EP90": [
+      "habillage",
+      732029,
+      843107.01557596,
+      6519151.13840071,
+      {}
+    ],
+    "EP91": [
+      "habillage",
+      732016,
+      843113.2471994,
+      6519149.69919137,
+      {}
+    ],
+    "EP92": [
+      "habillage",
+      732030,
+      843106.92248465,
+      6519149.52937892,
+      {}
+    ],
+    "EP93": [
+      "habillage",
+      732017,
+      843113.64670797,
+      6519148.14306678,
+      {}
+    ],
+    "EP94": [
+      "habillage",
+      731828,
+      843106.83380967,
+      6519147.96013308,
+      {}
+    ],
+    "EP95": [
+      "habillage",
+      732018,
+      843114.04418135,
+      6519146.6160251,
+      {}
+    ],
+    "EP96": [
+      "habillage",
+      731833,
+      843114.40208636,
+      6519144.9878949,
+      {}
+    ],
+    "EP97": [
+      "habillage",
+      731894,
+      843171.14540058,
+      6519144.9584046,
+      {}
+    ],
+    "EP98": [
+      "habillage",
+      741614,
+      843066.9597903,
+      6519144.3029825,
+      {}
+    ],
+    "EP99": [
+      "habillage",
+      732019,
+      843114.3443941,
+      6519143.37568694,
+      {}
+    ],
+    "EP100": [
+      "habillage",
+      732031,
+      843106.52862612,
+      6519142.50877525,
+      {}
+    ],
+    "EP101": [
+      "habillage",
+      732020,
+      843114.26332475,
+      6519141.79165327,
+      {}
+    ],
+    "EP102": [
+      "habillage",
+      731893,
+      843177.61204881,
+      6519141.187838,
+      {}
+    ],
+    "EP103": [
+      "habillage",
+      732032,
+      843106.44630356,
+      6519140.93000829,
+      {}
+    ],
+    "EP104": [
+      "habillage",
+      732021,
+      843114.16875384,
+      6519140.17060026,
+      {}
+    ],
+    "EP105": [
+      "habillage",
+      731892,
+      843177.09313783,
+      6519139.69748344,
+      {}
+    ],
+    "EP106": [
+      "habillage",
+      731980,
+      843183.03856184,
+      6519139.61072102,
+      {}
+    ],
+    "EP107": [
+      "habillage",
+      732033,
+      843106.35459833,
+      6519139.23965517,
+      {}
+    ],
+    "EP108": [
+      "habillage",
+      732022,
+      843114.0810828,
+      6519138.60430805,
+      {}
+    ],
+    "EP109": [
+      "habillage",
+      741642,
+      843058.35076877,
+      6519138.249009,
+      {}
+    ],
+    "EP110": [
+      "habillage",
+      731891,
+      843176.6050661,
+      6519138.1823495,
+      {}
+    ],
+    "EP111": [
+      "habillage",
+      731901,
+      843182.44915606,
+      6519138.1309656,
+      {}
+    ],
+    "EP112": [
+      "habillage",
+      732034,
+      843106.2668645,
+      6519137.53097473,
+      {}
+    ],
+    "EP113": [
+      "habillage",
+      731890,
+      843176.45345535,
+      6519136.60149544,
+      {}
+    ],
+    "EP114": [
+      "habillage",
+      732035,
+      843106.16498818,
+      6519135.83628957,
+      {}
+    ],
+    "EP115": [
+      "habillage",
+      731900,
+      843181.56347339,
+      6519135.81077156,
+      {}
+    ],
+    "EP116": [
+      "habillage",
+      731889,
+      843176.24703294,
+      6519135.02888289,
+      {}
+    ],
+    "EP117": [
+      "habillage",
+      732036,
+      843106.08485246,
+      6519134.1240605,
+      {}
+    ],
+    "EP118": [
+      "habillage",
+      731899,
+      843180.75669164,
+      6519133.70244098,
+      {}
+    ],
+    "EP119": [
+      "habillage",
+      731888,
+      843176.04164284,
+      6519133.41367317,
+      {}
+    ],
+    "EP120": [
+      "habillage",
+      731887,
+      843175.31342002,
+      6519132.87200038,
+      {}
+    ],
+    "EP121": [
+      "habillage",
+      732037,
+      843105.970617,
+      6519132.4423051,
+      {}
+    ],
+    "EP122": [
+      "habillage",
+      731898,
+      843180.94579686,
+      6519131.48167035,
+      {}
+    ],
+    "EP123": [
+      "habillage",
+      741613,
+      843065.08395229,
+      6519130.91712058,
+      {}
+    ],
+    "EP124": [
+      "habillage",
+      732038,
+      843105.90731747,
+      6519130.75673977,
+      {}
+    ],
+    "EP125": [
+      "habillage",
+      741612,
+      843064.6706007,
+      6519129.30530366,
+      {}
+    ],
+    "EP126": [
+      "habillage",
+      732039,
+      843105.79535784,
+      6519129.06775243,
+      {}
+    ],
+    "EP127": [
+      "habillage",
+      741616,
+      843074.45302874,
+      6519128.74670723,
+      {}
+    ],
+    "EP128": [
+      "habillage",
+      731897,
+      843181.34179987,
+      6519128.25286918,
+      {}
+    ],
+    "EP129": [
+      "habillage",
+      741611,
+      843064.3291563,
+      6519127.8743591,
+      {}
+    ],
+    "EP130": [
+      "habillage",
+      731827,
+      843105.70754,
+      6519127.36280728,
+      {}
+    ],
+    "EP131": [
+      "habillage",
+      741617,
+      843074.03171995,
+      6519126.95303155,
+      {}
+    ],
+    "EP132": [
+      "habillage",
+      731974,
+      843181.73433988,
+      6519125.25927279,
+      {}
+    ],
+    "EP133": [
+      "habillage",
+      731896,
+      843182.05623111,
+      6519122.29642723,
+      {}
+    ],
+    "EP134": [
+      "habillage",
+      732040,
+      843105.42779658,
+      6519122.29095643,
+      {}
+    ],
+    "EP135": [
+      "habillage",
+      732041,
+      843105.31859947,
+      6519120.8040618,
+      {}
+    ],
+    "EP136": [
+      "habillage",
+      741705,
+      843073.86327963,
+      6519119.84657982,
+      {}
+    ],
+    "EP137": [
+      "habillage",
+      731895,
+      843182.40544601,
+      6519119.33059034,
+      {}
+    ],
+    "EP138": [
+      "habillage",
+      741619,
+      843076.96896083,
+      6519119.24567562,
+      {}
+    ],
+    "EP139": [
+      "habillage",
+      732042,
+      843105.2551989,
+      6519119.23097803,
+      {}
+    ],
+    "EP140": [
+      "habillage",
+      741620,
+      843078.39400017,
+      6519118.45558247,
+      {}
+    ],
+    "EP141": [
+      "habillage",
+      732043,
+      843105.1552972,
+      6519117.66394229,
+      {}
+    ],
+    "EP142": [
+      "habillage",
+      741621,
+      843081.15313967,
+      6519116.92833631,
+      {}
+    ],
+    "EP143": [
+      "habillage",
+      741650,
+      843044.70482908,
+      6519116.63124941,
+      {}
+    ],
+    "EP144": [
+      "habillage",
+      741649,
+      843045.92693048,
+      6519116.3257348,
+      {}
+    ],
+    "EP145": [
+      "habillage",
+      741622,
+      843082.55420167,
+      6519116.11925327,
+      {}
+    ],
+    "EP146": [
+      "habillage",
+      731826,
+      843104.88623796,
+      6519116.09133206,
+      {}
+    ],
+    "EP147": [
+      "habillage",
+      741648,
+      843047.10805344,
+      6519116.07317038,
+      {}
+    ],
+    "EP148": [
+      "habillage",
+      741703,
+      843080.76265414,
+      6519115.89407028,
+      {}
+    ],
+    "EP149": [
+      "habillage",
+      741623,
+      843083.85033165,
+      6519115.38209265,
+      {}
+    ],
+    "EP150": [
+      "habillage",
+      741654,
+      843074.39780783,
+      6519115.12639484,
+      {}
+    ],
+    "EP151": [
+      "habillage",
+      741646,
+      843049.24161485,
+      6519114.891527,
+      {}
+    ],
+    "EP152": [
+      "habillage",
+      741624,
+      843085.17344104,
+      6519114.6419398,
+      {}
+    ],
+    "EP153": [
+      "habillage",
+      732070,
+      843104.63266612,
+      6519114.43832898,
+      {}
+    ],
+    "EP154": [
+      "habillage",
+      731834,
+      843109.91193092,
+      6519114.37293414,
+      {}
+    ],
+    "EP155": [
+      "habillage",
+      741655,
+      843075.79487297,
+      6519114.31731097,
+      {}
+    ],
+    "EP156": [
+      "habillage",
+      741651,
+      843044.11476273,
+      6519114.28996996,
+      {}
+    ],
+    "EP157": [
+      "habillage",
+      741652,
+      843045.32688041,
+      6519113.94248632,
+      {}
+    ],
+    "EP158": [
+      "habillage",
+      741625,
+      843086.5854906,
+      6519113.85184405,
+      {}
+    ],
+    "EP159": [
+      "habillage",
+      741647,
+      843048.98305033,
+      6519113.734384,
+      {}
+    ],
+    "EP160": [
+      "habillage",
+      731813,
+      843183.15717529,
+      6519113.72118494,
+      {}
+    ],
+    "EP161": [
+      "habillage",
+      741653,
+      843046.54398153,
+      6519113.65795422,
+      {}
+    ],
+    "EP162": [
+      "habillage",
+      741656,
+      843077.1929287,
+      6519113.55119356,
+      {}
+    ],
+    "EP163": [
+      "habillage",
+      741704,
+      843085.5624205,
+      6519113.22313238,
+      {}
+    ],
+    "EP164": [
+      "habillage",
+      731822,
+      843088.16458767,
+      6519112.9819649,
+      {}
+    ],
+    "EP165": [
+      "habillage",
+      741626,
+      843088.1544378,
+      6519112.95786142,
+      {}
+    ],
+    "EP166": [
+      "habillage",
+      731825,
+      843104.35487957,
+      6519112.84476186,
+      {}
+    ],
+    "EP167": [
+      "habillage",
+      731835,
+      843109.79134869,
+      6519112.81286807,
+      {}
+    ],
+    "EP168": [
+      "habillage",
+      741627,
+      843089.56248529,
+      6519112.19374446,
+      {}
+    ],
+    "EP169": [
+      "habillage",
+      731996,
+      843089.51891337,
+      6519112.19247986,
+      {}
+    ],
+    "EP170": [
+      "habillage",
+      741665,
+      843080.00544618,
+      6519111.94977237,
+      {}
+    ],
+    "EP171": [
+      "habillage",
+      732005,
+      843104.09721058,
+      6519111.49196209,
+      {}
+    ],
+    "EP172": [
+      "habillage",
+      731997,
+      843090.94015442,
+      6519111.40639635,
+      {}
+    ],
+    "EP173": [
+      "habillage",
+      741628,
+      843090.97853233,
+      6519111.40065187,
+      {}
+    ],
+    "EP174": [
+      "habillage",
+      731975,
+      843183.52225934,
+      6519110.77489589,
+      {}
+    ],
+    "EP175": [
+      "habillage",
+      731998,
+      843092.29388769,
+      6519110.63340645,
+      {}
+    ],
+    "EP176": [
+      "habillage",
+      741629,
+      843092.27367013,
+      6519110.62851853,
+      {}
+    ],
+    "EP177": [
+      "habillage",
+      741657,
+      843082.77217669,
+      6519110.41277939,
+      {}
+    ],
+    "EP178": [
+      "habillage",
+      732004,
+      843103.60899105,
+      6519110.09769354,
+      {}
+    ],
+    "EP179": [
+      "habillage",
+      731999,
+      843093.49409702,
+      6519109.91718207,
+      {}
+    ],
+    "EP180": [
+      "habillage",
+      741658,
+      843084.15924749,
+      6519109.61468489,
+      {}
+    ],
+    "EP181": [
+      "habillage",
+      731836,
+      843109.65688705,
+      6519109.5924719,
+      {}
+    ],
+    "EP182": [
+      "habillage",
+      732000,
+      843094.6813694,
+      6519109.26385874,
+      {}
+    ],
+    "EP183": [
+      "habillage",
+      731824,
+      843102.63547946,
+      6519108.97854585,
+      {}
+    ],
+    "EP184": [
+      "habillage",
+      731954,
+      843085.60083049,
+      6519108.84683809,
+      {}
+    ],
+    "EP185": [
+      "habillage",
+      741659,
+      843085.55630784,
+      6519108.8295822,
+      {}
+    ],
+    "EP186": [
+      "habillage",
+      732001,
+      843095.84309541,
+      6519108.62462021,
+      {}
+    ],
+    "EP187": [
+      "habillage",
+      731823,
+      843101.47341167,
+      6519108.23497271,
+      {}
+    ],
+    "EP188": [
+      "habillage",
+      731955,
+      843086.98536426,
+      6519108.07611822,
+      {}
+    ],
+    "EP189": [
+      "habillage",
+      741660,
+      843086.97434889,
+      6519108.05847273,
+      {}
+    ],
+    "EP190": [
+      "habillage",
+      731837,
+      843109.59276666,
+      6519107.99984207,
+      {}
+    ],
+    "EP191": [
+      "habillage",
+      732002,
+      843097.03427365,
+      6519107.93687602,
+      {}
+    ],
+    "EP192": [
+      "habillage",
+      731814,
+      843183.88768793,
+      6519107.80186618,
+      {}
+    ],
+    "EP193": [
+      "habillage",
+      732003,
+      843098.62089396,
+      6519107.73570818,
+      {}
+    ],
+    "EP194": [
+      "habillage",
+      731956,
+      843088.38226244,
+      6519107.27780458,
+      {}
+    ],
+    "EP195": [
+      "habillage",
+      741661,
+      843088.37241046,
+      6519107.2633781,
+      {}
+    ],
+    "EP196": [
+      "habillage",
+      731957,
+      843089.75708591,
+      6519106.52673791,
+      {}
+    ],
+    "EP197": [
+      "habillage",
+      741662,
+      843089.76547055,
+      6519106.49526126,
+      {}
+    ],
+    "EP198": [
+      "habillage",
+      731958,
+      843091.1953943,
+      6519105.71884334,
+      {}
+    ],
+    "EP199": [
+      "habillage",
+      741663,
+      843091.19450779,
+      6519105.70017285,
+      {}
+    ],
+    "EP200": [
+      "habillage",
+      731953,
+      843092.55427579,
+      6519104.94634169,
+      {}
+    ],
+    "EP201": [
+      "habillage",
+      741664,
+      843092.56059108,
+      6519104.92205845,
+      {}
+    ],
+    "EP202": [
+      "habillage",
+      731815,
+      843184.23809709,
+      6519104.86057815,
+      {}
+    ],
+    "EP203": [
+      "habillage",
+      731838,
+      843109.56791057,
+      6519104.80602654,
+      {}
+    ],
+    "EP204": [
+      "habillage",
+      731952,
+      843093.97646545,
+      6519104.17971371,
+      {}
+    ],
+    "EP205": [
+      "habillage",
+      731951,
+      843095.37931765,
+      6519103.38691106,
+      {}
+    ],
+    "EP206": [
+      "habillage",
+      731839,
+      843109.90481465,
+      6519103.20172073,
+      {}
+    ],
+    "EP207": [
+      "habillage",
+      731950,
+      843096.76514324,
+      6519102.61977107,
+      {}
+    ],
+    "EP208": [
+      "habillage",
+      731816,
+      843184.64505091,
+      6519101.90787034,
+      {}
+    ],
+    "EP209": [
+      "habillage",
+      731949,
+      843098.17735435,
+      6519101.85514896,
+      {}
+    ],
+    "EP210": [
+      "habillage",
+      731969,
+      843110.32967801,
+      6519101.64107173,
+      {}
+    ],
+    "EP211": [
+      "habillage",
+      731948,
+      843099.56138871,
+      6519101.06140991,
+      {}
+    ],
+    "EP212": [
+      "habillage",
+      731968,
+      843111.29656658,
+      6519100.36553334,
+      {}
+    ],
+    "EP213": [
+      "habillage",
+      731855,
+      843100.96979786,
+      6519100.27751547,
+      {}
+    ],
+    "EP214": [
+      "habillage",
+      731985,
+      843134.51873415,
+      6519099.61459461,
+      {}
+    ],
+    "EP215": [
+      "habillage",
+      731967,
+      843112.58832406,
+      6519099.33066623,
+      {}
+    ],
+    "EP216": [
+      "habillage",
+      731990,
+      843124.5681649,
+      6519099.03799102,
+      {}
+    ],
+    "EP217": [
+      "habillage",
+      731989,
+      843125.19022096,
+      6519099.0026295,
+      {}
+    ],
+    "EP218": [
+      "habillage",
+      731988,
+      843125.9279515,
+      6519098.96417523,
+      {}
+    ],
+    "EP219": [
+      "habillage",
+      731820,
+      843184.95612628,
+      6519098.93700976,
+      {}
+    ],
+    "EP220": [
+      "habillage",
+      731846,
+      843126.66776745,
+      6519098.92528388,
+      {}
+    ],
+    "EP221": [
+      "habillage",
+      731845,
+      843127.28980526,
+      6519098.90081395,
+      {}
+    ],
+    "EP222": [
+      "habillage",
+      731854,
+      843103.71280729,
+      6519098.65943388,
+      {}
+    ],
+    "EP223": [
+      "habillage",
+      731840,
+      843113.99161854,
+      6519098.52385217,
+      {}
+    ],
+    "EP224": [
+      "habillage",
+      731984,
+      843134.41550721,
+      6519098.13098184,
+      {}
+    ],
+    "EP225": [
+      "habillage",
+      731853,
+      843105.03653307,
+      6519097.89555798,
+      {}
+    ],
+    "EP226": [
+      "habillage",
+      731966,
+      843115.40499088,
+      6519097.72504551,
+      {}
+    ],
+    "EP227": [
+      "habillage",
+      731841,
+      843116.76715288,
+      6519096.96916442,
+      {}
+    ],
+    "EP228": [
+      "habillage",
+      731865,
+      843134.31395461,
+      6519096.58749563,
+      {}
+    ],
+    "EP229": [
+      "habillage",
+      731842,
+      843118.13628736,
+      6519096.17683804,
+      {}
+    ],
+    "EP230": [
+      "habillage",
+      731819,
+      843185.34580238,
+      6519095.61637721,
+      {}
+    ],
+    "EP231": [
+      "habillage",
+      731843,
+      843119.54062817,
+      6519095.39131833,
+      {}
+    ],
+    "EP232": [
+      "habillage",
+      731983,
+      843134.1905207,
+      6519095.00389182,
+      {}
+    ],
+    "EP233": [
+      "habillage",
+      731844,
+      843120.94494228,
+      6519094.62296688,
+      {}
+    ],
+    "EP234": [
+      "habillage",
+      731852,
+      843111.35673617,
+      6519094.3957882,
+      {}
+    ],
+    "EP235": [
+      "habillage",
+      731965,
+      843122.34641691,
+      6519093.79934609,
+      {}
+    ],
+    "EP236": [
+      "habillage",
+      731851,
+      843112.76262296,
+      6519093.54199331,
+      {}
+    ],
+    "EP237": [
+      "habillage",
+      731864,
+      843134.11057947,
+      6519093.35226731,
+      {}
+    ],
+    "EP238": [
+      "habillage",
+      731964,
+      843123.72120348,
+      6519093.04198511,
+      {}
+    ],
+    "EP239": [
+      "habillage",
+      731850,
+      843114.18443239,
+      6519092.75036252,
+      {}
+    ],
+    "EP240": [
+      "habillage",
+      731818,
+      843185.69601976,
+      6519092.71778967,
+      {}
+    ],
+    "EP241": [
+      "habillage",
+      731866,
+      843140.11038475,
+      6519092.50985033,
+      {}
+    ],
+    "EP242": [
+      "habillage",
+      731863,
+      843125.10922458,
+      6519092.22267705,
+      {}
+    ],
+    "EP243": [
+      "habillage",
+      731943,
+      843115.56092479,
+      6519091.96359975,
+      {}
+    ],
+    "EP244": [
+      "habillage",
+      686585,
+      843052.03331198,
+      6519091.89891245,
+      {}
+    ],
+    "EP245": [
+      "habillage",
+      731963,
+      843126.50750253,
+      6519091.47713387,
+      {}
+    ],
+    "EP246": [
+      "habillage",
+      731849,
+      843116.94329524,
+      6519091.17906626,
+      {}
+    ],
+    "EP247": [
+      "habillage",
+      731937,
+      843140.01047469,
+      6519090.90424572,
+      {}
+    ],
+    "EP248": [
+      "habillage",
+      731962,
+      843127.89244455,
+      6519090.70538083,
+      {}
+    ],
+    "EP249": [
+      "habillage",
+      731944,
+      843118.29402119,
+      6519090.41628803,
+      {}
+    ],
+    "EP250": [
+      "habillage",
+      686586,
+      843051.21592877,
+      6519090.30618013,
+      {}
+    ],
+    "EP251": [
+      "habillage",
+      731860,
+      843133.48701285,
+      6519090.1154133,
+      {}
+    ],
+    "EP252": [
+      "habillage",
+      731817,
+      843186.04394524,
+      6519090.04437155,
+      {}
+    ],
+    "EP253": [
+      "habillage",
+      731862,
+      843129.28642796,
+      6519089.91835563,
+      {}
+    ],
+    "EP254": [
+      "habillage",
+      731848,
+      843119.70154719,
+      6519089.619793,
+      {}
+    ],
+    "EP255": [
+      "habillage",
+      731861,
+      843132.27725322,
+      6519089.16867642,
+      {}
+    ],
+    "EP256": [
+      "habillage",
+      731847,
+      843121.13437615,
+      6519088.86896275,
+      {}
+    ],
+    "EP257": [
+      "habillage",
+      686588,
+      843050.58032712,
+      6519088.84092068,
+      {}
+    ],
+    "EP258": [
+      "habillage",
+      731945,
+      843122.47856957,
+      6519088.0525856,
+      {}
+    ],
+    "EP259": [
+      "habillage",
+      731821,
+      843186.40259177,
+      6519087.63799238,
+      {}
+    ],
+    "EP260": [
+      "habillage",
+      731874,
+      843123.85724256,
+      6519087.24728608,
+      {}
+    ],
+    "EP261": [
+      "habillage",
+      731946,
+      843125.27019617,
+      6519086.45918314,
+      {}
+    ],
+    "EP262": [
+      "habillage",
+      731873,
+      843126.67377669,
+      6519085.67783447,
+      {}
+    ],
+    "EP263": [
+      "habillage",
+      686589,
+      843049.1431344,
+      6519085.66308241,
+      {}
+    ],
+    "EP264": [
+      "habillage",
+      731976,
+      843186.65421148,
+      6519085.2787957,
+      {}
+    ],
+    "EP265": [
+      "habillage",
+      731872,
+      843128.0823898,
+      6519084.89409448,
+      {}
+    ],
+    "EP266": [
+      "habillage",
+      686590,
+      843048.42180315,
+      6519084.10318615,
+      {}
+    ],
+    "EP267": [
+      "habillage",
+      731947,
+      843130.83280439,
+      6519083.34969896,
+      {}
+    ],
+    "EP268": [
+      "habillage",
+      686592,
+      843037.16539451,
+      6519083.20896472,
+      {}
+    ],
+    "EP269": [
+      "habillage",
+      686593,
+      843038.67390244,
+      6519082.62425526,
+      {}
+    ],
+    "EP270": [
+      "habillage",
+      731871,
+      843132.26098152,
+      6519082.53567064,
+      {}
+    ],
+    "EP271": [
+      "habillage",
+      731977,
+      843187.08592813,
+      6519082.29380453,
+      {}
+    ],
+    "EP272": [
+      "habillage",
+      686630,
+      843058.03703764,
+      6519081.48520928,
+      {}
+    ],
+    "EP273": [
+      "habillage",
+      731868,
+      843143.6846463,
+      6519080.64363992,
+      {}
+    ],
+    "EP274": [
+      "habillage",
+      686631,
+      843057.41179847,
+      6519080.05852071,
+      {}
+    ],
+    "EP275": [
+      "habillage",
+      731867,
+      843145.05274524,
+      6519079.77091616,
+      {}
+    ],
+    "EP276": [
+      "habillage",
+      731870,
+      843141.2366053,
+      6519076.48658826,
+      {}
+    ],
+    "EP277": [
+      "habillage",
+      731869,
+      843142.64893319,
+      6519075.72100843,
+      {}
+    ],
+    "EP278": [
+      "habillage",
+      686627,
+      843059.73351806,
+      6519070.01404881,
+      {}
+    ],
+    "EP279": [
+      "habillage",
+      686626,
+      843061.13625892,
+      6519069.39287984,
+      {}
+    ],
+    "EP280": [
+      "habillage",
+      731811,
+      843182.58703059,
+      6519064.7938868,
+      {}
+    ],
+    "EP281": [
+      "habillage",
+      731972,
+      843181.94084243,
+      6519063.3508665,
+      {}
+    ],
+    "EP282": [
+      "habillage",
+      731941,
+      843174.8280599,
+      6519062.71145857,
+      {}
+    ],
+    "EP283": [
+      "habillage",
+      686617,
+      843056.23471517,
+      6519062.53546583,
+      {}
+    ],
+    "EP284": [
+      "habillage",
+      731812,
+      843176.22256378,
+      6519061.90804959,
+      {}
+    ],
+    "EP285": [
+      "habillage",
+      686618,
+      843057.66583244,
+      6519061.90061182,
+      {}
+    ],
+    "EP286": [
+      "habillage",
+      731970,
+      843189.23507882,
+      6519061.74973138,
+      {}
+    ],
+    "EP287": [
+      "habillage",
+      686602,
+      843027.23196346,
+      6519061.66272245,
+      {}
+    ],
+    "EP288": [
+      "habillage",
+      686601,
+      843028.57567494,
+      6519061.05431268,
+      {}
+    ],
+    "EP289": [
+      "habillage",
+      686616,
+      843057.11655012,
+      6519060.61177439,
+      {}
+    ],
+    "EP290": [
+      "habillage",
+      731805,
+      843188.75849429,
+      6519060.3223236,
+      {}
+    ],
+    "EP291": [
+      "habillage",
+      731810,
+      843172.45281446,
+      6519058.56808505,
+      {}
+    ],
+    "EP292": [
+      "habillage",
+      731809,
+      843173.78791464,
+      6519057.7923024,
+      {}
+    ],
+    "EP293": [
+      "habillage",
+      731914,
+      843194.17648025,
+      6519054.32509276,
+      {}
+    ],
+    "EP294": [
+      "habillage",
+      731803,
+      843195.53631624,
+      6519053.52608505,
+      {}
+    ],
+    "EP295": [
+      "habillage",
+      731808,
+      843176.03601125,
+      6519052.93847895,
+      {}
+    ],
+    "EP296": [
+      "habillage",
+      686600,
+      843035.17648523,
+      6519052.92625979,
+      {}
+    ],
+    "EP297": [
+      "habillage",
+      686599,
+      843034.5490642,
+      6519052.25251078,
+      {}
+    ],
+    "EP298": [
+      "habillage",
+      731807,
+      843175.41024111,
+      6519051.46526938,
+      {}
+    ],
+    "EP299": [
+      "habillage",
+      731806,
+      843180.6167408,
+      6519050.66729291,
+      {}
+    ],
+    "EP300": [
+      "habillage",
+      731942,
+      843191.68138298,
+      6519050.21280714,
+      {}
+    ],
+    "EP301": [
+      "habillage",
+      731804,
+      843193.09356309,
+      6519049.41454635,
+      {}
+    ],
+    "EP302": [
+      "habillage",
+      689323,
+      843170.2051511,
+      6519042.21457199,
+      {}
+    ],
+    "EP303": [
+      "habillage",
+      689322,
+      843169.47702006,
+      6519040.68662366,
+      {}
+    ],
+    "EP304": [
+      "habillage",
+      689329,
+      843174.5373326,
+      6519039.2308049,
+      {}
+    ],
+    "EP305": [
+      "habillage",
+      689321,
+      843168.78343526,
+      6519039.21152577,
+      {}
+    ],
+    "EP306": [
+      "habillage",
+      686638,
+      843080.82839469,
+      6519038.89226557,
+      {}
+    ],
+    "EP307": [
+      "habillage",
+      689330,
+      843174.02439355,
+      6519038.10990833,
+      {}
+    ],
+    "EP308": [
+      "habillage",
+      689320,
+      843168.053851,
+      6519037.72512552,
+      {}
+    ],
+    "EP309": [
+      "habillage",
+      686640,
+      843080.1921695,
+      6519037.42877197,
+      {}
+    ],
+    "EP310": [
+      "habillage",
+      689319,
+      843167.38358157,
+      6519036.28145562,
+      {}
+    ],
+    "EP311": [
+      "habillage",
+      689327,
+      843173.03000256,
+      6519035.96627281,
+      {}
+    ],
+    "EP312": [
+      "habillage",
+      689328,
+      843172.51706351,
+      6519034.84537624,
+      {}
+    ],
+    "EP313": [
+      "habillage",
+      689318,
+      843166.68134749,
+      6519034.80169365,
+      {}
+    ],
+    "EP314": [
+      "habillage",
+      689317,
+      843165.97809732,
+      6519033.24672154,
+      {}
+    ],
+    "EP315": [
+      "habillage",
+      686641,
+      843078.15524704,
+      6519033.05506009,
+      {}
+    ],
+    "EP316": [
+      "habillage",
+      689325,
+      843171.63204105,
+      6519032.86439461,
+      {}
+    ],
+    "EP317": [
+      "habillage",
+      689311,
+      843165.31429746,
+      6519031.77986914,
+      {}
+    ],
+    "EP318": [
+      "habillage",
+      689326,
+      843171.119102,
+      6519031.74349804,
+      {}
+    ],
+    "EP319": [
+      "habillage",
+      686642,
+      843077.44806631,
+      6519031.55450059,
+      {}
+    ],
+    "EP320": [
+      "habillage",
+      689312,
+      843164.61601833,
+      6519030.25502436,
+      {}
+    ],
+    "EP321": [
+      "habillage",
+      689310,
+      843170.71678528,
+      6519030.25366059,
+      {}
+    ],
+    "EP322": [
+      "habillage",
+      686643,
+      843076.74329548,
+      6519029.65713221,
+      {}
+    ],
+    "EP323": [
+      "habillage",
+      689313,
+      843164.14596896,
+      6519029.14807825,
+      {}
+    ],
+    "EP324": [
+      "habillage",
+      689309,
+      843170.27308807,
+      6519028.79423359,
+      {}
+    ],
+    "EP325": [
+      "habillage",
+      686644,
+      843076.16705312,
+      6519028.17688565,
+      {}
+    ],
+    "EP326": [
+      "habillage",
+      689308,
+      843169.80922441,
+      6519027.22180129,
+      {}
+    ],
+    "EP327": [
+      "habillage",
+      689314,
+      843158.2058659,
+      6519026.72578181,
+      {}
+    ],
+    "EP328": [
+      "habillage",
+      686645,
+      843075.57965374,
+      6519026.71752153,
+      {}
+    ],
+    "EP329": [
+      "habillage",
+      689307,
+      843169.32600352,
+      6519025.68631307,
+      {}
+    ],
+    "EP330": [
+      "habillage",
+      689315,
+      843159.20118637,
+      6519025.44626772,
+      {}
+    ],
+    "EP331": [
+      "habillage",
+      686646,
+      843074.99611917,
+      6519025.27633126,
+      {}
+    ],
+    "EP332": [
+      "habillage",
+      689316,
+      843160.23073094,
+      6519024.18670584,
+      {}
+    ],
+    "EP333": [
+      "habillage",
+      689306,
+      843168.83359848,
+      6519024.14271438,
+      {}
+    ],
+    "EP334": [
+      "habillage",
+      686647,
+      843074.3669564,
+      6519023.72741002,
+      {}
+    ],
+    "EP335": [
+      "habillage",
+      686671,
+      843073.81391947,
+      6519022.31914235,
+      {}
+    ],
+    "EP336": [
+      "habillage",
+      689305,
+      843168.50113811,
+      6519021.70702844,
+      {}
+    ],
+    "EP337": [
+      "habillage",
+      689304,
+      843170.17761207,
+      6519020.89809968,
+      {}
+    ],
+    "EP338": [
+      "habillage",
+      686670,
+      843073.25885967,
+      6519020.85231855,
+      {}
+    ],
+    "EP339": [
+      "habillage",
+      689303,
+      843171.54907222,
+      6519020.28005271,
+      {}
+    ],
+    "EP340": [
+      "habillage",
+      689186,
+      843078.98036905,
+      6519019.66528131,
+      {}
+    ],
+    "EP341": [
+      "habillage",
+      686669,
+      843072.65404214,
+      6519019.4071156,
+      {}
+    ],
+    "EP342": [
+      "habillage",
+      594874,
+      843180.06944625,
+      6519018.53965422,
+      {}
+    ],
+    "EP343": [
+      "habillage",
+      686668,
+      843072.02480556,
+      6519017.850892,
+      {}
+    ],
+    "EP344": [
+      "habillage",
+      594875,
+      843183.44295846,
+      6519017.55180341,
+      {}
+    ],
+    "EP345": [
+      "habillage",
+      686667,
+      843071.44679804,
+      6519016.43843492,
+      {}
+    ],
+    "EP346": [
+      "habillage",
+      686666,
+      843070.83399975,
+      6519014.96879912,
+      {}
+    ],
+    "EP347": [
+      "habillage",
+      686665,
+      843070.30329839,
+      6519013.51559695,
+      {}
+    ],
+    "EP348": [
+      "habillage",
+      686664,
+      843069.70033159,
+      6519012.01165101,
+      {}
+    ],
+    "EP349": [
+      "habillage",
+      686663,
+      843069.12025733,
+      6519010.49431139,
+      {}
+    ],
+    "EP350": [
+      "habillage",
+      686662,
+      843068.50003139,
+      6519009.05935802,
+      {}
+    ],
+    "EP351": [
+      "habillage",
+      686661,
+      843067.88190728,
+      6519007.59269668,
+      {}
+    ],
+    "EP352": [
+      "habillage",
+      686660,
+      843067.33015394,
+      6519006.20981668,
+      {}
+    ],
+    "EP353": [
+      "habillage",
+      689337,
+      843072.52994746,
+      6519004.71917208,
+      {}
+    ],
+    "EP354": [
+      "habillage",
+      686659,
+      843066.71470799,
+      6519004.60950866,
+      {}
+    ],
+    "EP355": [
+      "habillage",
+      689336,
+      843072.22271048,
+      6519003.95697409,
+      {}
+    ],
+    "EP356": [
+      "habillage",
+      689335,
+      843071.9154735,
+      6519003.1947761,
+      {}
+    ],
+    "EP357": [
+      "habillage",
+      686658,
+      843066.1436197,
+      6519003.1841539,
+      {}
+    ],
+    "EP358": [
+      "habillage",
+      594863,
+      843156.79629955,
+      6519000.33671095,
+      {}
+    ],
+    "EP359": [
+      "habillage",
+      775451,
+      843103.34077658,
+      6518997.60346266,
+      {}
+    ],
+    "EP360": [
+      "habillage",
+      686654,
+      843062.2308776,
+      6518995.75268511,
+      {}
+    ],
+    "EP361": [
+      "habillage",
+      686655,
+      843061.89274152,
+      6518994.87567624,
+      {}
+    ],
+    "EP362": [
+      "habillage",
+      775450,
+      843109.70377218,
+      6518994.66039998,
+      {}
+    ],
+    "EP363": [
+      "habillage",
+      686656,
+      843061.57100933,
+      6518994.09078588,
+      {}
+    ],
+    "EP364": [
+      "habillage",
+      775452,
+      843100.14346183,
+      6518991.71278295,
+      {}
+    ],
+    "EP365": [
+      "habillage",
+      775449,
+      843116.46146509,
+      6518991.51156343,
+      {}
+    ],
+    "EP366": [
+      "habillage",
+      775453,
+      843104.93823538,
+      6518989.51049944,
+      {}
+    ],
+    "EP367": [
+      "habillage",
+      775454,
+      843112.16723542,
+      6518985.97197346,
+      {}
+    ],
+    "EP368": [
+      "habillage",
+      775455,
+      843116.49678585,
+      6518984.11696326,
+      {}
+    ],
+    "EP369": [
+      "habillage",
+      775448,
+      843133.75877466,
+      6518983.45422597,
+      {}
+    ],
+    "EP370": [
+      "habillage",
+      775447,
+      843136.95562995,
+      6518981.92414372,
+      {}
+    ],
+    "EP371": [
+      "habillage",
+      775971,
+      843001.70414087,
+      6518979.15428665,
+      {}
+    ],
+    "EP372": [
+      "habillage",
+      775970,
+      843001.31859504,
+      6518978.32788954,
+      {}
+    ],
+    "EP373": [
+      "habillage",
+      775969,
+      843000.91952446,
+      6518977.51539771,
+      {}
+    ],
+    "EP374": [
+      "habillage",
+      775968,
+      843000.52235206,
+      6518976.72942174,
+      {}
+    ],
+    "EP375": [
+      "habillage",
+      775967,
+      843000.14914791,
+      6518975.89750561,
+      {}
+    ],
+    "EP376": [
+      "habillage",
+      776035,
+      842998.86458068,
+      6518972.33704131,
+      {}
+    ],
+    "EP377": [
+      "habillage",
+      776034,
+      842998.14779727,
+      6518971.01169648,
+      {}
+    ],
+    "EP378": [
+      "habillage",
+      776031,
+      843006.92262041,
+      6518968.08716031,
+      {}
+    ],
+    "EP379": [
+      "habillage",
+      776030,
+      843006.27233476,
+      6518966.76134821,
+      {}
+    ],
+    "EP380": [
+      "habillage",
+      776032,
+      843008.88780017,
+      6518965.60085264,
+      {}
+    ],
+    "EP381": [
+      "habillage",
+      775456,
+      843063.42435051,
+      6518943.60925799,
+      {}
+    ],
+    "EP382": [
+      "habillage",
+      775457,
+      843064.90782119,
+      6518942.89860078,
+      {}
+    ],
+    "EP383": [
+      "habillage",
+      775458,
+      843066.48414409,
+      6518942.14578352,
+      {}
+    ],
+    "EP384": [
+      "habillage",
+      775459,
+      843067.89252641,
+      6518941.50255701,
+      {}
+    ],
+    "EP385": [
+      "habillage",
+      775460,
+      843069.21694649,
+      6518940.88733499,
+      {}
+    ],
+    "EP386": [
+      "habillage",
+      775461,
+      843070.72726215,
+      6518940.19034098,
+      {}
+    ],
+    "EP387": [
+      "habillage",
+      775462,
+      843072.23757778,
+      6518939.49334696,
+      {}
+    ],
+    "EP388": [
+      "habillage",
+      689185,
+      843045.5528725,
+      6518937.91551557,
+      {}
+    ],
+    "EP389": [
+      "habillage",
+      775464,
+      843086.51021712,
+      6518932.89331948,
+      {}
+    ],
+    "EP390": [
+      "habillage",
+      775463,
+      843087.6012325,
+      6518932.31738824,
+      {}
+    ],
+    "EP391": [
+      "habillage",
+      775465,
+      843089.00961438,
+      6518931.67416148,
+      {}
+    ],
+    "EP392": [
+      "habillage",
+      775466,
+      843089.90429624,
+      6518931.21829067,
+      {}
+    ],
+    "EP393": [
+      "habillage",
+      776029,
+      842976.95910042,
+      6518911.16281903,
+      {}
+    ],
+    "EP394": [
+      "habillage",
+      776028,
+      842976.06250201,
+      6518909.38379693,
+      {}
+    ],
+    "EP395": [
+      "habillage",
+      776027,
+      842975.32371041,
+      6518907.9614904,
+      {}
+    ],
+    "EM1": [
+      "mobilier",
+      1199,
+      843094.06968423,
+      6519031.3534477,
+      {
+        "identifiant": "MU00049"
+      }
+    ],
+    "EM2": [
+      "mobilier",
+      1198,
+      843021.35546881,
+      6519027.98119301,
+      {
+        "identifiant": "MU00238"
+      }
+    ],
+    "EM3": [
+      "mobilier",
+      785,
+      843182.47523233,
+      6519016.53355101,
+      {
+        "identifiant": "AB00012",
+        "nom_abri": "Guillotière - Gabriel Péri"
+      }
+    ],
+    "EM4": [
+      "mobilier",
+      16,
+      843159.63786504,
+      6519002.11608351,
+      {
+        "identifiant": "MU00137"
+      }
+    ],
+    "EM5": [
+      "mobilier",
+      1961,
+      843006.93983947,
+      6518965.97029736,
+      {
+        "identifiant": "MU00124"
+      }
+    ],
+    "WM1": [
+      "mobilier",
+      1310,
+      842812.54104297,
+      6519314.88941061,
+      {
+        "identifiant": "MU00001"
+      }
+    ],
+    "EB1": [
+      "arceaux",
+      158375,
+      843075.02811955,
+      6519199.72896614,
+      {
+        "nbarceaux": 2
+      }
+    ],
+    "EB2": [
+      "arceaux",
+      160064,
+      843110.50275678,
+      6519189.24532834,
+      {
+        "nbarceaux": 4
+      }
+    ],
+    "EB3": [
+      "arceaux",
+      302,
+      843089.06079297,
+      6519179.33080946,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB4": [
+      "arceaux",
+      1906,
+      843054.86422228,
+      6519162.57390457,
+      {
+        "nbarceaux": 21
+      }
+    ],
+    "EB5": [
+      "arceaux",
+      2184,
+      843173.15473774,
+      6519145.46531009,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB6": [
+      "arceaux",
+      2236,
+      843046.62063822,
+      6519115.06726649,
+      {
+        "nbarceaux": 17
+      }
+    ],
+    "EB7": [
+      "arceaux",
+      909,
+      843127.78010407,
+      6519099.06443908,
+      {
+        "nbarceaux": 10
+      }
+    ],
+    "EB8": [
+      "arceaux",
+      158257,
+      843180.39296849,
+      6519093.64277101,
+      {
+        "nbarceaux": 4
+      }
+    ],
+    "EB9": [
+      "arceaux",
+      292,
+      843088.39967372,
+      6519072.98940796,
+      {}
+    ],
+    "EB10": [
+      "arceaux",
+      825,
+      843072.23155936,
+      6519004.3473704,
+      {
+        "nbarceaux": 3
+      }
+    ],
+    "EB11": [
+      "arceaux",
+      5006,
+      843149.67116653,
+      6519002.74108972,
+      {
+        "nbarceaux": 3
+      }
+    ],
+    "EB12": [
+      "arceaux",
+      5256,
+      843062.45011609,
+      6518995.01103792,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB13": [
+      "arceaux",
+      4198,
+      843131.05961843,
+      6518978.67434968,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB14": [
+      "arceaux",
+      4052,
+      843001.30247713,
+      6518977.87201938,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB15": [
+      "arceaux",
+      7099,
+      843051.61245502,
+      6518968.48009617,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB16": [
+      "arceaux",
+      7106,
+      843139.62707665,
+      6518963.8134412,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB17": [
+      "arceaux",
+      7098,
+      843039.27039759,
+      6518936.85385256,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB18": [
+      "arceaux",
+      7097,
+      842979.99199837,
+      6518915.66419054,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB19": [
+      "arceaux",
+      7108,
+      843125.1464844,
+      6518913.36304709,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "EB20": [
+      "arceaux",
+      4199,
+      843112.76694893,
+      6518905.1794856,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "WB1": [
+      "arceaux",
+      3425,
+      842685.67632585,
+      6519318.40652251,
+      {
+        "nbarceaux": 4
+      }
+    ],
+    "WB2": [
+      "arceaux",
+      3424,
+      842672.13259269,
+      6519272.85220404,
+      {
+        "nbarceaux": 5
+      }
+    ],
+    "WB3": [
+      "arceaux",
+      158980,
+      842688.12506089,
+      6519269.68819347,
+      {
+        "nbarceaux": 21
+      }
+    ],
+    "WB4": [
+      "arceaux",
+      4769,
+      842672.99493607,
+      6519215.33276865,
+      {
+        "nbarceaux": 8
+      }
+    ],
+    "WB5": [
+      "arceaux",
+      3431,
+      842696.25139796,
+      6519207.18073171,
+      {
+        "nbarceaux": 9
+      }
+    ],
+    "WB6": [
+      "arceaux",
+      403,
+      842686.31660128,
+      6519066.40882204,
+      {
+        "nbarceaux": 4
+      }
+    ],
+    "WT1": [
+      "fontaines",
+      74,
+      842685.11289571,
+      6519038.82824546,
+      {}
+    ],
+    "ET1": [
+      "fontaines",
+      170,
+      843071.48874773,
+      6519092.08394775,
+      {}
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "nom": "Carte",
+    "carte": true,
+    "selection": 2,
+    "destination": [
+      3762.4,
+      -1765
+    ]
+  },
+  {
+    "nom": "Villeurbanne",
+    "teleporter": true,
+    "destination": [
+      3762.4,
+      -1765
+    ],
+    "hud": true
+  },
+  {
+    "nom": "Bron",
+    "teleporter": true,
+    "destination": [
+      5641,
+      2144
+    ],
+    "hud": true
+  },
+  {
+    "nom": "Pont",
+    "teleporter": true,
+    "destination": [
+      -50,
+      -111
+    ],
+    "hud": true
+  }
+]

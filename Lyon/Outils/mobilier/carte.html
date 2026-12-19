@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guillotière · Mobilier et signalisation</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f6ef;color:#172e32;font:15px/1.45 "Segoe UI",sans-serif}button,select{font:inherit;color:inherit;background:#fdfcf8;border:1px solid #d5dad4;padding:8px 13px;border-radius:8px;cursor:pointer}button:hover,select:hover{border-color:#37645d}button[aria-pressed=true],#run{background:#173f43;border-color:#173f43;color:white}header,nav,footer,.phase,.mid,.caps{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:19px}nav{gap:5px}.outer{width:min(1640px,100%);margin:auto;padding:23px 34px 18px}.tag{color:#4d726e;text-transform:uppercase;font-size:11px;font-weight:650;letter-spacing:2px}h1{font-size:clamp(25px,2.4vw,36px);line-height:1.04;font-weight:630;letter-spacing:-1px;margin:6px 0}main{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:18px}article,aside,.phase{background:#fffefa;border:1px solid #d8dcd4;border-radius:14px;overflow:hidden}article{display:flex;flex-direction:column}.mid{padding:10px 16px;justify-content:space-between;gap:7px}.mid select,.mid button{padding:6px 10px;font-size:13px}.mid button{min-width:36px;font-weight:600}.stage{position:relative;min-height:440px;height:clamp(430px,54vh,780px);flex:1;background:#e8e7dc}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.caps{font-size:12px;gap:7px 15px;padding:12px 15px;color:#405858}.pin{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:0}aside{padding:21px 20px;align-self:start}aside h2{margin:6px 0 7px;font-size:24px;line-height:1.13;font-weight:630}#sub{font-size:13px;color:#586b68;margin:6px 0 14px}dl{font-size:13px;margin:0}dl div{display:flex;justify-content:space-between;gap:7px;border-top:1px solid #e8eae4;padding:7px 0}dt{color:#5b6d6a}dd{margin:0;text-align:right;font-weight:500;max-width:65%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}p{margin:10px 0;font-size:13px;color:#526967}#view{display:block;color:#1b585a;text-decoration:none;font-size:12px;font-weight:600;margin-top:12px}#shot{display:block;width:100%;margin:0 0 6px;border-radius:8px}#light{font-size:13px;margin-top:12px}.phase{gap:20px;padding:14px 18px;margin-top:16px}.strip{display:grid;grid-template-columns:repeat(2,minmax(90px,1fr));gap:5px 16px;font-size:13px}.phase input[type=range]{accent-color:#196863;min-width:120px;flex:1}output{min-width:72px;font-variant-numeric:tabular-nums}.phase small{color:#516762}footer{margin-top:12px;font-size:12px;color:#637572;justify-content:space-between}a{color:inherit}#tip{position:absolute;pointer-events:none;display:none;background:#173940;color:white;padding:5px 9px;border-radius:7px;font-weight:500;font-size:12px;z-index:3;max-width:235px;box-shadow:0 3px 8px #0001}#state{min-width:110px}input{accent-color:#276760}
+@media(min-width:1450px){main{grid-template-columns:minmax(0,1fr) 360px}}
+@media(max-width:930px){main{grid-template-columns:1fr}.outer{padding:16px}aside{display:grid;grid-template-columns:1fr 1fr;gap:13px}.stage{min-height:390px}.phase{gap:12px}.phase input[type=range]{flex-basis:40%}}
+@media(max-width:600px){aside{display:block}.outer{padding:10px}.mid{padding:8px}.stage{min-height:345px;height:47vh}nav button{padding:6px 9px;font-size:13px}.strip{width:100%}.phase{padding:10px}.mid label{font-size:12px}}
+@media(min-width:931px){.outer{padding:17px 25px 10px}header{margin-bottom:13px}aside{padding:16px 18px}aside h2{line-height:1;font-size:23px;margin:6px 0 7px}dl div{padding:5px 0}#shot{max-height:160px;object-fit:cover}#light{display:flex;gap:12px;flex-wrap:wrap;font-size:12px}#sub{margin-bottom:10px}.phase{margin-top:12px;padding:12px 16px}.mid{padding:8px 12px}.stage{height:clamp(380px,55vh,750px)}.caps{padding:10px 12px}aside p:last-child{margin-bottom:0}}
+@media(min-width:931px) and (max-height:790px){h1{font-size:27px}.outer{padding-top:12px}aside{padding:13px 15px}#shot{max-height:131px}aside p:last-child{line-height:1.26;font-size:12px}#sub{font-size:12px}#light{margin-top:7px}.phase{padding:9px 13px}.stage{min-height:320px}dl div{padding:4px 0}.caps{padding:8px 12px}}
+#select{max-width:180px}#state{min-width:0;font-size:13px}
+</style></head>
+<body><div class="outer">
+<header><div><div class="tag">Lyon · Pont de la Guillotière</div><h1>Mobilier et signalisation</h1></div>
+<nav aria-label="Quartier"><button data-cam="ouest">Courmont</button><button data-cam="est">Jutard</button><button data-cam="abri">Gambetta</button><button data-cam="tout">Tout le secteur</button></nav>
+</header>
+<main><article>
+<div class="mid"><select id="group" aria-label="Catégorie"></select><select id="select" aria-label="Inspecter un repère"></select><label><input id="trace" type="checkbox" checked> Trajectoire</label><span id="state"></span><div><button id="minus" aria-label="Dézoomer">−</button> <button id="plus" aria-label="Zoomer">+</button></div></div>
+<div class="stage"><canvas id="map" aria-label="Plan géoréférencé du mobilier. Sélectionner un point pour en lire les mesures."></canvas><div id="tip"></div></div>
+<div class="caps" id="legend"></div>
+</article><aside>
+<div><div class="tag" id="id"></div><h2 id="name"></h2><p id="sub"></p><dl id="facts"></dl><div id="light"></div></div>
+<div><a id="view" target="_blank" rel="noopener"><img id="shot" alt="Contrôle Blender de ce secteur">Agrandir le contrôle Blender ↗</a><p>Vues de contrôle du mobilier seul sur la voirie. Feux représentés au début du cycle.</p></div>
+</aside></main>
+<div class="phase"><div><strong>Cycle simulé</strong><br><small>69 secondes, deux carrefours</small></div>
+<button id="run">Lecture</button><input id="time" type="range" min="0" max="68.9" step=".1" value="0" aria-label="Temps simulé"><output id="sec"></output><div class="strip" id="lights"></div></div>
+<footer><span>Molette pour zoomer · Glisser pour déplacer · Cliquer pour inspecter</span><span>Lambert-93 / IGN69 · Métropole de Lyon · <a href="../../Documentation/mobilier.md">Sources et limites</a></span></footer>
+</div>
+<script id="data" type="application/json">__DONNEES__</script>
+<script>
+'use strict';
+const by=id=>document.getElementById(id),raw=JSON.parse(by('data').textContent),features=raw.features;
+const canvas=by('map'),ctx=canvas.getContext('2d'),colors={green:'#00784c',amber:'#c67a13',red:'#c1393b'};
+const cats={securite:['Feux','#183c3b'],signes:['Panneaux','#46649e'],lumiere:['Éclairage','#b46d18'],cycles:['Vélos','#347b87'],rue:['Petits équipements','#655c7d'],lieux:['Manège et abri','#b15744']};
+const cameras={ouest:[755,180,161,128,'WS7'],est:[1050,68,151,121,'ES12'],abri:[1185,15,54,39,'EM3'],tout:[937,146,596,335,'Carrousel']};
+const scale=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const cap=s=>s[0].toLocaleUpperCase()+s.slice(1);
+function pill(item,label,col){const tag=document.createElement('span'),p=document.createElement('span');p.className='pin';p.style.background=col;tag.append(p,document.createTextNode(label));item.append(tag)}
+let axes=[...document.querySelectorAll('button[data-cam]')],camera='est',focus=null,filter='',visible=[],s=1,width=1,height=1,cx=0,cy=0,sec=0,play=false,down=null;
+function pointOptions(){
+ const select=by('select');select.replaceChildren();
+ const list=features.filter(p=>!filter||p.group===filter).sort((a,b)=>a.type.localeCompare(b.type,'fr')||a.key.localeCompare(b.key,'fr',{numeric:true}));
+ for(const p of list){select.add(new Option(p.key+' · '+cap(p.type),p.key))}
+}
+function fillOptions(){
+ pointOptions();
+ const select=by('group');select.add(new Option('Tous les objets',''));
+ for(const [k,[label,col]]of Object.entries(cats)){const n=features.filter(p=>p.group===k).length;select.add(new Option(label+' · '+n,k));pill(by('legend'),label,col)}
+}
+const xy=(x,y)=>[(x-cx)*s+width/2,(cy-y)*s+height/2];
+const inv=(x,y)=>[(x-width/2)/s+cx,(height/2-y)/s+cy];
+function lamp(group){if(!group)return null;const p=raw.phases[group],t=(sec+p.offset)%p.duration;
+ return ['green','amber'].find(k=>p[k]&&t>=p[k][0]&&t<p[k][1])||'red'}
+function refresh(){
+ let item=by('light');item.replaceChildren();
+ if(focus?.lamp){for(let [k,label]of [['vehicules','Véhicules'],['pietons','Piétons']]){
+  let state=lamp(focus.lamp[k]);if(state){const div=document.createElement('div');pill(div,label+' · '+({green:'vert',amber:'orange',red:'rouge'})[state],colors[state]);item.append(div)}}}
+ by('sec').textContent=sec.toFixed(1).replace('.',',')+' s';let lights=by('lights');lights.replaceChildren();
+ for(const [k,t]of [['ouest_axe','Pont ouest'],['ouest_quai','Quai ouest'],['est_axe','Pont est'],['est_quai','Quai est']])pill(lights,t,colors[lamp(k)]);
+}
+function selectPoint(p){
+ focus=p;by('select').value=p.key;
+ by('id').textContent='Repère '+p.key;
+ by('name').textContent=cap(p.type);
+ const details=p.details||{};
+ by('sub').textContent=Array.isArray(details)?details.filter(Boolean).join(' · ').replaceAll('|',' / '):details.nom||p.source;
+ const table=by('facts');table.replaceChildren();
+ let rows=[['Est',scale(p.E)+' m'],['Nord',scale(p.N)+' m'],['Altitude',scale(p.H)+' m'],['Support',({MNT:'Modèle de terrain',trottoirs:'Trottoir ou îlot',chaussees:'Bande de stationnement'})[p.ancrage]],['Identifiant',details.identifiant||details.gid],['Levé',details.leve],['Orientation',p.az.toFixed(1).replace('.',',')+'°'],['Variante',({std:'Simple',double:'Combiné',potence:'Potence',ped:'Piéton',velo:'Cycle',single:'Console'})[details.variante]||details.config]];
+ if(details.toit_m)rows.push(['Toiture',details.toit_m.map(scale).join(' × ')+' m']);
+ if(details.sommet)rows.push(['Sommet',scale(details.sommet)+' m']);
+ for(let [k,v]of rows){if(v===null||v===undefined)continue;const div=document.createElement('div'),dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=k;dd.textContent=v;div.append(dt,dd);table.append(div)}
+ const shot=p.key=='Parking-Gambetta'?'parking':p.x>1160?'abri':p.group==='lieux'?'carrousel':p.group==='cycles'?(p.x>890?'station':'courmont'):p.type==='muret de trémie'?(p.y<180?'gailleton':'tremie'):p.x<890?(p.y<154?'gailleton':'ouest'):p.group==='signes'?'direction':p.group==='securite'?'feu':'est';
+ by('shot').src=by('view').href='./controles/'+shot+'.jpg';
+ refresh();
+}
+function move(cam){
+ camera=cam;
+ axes.forEach(a=>a.setAttribute('aria-pressed',String(a.dataset.cam===cam)));
+ const [x,y,w,h,key]=cameras[cam];cx=x;cy=y;s=Math.min(width/w,height/h);
+ filter=by('group').value='';pointOptions();selectPoint(features.find(p=>p.key===key));draw()
+}
+function stroked(points,col,line=1,dash=[]){
+ ctx.beginPath();points.forEach(([x,y],j)=>ctx[j?'lineTo':'moveTo'](...xy(x,y)));ctx.strokeStyle=col;ctx.lineWidth=line;ctx.setLineDash(dash);ctx.stroke();ctx.setLineDash([])
+}
+function layer(name,fill,line){
+ for(const poly of raw.shapes[name]||[]){
+ ctx.beginPath();for(const ring of poly){ring.forEach(([x,y],j)=>ctx[j?'lineTo':'moveTo'](...xy(x,y)));ctx.closePath()}
+ ctx.fillStyle=fill;ctx.fill('evenodd');if(line){ctx.lineWidth=.9;ctx.strokeStyle=line;ctx.stroke()}}
+}
+function circle(x,y,r,col,stroke,w=1){
+ ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();if(stroke){ctx.lineWidth=w;ctx.strokeStyle=stroke;ctx.stroke()}
+}
+function arrow(x,y,ang,r,col){
+ const a=ang*Math.PI/180,u=Math.sin(a),v=-Math.cos(a);
+ ctx.beginPath();ctx.moveTo(x+r*u,y+r*v);ctx.lineTo(x+.18*r*u-.29*r*v,y+.18*r*v+.29*r*u);ctx.lineTo(x+.18*r*u+.29*r*v,y+.18*r*v-.29*r*u);ctx.closePath();ctx.fillStyle=col;ctx.fill()
+}
+function draw(){
+ ctx.clearRect(0,0,width,height);ctx.lineJoin='round';
+ const step=s>6?10:50;
+ for(let i=590;i<1280;i+=step)stroked([[i,-60],[i,340]],'#d9dbd1',.58);
+ for(let i=-60;i<=340;i+=step)stroked([[590,i],[1275,i]],'#d9dbd1',.58);
+ layer('eau','#b5d4d7');layer('trottoirs','#f6f3e8','#d0cebf');layer('chaussees','#c7ccc7','#abb4b0');layer('pont','#f6f3e8','#a9b5b2');layer('tablier','#c7ccc7','#abb4b0');layer('ouvertures','#9ca8a7');layer('ocre','#c59b75aa');layer('peinture','#fffff6cf');layer('peinture_pont','#fffff6cf');
+ if(by('trace').checked&&raw.route.length)stroked(raw.route,'#2d696680',2.4,[10,6]);
+ for(const [x,y,msg,deg]of [[1108,37,'COURS  GAMBETTA',24],[1194,3,'COURS  GAMBETTA',24],[715,203,'RUE  DE  LA  BARRE',22],[895,129,'PONT  DE  LA  GUILLOTIÈRE',22],[766,249,'QUAI  JULES-COURMONT',-73],[1021,105,'QUAI  VICTOR  AUGAGNEUR',-76],[738,117,'QUAI  GAILLETON',-67],[1026,23,'QUAI  CLAUDE  BERNARD',-67],[1084,99,'PLACE  ANTONIN-JUTARD',0],[1060,25,'PLACE  RASPAIL',0]]){
+   if(s<3&&![895,715,1108].includes(x))continue;
+   if(s<7&&x===1194)continue;
+   ctx.save();ctx.translate(...xy(x,y));ctx.rotate(Math.PI*deg/180);ctx.font='600 10px "Segoe UI",sans-serif';ctx.fillStyle='#44565794';ctx.textAlign='center';ctx.fillText(msg,0,0);ctx.restore()
+ }
+ visible=[];
+ const list=features.filter(p=>!filter||p.group===filter).sort((a,b)=>('rue cycles signes lumiere lieux securite'.indexOf(a.group)-'rue cycles signes lumiere lieux securite'.indexOf(b.group)));
+ for(const p of list){const [x,y]=xy(p.x,p.y),co=cats[p.group][1];if(p.details?.fin){let [xe,yn]=p.details.fin;stroked([[p.x,p.y],[xe-842000,yn-6519000]],co,Math.max(1,p.details.largeur*s))}
+ if(x< -10||x>width+10||y< -10||y>height+10)continue;visible.push([p,x,y]);
+ let size=Math.max(2,Math.min(4.5,s*.51));if(['rue','cycles'].includes(p.group))size=Math.max(1.7,size*.74);
+ const marked=p===focus;
+ if(p.type==='manège')circle(x,y,Math.max(6,5.35*s),'#d0a58977',co,1.3);
+ if(marked)circle(x,y,13,'#fff9','#173e42',2.5);
+ if(p.lamp){
+  const g=lamp(p.lamp.vehicules||p.lamp.pietons);let r=Math.max(3,Math.min(6,size+1.6));
+  if(s>2.25)arrow(x,y,p.az,r*2.35,'#193b39');circle(x,y,r,'#193b39','white',.85);circle(x,y,r*.63,colors[g],'#fff9',.7)
+ }else{if(s>4&&p.group==='signes')arrow(x,y,p.az,11,co);circle(x,y,size,co,'#ffffffe0',.87)}
+ }
+ by('state').textContent=visible.length+' / '+list.length+' repères';
+ ctx.font='600 11px "Segoe UI",sans-serif';ctx.fillStyle='#183c40';ctx.textAlign='center';
+ let unit=[1,2,5,10,20,50,100].filter(i=>i*s<118).pop()||1;
+ ctx.fillStyle='#fffffff0';ctx.fillRect(10,height-42,unit*s+23,34);ctx.fillStyle='#183c40';ctx.fillText(unit+' m',21+.5*unit*s,height-24);
+ ctx.fillRect(21,height-19,unit*s,2);ctx.fillRect(21,height-23,2,6);ctx.fillRect(19+unit*s,height-23,2,6);
+ circle(width-30,30,19,'#fffef9','#d5d9d3');ctx.fillStyle='#173e42';ctx.fillText('N',width-30,42);arrow(width-30,32,0,17,'#173e42')
+}
+function resize(){const rect=canvas.getBoundingClientRect(),ratio=Math.min(2,window.devicePixelRatio||1);width=rect.width;height=rect.height;canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);if(!focus){move(camera);return}if(camera){const a=cameras[camera];s=Math.min(width/a[2],height/a[3])}draw()}
+function zoom(factor,x=width/2,y=height/2){let [u,v]=inv(x,y);s=Math.max(.4,Math.min(60,s*factor));cx=u-(x-width/2)/s;cy=v+(y-height/2)/s;camera='';draw()}
+function hit(x,y){let min=11**2,found=null;for(const [p,X,Y]of visible){let d=(x-X)**2+(y-Y)**2;if(d<min){min=d;found=p}}return found}
+function pointer(e){const rect=canvas.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top]}
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.26:1/1.26,...pointer(e));by('tip').style.display='none'},{passive:false});
+canvas.onpointerdown=e=>{let [x,y]=pointer(e);down={x,y,cx,cy};canvas.setPointerCapture(e.pointerId);by('tip').style.display='none'};
+canvas.onpointermove=e=>{let [x,y]=pointer(e);if(down){cx=down.cx-(x-down.x)/s;cy=down.cy+(y-down.y)/s;camera='';draw();return}let record=hit(x,y),tip=by('tip');tip.style.display=record?'block':'none';if(record){tip.textContent=record.key+' · '+cap(record.type);tip.style.left=Math.max(10,Math.min(width-tip.offsetWidth-5,x+11))+'px';tip.style.top=Math.max(5,y-37)+'px'}};
+canvas.onpointerup=e=>{let [x,y]=pointer(e);if(down&&Math.hypot(x-down.x,y-down.y)<4){let p=hit(x,y);if(p){selectPoint(p);draw()}}down=null};
+canvas.onpointercancel=()=>{down=null};canvas.onpointerleave=()=>{by('tip').style.display='none'};
+by('plus').onclick=()=>zoom(1.6);by('minus').onclick=()=>zoom(1/1.6);by('trace').onchange=draw;
+by('group').onchange=e=>{filter=e.target.value;pointOptions();draw();if(!visible.some(([p])=>p===focus)){if(visible.length){selectPoint(visible[0][0]);draw()}else by('select').onchange()}};
+by('select').onchange=()=>{const p=features.find(p=>p.key===by('select').value);if(!p)return;if(!visible.some(([r])=>r===p)){cx=p.x;cy=p.y;camera='';s=Math.max(s,3);axes.forEach(a=>a.setAttribute('aria-pressed','false'))}selectPoint(p);draw()};
+axes.forEach(a=>a.onclick=()=>move(a.dataset.cam));
+let last=0;
+function advance(){by('time').value=sec;refresh();draw()}
+function tick(now){if(!play)return;if(now-last>=90){sec=(sec+.001*(now-last))%69;last=now;advance()}requestAnimationFrame(tick)}
+by('run').onclick=()=>{play=!play;by('run').textContent=play?'Pause':'Lecture';if(play){last=performance.now();requestAnimationFrame(tick)}};
+by('time').oninput=e=>{sec=+e.target.value;refresh();draw()};
+fillOptions();resize();new ResizeObserver(resize).observe(canvas)
+</script></body></html>

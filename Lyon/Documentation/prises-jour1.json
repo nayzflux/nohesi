@@ -1,0 +1,149 @@
+[
+  {
+    "nom": "Pont-Courmont",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12,
+    "hud": true
+  },
+  {
+    "nom": "Quai-Courmont",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Barre",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Poste",
+    "vue": 1,
+    "etape": 802,
+    "hud": true
+  },
+  {
+    "nom": "Aide",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12,
+    "hud": true,
+    "aide": true
+  },
+  {
+    "nom": "Carte",
+    "etape": 739,
+    "vue": 0,
+    "position": [
+      -51.65,
+      -111.404,
+      11.788
+    ],
+    "cap": -158.12,
+    "carte": true,
+    "hud": true
+  },
+  {
+    "nom": "Mesure",
+    "oeil": [
+      -39,
+      -161,
+      15.2
+    ],
+    "visee": [
+      -183,
+      -253,
+      23.5
+    ],
+    "angle": 75,
+    "temoin": true
+  },
+  {
+    "nom": "Dome",
+    "oeil": [
+      -39,
+      -161,
+      15.2
+    ],
+    "visee": [
+      -183,
+      -253,
+      23.5
+    ],
+    "angle": 75
+  },
+  {
+    "nom": "Ref1",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66,
+    "temoin": true,
+    "hud": false
+  },
+  {
+    "nom": "Retour1",
+    "oeil": [
+      -118,
+      -220,
+      4.35
+    ],
+    "visee": [
+      -185,
+      -246,
+      7.36
+    ],
+    "angle": 66
+  },
+  {
+    "nom": "Ref2",
+    "vue": 0,
+    "etape": 989,
+    "temoin": true,
+    "hud": false
+  },
+  {
+    "nom": "Retour2",
+    "vue": 0,
+    "etape": 989
+  },
+  {
+    "nom": "Ref3",
+    "vue": 1,
+    "etape": 802,
+    "hud": false,
+    "temoin": true
+  },
+  {
+    "nom": "Retour3",
+    "vue": 1,
+    "etape": 802,
+    "hud": true
+  }
+]

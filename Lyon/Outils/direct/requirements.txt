@@ -1,0 +1,4 @@
+requests==2.34.2
+shapely==2.2.0
+pyproj==3.8.0
+tzdata==2026.6

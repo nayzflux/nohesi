@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lyon · Inventaire du bâti</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#112f35;--muted:#547075;--base:#758788;--survey:#136b72;--recent:#ca6315;--special:#4b3baf;--paper:#fbfcf8}
+html,body{height:100%;margin:0;color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+body{display:grid;grid-template-rows:auto 1fr auto;overflow:hidden;background:#e8e8df}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 22px;background:var(--paper)}
+header{border-bottom:1px solid #d6ddd9}
+footer{padding-block:8px;font-size:12px;color:var(--muted);border-top:1px solid #d6ddd9}
+h1,h2,p{margin:0}
+h1{font-size:21px;letter-spacing:-.7px;font-weight:650}
+h1 em{font-style:normal;font-weight:400;color:#527076}
+h2{font-size:17px;font-weight:640}
+button,select{font:inherit;color:inherit;cursor:pointer;background:var(--paper);border:1px solid #bccdc9;border-radius:6px;padding:7px 12px}
+button:hover,select:hover{border-color:var(--survey)}
+button:focus-visible,select:focus-visible{outline:2px solid #188691}
+button[data-active="1"],button:active{color:white;background:#14393f;border-color:#14393f}
+button:disabled,select:disabled{opacity:.55}
+nav{display:flex;align-items:center;gap:5px;overflow-x:auto;max-width:100%}nav button{white-space:nowrap}
+main{position:relative;min-height:0;isolation:isolate}
+canvas{position:absolute;width:100%;height:100%;inset:0;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+aside,.box{position:absolute;background:var(--paper);border:1px solid #c8d6d0;border-radius:11px;box-shadow:0 6px 25px #0f292715}
+aside{top:18px;left:20px;width:min(280px,calc(100% - 40px));padding:17px 18px}
+.box{padding:9px 13px;font-size:13px}
+#tools{display:grid;right:20px;top:18px;padding:0;overflow:hidden}
+#tools button{border:0;border-radius:0;font:500 24px/1.2 "Segoe UI",sans-serif;width:45px;padding:6px}
+#tools button+button{border-top:1px solid #c8d6d0}
+#tools button:hover{background:#dce8e5}
+#status{left:20px;bottom:15px;display:grid;gap:5px;color:var(--muted)}
+#scale{border:solid var(--ink);border-width:0 2px 2px;height:7px}
+#card{right:20px;bottom:15px;width:300px;padding:17px 18px;overflow-wrap:anywhere}
+#card[hidden],#loading[hidden]{display:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;background:#f2f1e8dd;font-size:16px;z-index:5}
+#close{float:right;padding:0 6px;border:0;font-size:17px}
+#card h2{padding-right:20px}
+hr{border:0;border-top:1px solid #dbe3df;margin:13px 0}
+label{display:flex;align-items:center;gap:8px;margin:9px 0}
+input{accent-color:var(--ink)}
+select{width:100%;margin:9px 0 2px;font-size:13px}
+small,.small{display:block;color:var(--muted);font-size:12px}
+.dot{width:11px;height:11px;border-radius:3px;flex-shrink:0}
+.mono{font:12px/1.45 Consolas,ui-monospace,monospace}
+#count{font-size:26px;font-weight:630;letter-spacing:-1px;line-height:1.15}
+#info{display:grid;grid-template-columns:1fr auto;gap:5px 8px}
+#info strong{font-weight:620;text-align:right}
+#code{margin:7px 0 0}
+@media(max-width:850px){header{flex-wrap:wrap;gap:8px;padding:8px 12px}nav{overflow-x:auto;max-width:100%}nav button{white-space:nowrap;font-size:12px;padding:6px 8px}h1{font-size:18px}aside{width:235px;left:10px;top:10px;padding:11px 12px}label{font-size:12px;margin:6px 0}#status{left:10px;bottom:10px}#tools{right:10px;top:10px}#card{right:10px;bottom:10px;max-width:calc(100% - 20px)}footer{font-size:10px;padding:6px 10px}footer span:last-child{display:none}}
+@media(max-height:600px){aside small,#status{display:none}aside{padding:10px 12px}label{margin:5px 0}}
+</style>
+<body>
+<header>
+<h1>Lyon <em>· Inventaire du bâti</em></h1>
+<nav id="presets" aria-label="Choisir le secteur"></nav>
+</header>
+<main id="map">
+<canvas id="canvas" aria-label="Carte interactive des objets bâtis, nord en haut"></canvas>
+<aside>
+<p id="count">…</p>
+<p class="small">volumes visibles dans la zone</p>
+<hr>
+<label><input id="base" type="checkbox" checked><i class="dot" style="background:var(--base)"></i>Maquette 2018</label>
+<label><input id="photos" type="checkbox" checked><i class="dot" style="background:var(--survey)"></i>Façades mesurées sur photo</label>
+<label><input id="modern" type="checkbox" checked><i class="dot" style="background:var(--recent)"></i>Ajouts IGN simplifiés</label>
+<label><input id="tower" type="checkbox" checked><i class="dot" style="background:var(--special)"></i>Îlot To-Lyon</label>
+<label><input id="patch" type="checkbox" checked><i class="dot" style="background:#a33e73"></i>Emprises corrigées</label>
+<select id="epoch"  aria-label="Afficher une version">
+<option value="now">Avec les compléments actuels</option>
+<option value="then">État CityGML de 2018</option>
+</select>
+<hr>
+<small>Faites glisser la carte pour vous déplacer. Zoomez à la molette, puis cliquez sur un bâtiment pour lire sa fiche.</small>
+</aside>
+<div id="tools" class="box"><button id="plus" aria-label="Zoom avant">+</button><button id="minus" aria-label="Zoom arrière">−</button></div>
+<div class="box" id="status"><div id="scale"></div><span id="metres"></span><span class="mono" id="position"></span></div>
+<div class="box" id="card" hidden>
+<button id="close" aria-label="Fermer la fiche">×</button>
+<h2 id="name"></h2>
+<p id="code" class="mono"></p>
+<hr><div id="info"></div><hr><p class="small" id="note"></p>
+</div>
+<div id="loading" role="status">Ouverture de l’inventaire local…</div>
+</main>
+<footer><span>Métropole de Lyon · IGN BD TOPO · DGFiP et Etalab · Licence Ouverte 2.0</span><span>Inventaire du 19 décembre 2026 · Lambert-93 · Nord en haut</span></footer>
+<script id="data" type="application/octet-stream">__BATI__</script>
+<script>
+"use strict";
+const $=s=>document.getElementById(s), cv=$('canvas'), ctx=cv.getContext('2d',{alpha:false});
+const colors=['#758788','#136b72','#ca6315','#4b3baf','#136b72','#a33e73','#758788'];
+const presets=[['Métropole',843000,6518200,46000],['Presqu’île',842550,6519060,1550],
+ ['Part-Dieu',844440,6519490,825],['Confluence',841530,6516550,2050],['To-Lyon',844490,6519505,330],['Saint-Priest',850725,6513060,205]];
+let W,H,dpr,X=0,Y=0,K=1,selected=null,rows=[],rivers=[],borders=[],visible=[],dataReady=false,raf=0,pan=null;
+const number=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}), fmt=x=>number.format(x);
+function world(x,y){return [X+(x-W/2)/K,Y-(y-H/2)/K]}
+function active(t){
+ const old=$('epoch').value==='then',tour=!old&&$('tower').checked;
+ if(t===5)return !old&&$('patch').checked;
+ if(t===6)return (old||!$('patch').checked)&&$('base').checked;
+ if(t===3)return tour;
+ if(t===2)return !old&&$('modern').checked;
+ if(t===4)return !tour&&$('photos').checked;
+ return t===0?$('base').checked:$('photos').checked;
+}
+function redraw(){if(!raf)raf=requestAnimationFrame(draw)}
+function preset(i){
+ const p=presets[i];K=H/(10*p[3]);X=(p[1]-843000)*10;Y=(p[2]-6519000)*10;
+ if(W>800)X-=90/K;
+ selected=null;$('card').hidden=true;
+ Array.from($('presets').children).forEach((b,j)=>b.dataset.active=Number(i===j));
+ redraw();
+}
+function resetActive(){Array.from($('presets').children).forEach(b=>b.dataset.active='0')}
+function toPath(loops){
+ const path=new Path2D();
+ for(const arr of loops){
+  path.moveTo(arr[0],arr[1]);
+  for(let i=2;i<arr.length;i+=2)path.lineTo(arr[i],arr[i+1]);
+  path.closePath()
+ }
+ return path
+}
+function draw(){
+ raf=0;if(!dataReady)return;
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#efece3';ctx.fillRect(0,0,W,H);
+ ctx.setTransform(dpr*K,0,0,-dpr*K,dpr*(W/2-X*K),dpr*(H/2+Y*K));
+ ctx.fillStyle='#b8d8dd';for(const g of rivers)ctx.fill(g,'evenodd');
+ ctx.lineWidth=.85/K;ctx.strokeStyle='#c1cdc4';for(const g of borders)ctx.stroke(g);
+ const [left,bottom]=world(0,H),[right,top]=world(W,0);
+ const reduced=K<.014;
+ visible=[];
+ let current=-1;
+ for(const r of rows){
+  if(r[12]<left||r[10]>right||r[13]<bottom||r[11]>top||!activeFlags[r[0]])continue;
+  visible.push(r);
+  if(current!==r[0]){current=r[0];ctx.fillStyle=colors[current]}
+  if(reduced){
+   ctx.fillRect(r[10],r[11],Math.max((r[12]-r[10]),.7/K),Math.max(r[13]-r[11],.7/K))
+  }else{
+   const p=toPath(r[9]);
+   ctx.fill(p,'evenodd');
+   if(K>.045){ctx.lineWidth=.8/K;ctx.strokeStyle='#fbfbf1';ctx.stroke(p)}
+  }
+ }
+ if(selected&&activeFlags[selected[0]]){
+  ctx.strokeStyle='#152a30';ctx.lineWidth=3/K;ctx.stroke(toPath(selected[9]))
+ }
+ $('count').textContent=fmt(visible.length);
+ const target=110/(K*10),unit=10**Math.floor(Math.log10(target));
+ const length=(target/unit>=5?5:target/unit>=2?2:1)*unit;
+ $('scale').style.width=(length*K*10)+'px';
+ $('metres').textContent=length>=1000?fmt(length/1000)+' km':fmt(length)+' m';
+ $('position').textContent='E '+fmt(Math.round(843000+X/10))+' · N '+fmt(Math.round(6519000+Y/10));
+}
+function updateFlags(){
+ activeFlags=[0,1,2,3,4,5,6].map(active);
+ const then=$('epoch').value==='then';$('modern').disabled=then;$('tower').disabled=then;$('patch').disabled=then;
+ if(selected&&!activeFlags[selected[0]]){selected=null;$('card').hidden=true}
+ redraw()
+}
+let activeFlags=[0,1,2,3,4,5,6].map(active);
+function pick(x,y){
+ const [a,b]=world(x,y);
+ ctx.setTransform(1,0,0,1,0,0);selected=null;
+ for(let i=visible.length-1;i>=0;i--){
+  const r=visible[i];
+  if(a<r[10]||a>r[12]||b<r[11]||b>r[13])continue;
+  if(ctx.isPointInPath(toPath(r[9]),a,b,'evenodd')){selected=r;break}
+ }
+ $('card').hidden=!selected;
+ if(selected){
+  const [kind,id,ref,label,year,levels,base,top,area]=selected;
+  $('name').textContent=label||'Bâtiment sans adresse';
+  $('code').textContent=ref+' · '+id;
+  $('info').replaceChildren();
+  const recent=kind===2||kind===3||kind===5;
+  const fields=[['Emprise',fmt(area)+' m²'],['Pied',fmt(base)+' m NGF'],['Sommet',fmt(top)+' m NGF'],['Hauteur modélisée',fmt(top-base)+' m']];
+  if(year)fields.push([recent?'Confirmation':'Année déclarée',year]);
+  if(levels)fields.push(['Niveaux déclarés',levels]);
+  for(const [a,b] of fields){
+   const key=document.createElement('span'),value=document.createElement('strong');
+   key.textContent=a;value.textContent=b;$('info').append(key,value)
+  }
+  $('note').textContent=kind===5?'Emprise 2018 corrigée par croisement de sources récentes. Toit simplifié.':kind===2?'Volume IGN simplifié. Le toit est provisoire.':kind===3?'Reconstruction du programme To-Lyon d’après la BD TOPO et le lidar 2023.':(kind===0||kind===6)?'Géométrie CityGML 2018, couleur de façade provisoire.':'Géométrie CityGML 2018, couleurs relevées dans les vues obliques.';
+ }
+ redraw()
+}
+function zoom(x,y,ratio){
+ const p=world(x,y);
+ K=Math.max(.0005,Math.min(3.2,K*ratio));
+ X=p[0]-(x-W/2)/K;Y=p[1]+(y-H/2)/K;
+ resetActive();redraw()
+}
+function resize(){
+ dpr=Math.min(devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;
+ cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);redraw()
+}
+window.addEventListener('resize',resize);
+cv.addEventListener('wheel',ev=>{ev.preventDefault();zoom(ev.offsetX,ev.offsetY,Math.exp(Math.max(-.55,Math.min(.55,-ev.deltaY*.0017))))},{passive:false});
+cv.addEventListener('pointerdown',ev=>{if(!ev.isPrimary)return;pan=[ev.offsetX,ev.offsetY,X,Y];cv.setPointerCapture(ev.pointerId)});
+cv.addEventListener('pointermove',ev=>{
+ if(!pan||!ev.isPrimary)return;
+ X=pan[2]-(ev.offsetX-pan[0])/K;Y=pan[3]+(ev.offsetY-pan[1])/K;resetActive();redraw()
+});
+cv.addEventListener('pointerup',ev=>{
+ if(!pan||!ev.isPrimary)return;
+ if(Math.hypot(ev.offsetX-pan[0],ev.offsetY-pan[1])<4)pick(ev.offsetX,ev.offsetY);
+ pan=null
+});
+cv.addEventListener('pointercancel',()=>pan=null);
+$('plus').onclick=()=>zoom(W/2,H/2,1.8);
+$('minus').onclick=()=>zoom(W/2,H/2,1/1.8);
+$('close').onclick=()=>{selected=null;$('card').hidden=true;redraw()};
+for(const key of ['base','modern','photos','tower','patch','epoch'])$(key).onchange=updateFlags;
+for(let i=0;i<presets.length;i++){
+ const btn=document.createElement('button');btn.textContent=presets[i][0];btn.onclick=()=>preset(i);$('presets').append(btn)
+}
+async function load(){
+ resize();
+ const packed=atob($('data').textContent.trim());$('data').remove();
+ const bytes=new Uint8Array(packed.length);
+ for(let i=0;i<packed.length;i++)bytes[i]=packed.charCodeAt(i);
+ const result=await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+ rows=result.rows;
+ for(const r of rows){
+  let x=Infinity,y=Infinity,a=-Infinity,b=-Infinity;
+  for(const line of r[9]){
+   for(let i=0;i<line.length;i+=2){
+    x=Math.min(x,line[i]);y=Math.min(y,line[i+1]);a=Math.max(a,line[i]);b=Math.max(b,line[i+1])
+   }
+  }
+  r.push(x,y,a,b)
+ }
+ rows.sort((a,b)=>a[0]-b[0]);rivers=result.water.map(toPath);borders=result.lines.map(toPath);
+ dataReady=true;$('loading').hidden=true;preset(2)
+}
+load().catch(error=>{$('loading').textContent='Lecture impossible. Utilisez une version récente de Firefox, Edge ou Chrome. '+error.message});
+</script>
+</body>
+</html>
+
