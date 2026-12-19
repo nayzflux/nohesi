@@ -63,6 +63,7 @@ void FMonde::Ouvrir(UWorld* W)
     TArray<FLot> Lots;
     for(const TCHAR* C:{TEXT("pont"),TEXT("rhone"),TEXT("voirie"),TEXT("hotel"),TEXT("facades"),TEXT("mobilier"),TEXT("terrain"),TEXT("bati"),TEXT("axes"),TEXT("tolyon"),TEXT("ajouts"),TEXT("eaux"),TEXT("mutualite"),TEXT("courmont"),TEXT("arbres"),TEXT("photo")})
         Catalogue(C,Lots);
+    if(!SansImage)Catalogue(TEXT("horizon"),Lots);
     // Un toit et ses murs partagent le même seuil de chargement, même si leurs
     // emprises diffèrent. Donner plus de portée aux tours qui dépassent la ligne des toits.
     TMap<FString,FBox> Emprises;
@@ -100,6 +101,35 @@ void FMonde::Ouvrir(UWorld* W)
             else L.Portee=1650;
         }
         FCase& A=Cases.AddDefaulted_GetRef();A.Info=MoveTemp(L);
+    }
+    // Les toits, les façades et leurs substituts doivent changer ensemble.
+    TMap<FString,int32> Groupes,ParSource;
+    for(int32 I=0;I<Cases.Num();++I)
+    {
+        auto& A=Cases[I];
+        if(A.Info.Couche!=TEXT("horizon"))continue;
+        int32& K=Groupes.FindOrAdd(A.Info.Groupe,INDEX_NONE);
+        if(K==INDEX_NONE)K=Quartiers.AddDefaulted();
+        auto& Q=Quartiers[K];
+        A.Quartier=K;
+        A.Niveau=A.Info.Modele==TEXT("2")?2:1;
+        Q.Lots[A.Niveau].Add(I);
+        Q.Terrain=A.Info.Matiere==TEXT("terrain");
+        Q.Emprise+=A.Info.Limites;
+        for(const auto& F:A.Info.SourcesLOD)ParSource.Add(F,K);
+        A.Info.SourcesLOD.Empty();
+    }
+    for(int32 I=0;I<Cases.Num();++I)
+    {
+        auto& A=Cases[I];
+        if(const auto* K=ParSource.Find(A.Info.Fichier))
+        {
+            A.Quartier=*K;
+            Quartiers[*K].Lots[0].Add(I);
+        }
+        // Garder les silhouettes particulières qui n'existent pas dans le bâti courant.
+        if(!SansImage && (A.Info.Couche==TEXT("tolyon") || A.Info.Couche==TEXT("hotel")))
+            A.Info.Portee=FMath::Max(A.Info.Portee,5200./Rayon);
     }
     TMap<FString,int32> Index;
     for(int32 I=0;I<Cases.Num();++I)
@@ -205,6 +235,18 @@ void FMonde::Retirer(int32 I)
     A.Composants.Reset(); A.Actif=false; A.Sol.Reset();
     Sols.Remove(I); Active.Remove(I);Triangles-=A.Info.Triangles;
 }
+void FMonde::Basculer(FQuartierLOD& Q)
+{
+    if(Q.Affiche==Q.Voulu)return;
+    if(Q.Voulu>=0)
+    {
+        for(int32 I:Q.Lots[Q.Voulu])if(!Cases[I].Actif)return;
+        for(int32 I:Q.Lots[Q.Voulu])
+            for(auto& C:Cases[I].Composants)if(C.IsValid())C->SetVisibility(true);
+    }
+    if(Q.Affiche>=0)for(int32 I:Q.Lots[Q.Affiche])Retirer(I);
+    Q.Affiche=Q.Voulu;
+}
 void FMonde::Selection(FVector PositionLocale)
 {
     Centre=PositionLocale;
@@ -212,6 +254,16 @@ void FMonde::Selection(FVector PositionLocale)
     Revoir=false;
     File.Reset();Curseur=0;VuesPhotos.Reset();
     if(Temoins)for(int32 Id:Racines)Descendre(Id);
+    for(auto& Q:Quartiers)
+    {
+        const double D=FMath::Sqrt(Q.Emprise.ComputeSquaredDistanceToPoint(Centre));
+        const double Proche=FMath::Max(600.,Rayon*1500.)+(Q.Affiche==0?130.:0.);
+        const double Milieu=(Q.Terrain?3000.:3200.)+(Q.Affiche==1?220.:0.);
+        const double Loin=(Q.Terrain?12500.:7600.)+(Q.Affiche>=0?300.:0.);
+        Q.Voulu=Temoins || D>Loin ? -1 : D<Proche && Q.Lots[0].Num()?0:
+            D<Milieu || Q.Lots[2].IsEmpty()?1:2;
+        Basculer(Q);
+    }
     for(int32 I=0;I<Cases.Num();++I)
     {
         auto& A=Cases[I];
@@ -219,7 +271,16 @@ void FMonde::Selection(FVector PositionLocale)
         bool Visible=Photo?(Temoins && VuesPhotos.Contains(I)):!Temoins;
         double D=FMath::Sqrt(A.Info.Limites.ComputeSquaredDistanceToPoint(Centre));
         A.Distance=D;
-        if(!Visible || (!Photo && D>Rayon*A.Info.Portee*(A.Actif?1.12:1.)))
+        if(A.Quartier>=0)
+        {
+            auto& Q=Quartiers[A.Quartier];
+            if(A.Niveau!=Q.Voulu)
+            {
+                if(A.Niveau!=Q.Affiche)Retirer(I);
+                continue;
+            }
+        }
+        else if(!Visible || (!Photo && D>Rayon*A.Info.Portee*(A.Actif?1.12:1.)))
         {
             if(A.Actif) Retirer(I);
             continue;
@@ -239,7 +300,7 @@ void FMonde::Demander(int32 I)
         Taille=A.Distance<34.?1536:A.Distance<97.?1024:A.Distance<269.?512:256;
     auto* Backend=Images;
     const auto& L0=A.Info;
-    const bool Decouper=PasSections>0 && L0.Couche!=TEXT("terrain") && L0.Couche!=TEXT("photo") &&
+    const bool Decouper=PasSections>0 && L0.Couche!=TEXT("horizon") && L0.Couche!=TEXT("terrain") && L0.Couche!=TEXT("photo") &&
         L0.Couche!=TEXT("arbres") && L0.Matiere!=TEXT("water") && L0.Limites.GetSize().GetMax()>PasSections*1.72;
     const double Pas=Decouper?PasSections:0.;
     A.Chargement=Async(EAsyncExecution::ThreadPool,[L=A.Info,Backend,Taille,Pas]()
@@ -261,6 +322,10 @@ void FMonde::Reception(int32 I,TSharedPtr<FLivraison> Lot)
     if(A.Info.Couche==TEXT("photo"))
     {
         if(!Temoins || !VuesPhotos.Contains(I))return;
+    }
+    else if(A.Quartier>=0)
+    {
+        if(Quartiers[A.Quartier].Voulu!=A.Niveau)return;
     }
     else if(Temoins || A.Distance>A.Info.Portee*Rayon*1.12)return;
     if(Lot->OK && !SansImage)
@@ -288,6 +353,13 @@ void FMonde::Reception(int32 I,TSharedPtr<FLivraison> Lot)
     }
     A.Actif=true;Active.Add(I);Triangles+=A.Info.Triangles;
     if(Lot->Collision){A.Sol=MoveTemp(Lot->Collision);Sols.Add(I);}
+    if(A.Quartier>=0)
+    {
+        auto& Q=Quartiers[A.Quartier];
+        if(Q.Affiche>=0 && Q.Affiche!=A.Niveau)
+            for(auto& C:A.Composants)if(C.IsValid())C->SetVisibility(false);
+        Basculer(Q);
+    }
 }
 void FMonde::Charger(FVector P,double Secondes)
 {

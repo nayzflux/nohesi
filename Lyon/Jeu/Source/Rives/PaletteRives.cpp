@@ -172,7 +172,7 @@ UStaticMeshComponent* FPalette::Installer(AActor* Owner,const FLot& L,const FPaq
     if(!Origine.IsNearlyZero())C->SetRelativeLocation(Origine*100.);
     if(L.Matiere==TEXT("carpaint") || (L.Couche==TEXT("pont") && L.Role==TEXT("road")))
         UE_LOG(LogTemp,Display,TEXT("LYON | Affectation %s -> %s (%s), %s"),*L.Fichier,*GetNameSafe(C->GetMaterial(0)),*GetNameSafe(Mesh->GetMaterial(0)),*GetNameSafe(Mat->GetMaterial()));
-    C->SetCastShadow(L.Couche!=TEXT("terrain") && L.Role!=TEXT("decal") && L.Matiere!=TEXT("vitre") && L.Matiere!=TEXT("water") && L.Couche!=TEXT("photo"));
+    C->SetCastShadow(L.Couche!=TEXT("horizon") && L.Couche!=TEXT("terrain") && L.Role!=TEXT("decal") && L.Matiere!=TEXT("vitre") && L.Matiere!=TEXT("water") && L.Couche!=TEXT("photo"));
     if(Instances)
         CastChecked<UInstancedStaticMeshComponent>(C)->AddInstances(*Instances,false,false,false);
     C->RegisterComponent();

@@ -1,0 +1,38 @@
+[
+  {
+    "nom": "Fourviere",
+    "oeil": [
+      -1314,
+      -750,
+      136
+    ],
+    "visee": [
+      1110,
+      -690,
+      35
+    ],
+    "angle": 57,
+    "frames": 27
+  },
+  {
+    "nom": "Curiosites",
+    "oeil": [
+      -1402,
+      90,
+      102
+    ],
+    "visee": [
+      1110,
+      -690,
+      35
+    ],
+    "angle": 57,
+    "frames": 29
+  },
+  {
+    "nom": "Pont",
+    "etape": 732,
+    "hud": true,
+    "frames": 28
+  }
+]

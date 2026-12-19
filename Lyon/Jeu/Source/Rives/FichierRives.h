@@ -22,6 +22,7 @@ namespace Lyon
     struct FLot
     {
         FString Fichier, Matiere, Role, Groupe, Modele, Couche, Atlas;
+        TArray<FString> SourcesLOD;
         FBox Limites;
         int32 Triangles = 0;
         FString IdentitePhoto,ParentPhoto;

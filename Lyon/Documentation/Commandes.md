@@ -32,6 +32,12 @@ Double-cliquer sur **Jouer-Lyon.cmd** à la racine du dossier Lyon. Après le ch
 
 Les départs rapides **1 à 4** et les quatre lignes de gauche replacent la voiture sur l’axe Gambetta–Bellecour et annulent le trajet personnalisé. L’itinéraire est une aide à la conduite manuelle. Le calcul local tient compte des sens de circulation et des interdictions de tourner disponibles. Il vise la chaussée accessible la plus proche dans un rayon de 500 m. Si le conducteur s’écarte de plus de 30 m, le trajet est recalculé. Certaines routes, collisions et restrictions sont encore approximatives hors du secteur détaillé.
 
+## Panoramas
+
+En jeu, **F6** place la caméra au-dessus de l’esplanade de Fourvière et **F7** au-dessus du jardin des Curiosités. Les deux vues regardent vers la Part-Dieu. **F** revient à la voiture.
+
+Les niveaux de détail du bâti vont jusqu’à 7,6 km et ceux du relief jusqu’à 12,5 km, suivant l’emprise disponible. Les distances sont mesurées depuis les limites de chaque groupe de maillages. Le photomaillage de comparaison reste indépendant. Pour reconstruire ces données après l’assemblage, lancer `python Outils/ville/horizon.py` avec les dalles sources de `Cache/terrain/meshes` et le contenu du jeu. Inclure `Territoire/horizon.json` et `Territoire/horizon/` dans le même paquet que la ville. Sans ce catalogue le chargement de proximité reste utilisable.
+
 ## Caméra libre
 
 **F** ou **Échap → Caméra libre** libère la caméra. Utiliser ZQSD ou les flèches pour se déplacer, la souris pour viser, Espace et Ctrl pour monter et descendre. Maj accélère et Alt ralentit. La molette règle la vitesse, clic droit et molette règlent le champ. **V** alterne entre la ville reconstruite et le photomaillage de comparaison. **B au clavier** lance un suivi expérimental du parcours qui ignore les feux.

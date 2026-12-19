@@ -339,6 +339,17 @@ void ARivesMode::Commandes(float Dt)
         else if(Press(EKeys::Enter)||Press(EKeys::SpaceBar)||PadOK)Valider();
         return;
     }
+    const bool Fourviere=Press(EKeys::F6);
+    if(Fourviere || Press(EKeys::F7))
+    {
+        Libre=true;Auto=false;Retro=false;Champ=57;
+        PositionLibre=Fourviere?FVector(-1314,-750,136):FVector(-1402,90,102);
+        RotationLibre=(FVector(1110,-690,35)-PositionLibre).Rotation();
+        VecteurLibre=FVector::ZeroVector;BlocageSouris=2;
+        Attente=true;Chargement=0;MaxAttente=1;
+        Informer(Fourviere?TEXT("Fourvière   •   F pour revenir"):TEXT("Jardin des Curiosités   •   F pour revenir"));
+        return;
+    }
     if(Press(EKeys::H))Interface=!Interface;
     if(Press(EKeys::T)||Press(EKeys::Gamepad_DPad_Right))ChangerHeure(Ville->Jour+1);
     if(Press(EKeys::V))

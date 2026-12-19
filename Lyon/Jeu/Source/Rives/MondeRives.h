@@ -19,12 +19,20 @@ namespace Lyon
         TUniquePtr<FSol> Collision;
         bool OK=false;
     };
+    struct FQuartierLOD
+    {
+        FBox Emprise=FBox(ForceInit);
+        TArray<int32> Lots[3];
+        int32 Affiche=-1, Voulu=-1;
+        bool Terrain=false;
+    };
     struct FCase
     {
         FLot Info;
         double Distance=1.e10;
         bool Echec=false;
         bool Actif=false;
+        int32 Quartier=-1,Niveau=0;
         TArray<TWeakObjectPtr<UStaticMeshComponent>> Composants;
         TUniquePtr<FSol> Sol;
         TFuture<TSharedPtr<FLivraison>> Chargement;
@@ -40,6 +48,8 @@ namespace Lyon
         IImageWrapperModule* Images=nullptr;
         TMap<FString,TArray<FTransform>> Plantation;
         TArray<FCase> Cases;
+        TArray<FQuartierLOD> Quartiers;
+        void Basculer(FQuartierLOD& Q);
         TArray<int32> File;
         TMap<int32,TArray<int32>> Descendance;
         TArray<int32> Racines;

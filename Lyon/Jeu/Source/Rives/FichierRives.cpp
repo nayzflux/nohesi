@@ -69,6 +69,9 @@ void Catalogue(const FString& Nom,TArray<FLot>& Sortie)
         O->TryGetStringField(TEXT("id"),L.Modele);
         O->TryGetStringField(TEXT("atlas"),L.Atlas);
         O->TryGetNumberField(TEXT("range"),L.Portee);
+        const FValeurs* Sources=nullptr;
+        if(O->TryGetArrayField(TEXT("sources"),Sources))
+            for(const auto& S:*Sources)L.SourcesLOD.Add(S->AsString());
         if(Nom==TEXT("photo"))
         {
             L.IdentitePhoto=O->GetStringField(TEXT("n"));
@@ -254,4 +257,3 @@ UStaticMesh* FPaquet::Maillage(UMaterialInterface* Material,const FVector& Pivot
     return SM;
 }
 }
-
